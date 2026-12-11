@@ -1,0 +1,49 @@
+name: Android APK bauen
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v4
+
+      - name: Godot einrichten
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates ~/.config
+          if [ "$HOME" != "/root" ]; then
+            cp -r /root/.config/godot ~/.config/ || true
+            cp -r /root/.local/share/godot/export_templates/* ~/.local/share/godot/export_templates/
+          fi
+
+      - name: Ressourcen importieren
+        run: godot --headless --verbose --import || true
+
+      - name: APK exportieren
+        run: |
+          mkdir -p build/android
+          godot --headless --verbose --export-debug "Android" build/android/TurboArena.apk
+          ls -la build/android
+
+      - name: APK als Artefakt speichern
+        uses: actions/upload-artifact@v4
+        with:
+          name: TurboArena-APK
+          path: build/android/TurboArena.apk
+
+      - name: Release mit APK anlegen (direkter Download am Handy)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Turbo Arena Build ${{ github.run_number }}
+          files: build/android/TurboArena.apk
+          make_latest: true
