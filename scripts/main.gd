@@ -31,14 +31,11 @@ func start_match() -> void:
 	Sfx.start_music(-18.0)
 
 
-func _on_finished(place: int, kills: int) -> void:
-	var d = Game.apply_result(place)
+func _on_finished(res: Dictionary) -> void:
+	var rep = Game.apply_result(res)
 	var r = ResultScreen.new()
-	r.place = place
-	r.kills = kills
-	r.delta_t = d
-	r.total = Game.total_trophies()
-	r.brawler_id = Game.selected
+	r.res = res
+	r.rep = rep
 	r.continue_pressed.connect(show_lobby)
 	_swap(r)
 	Sfx.start_music(-12.0)

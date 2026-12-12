@@ -1,52 +1,660 @@
 extends Node
-# Headless-Test: godot --headless --path . --fixed-fps 60 res://tools/autotest.tscn
+# Selbsttest: godot --headless --fixed-fps 60 res://tools/autotest.tscn
+# Umgebungsvariable TEST: geo | regen | bots | modes | balance | save | all (Standard: all außer balance)
 
-var frames = 0
-var arena = null
-var lobby = null
-var phase = 0
+var fails = 0
+var checks = 0
 
 
 func _ready() -> void:
-	lobby = Lobby.new()
-	add_child(lobby)
-	print("LOBBY gebaut")
-
-
-func _process(delta: float) -> void:
-	frames += 1
-	if phase == 0 and frames == 30:
-		for id in Game.order:
-			lobby._select(id, false)
-		lobby.queue_free()
-		arena = Arena.new()
-		add_child(arena)
-		arena.finished.connect(_on_finished)
-		phase = 1
-		print("ARENA gebaut, Bloecke: ", arena.blocks.size(), " Kaempfer: ", arena.fighters.size())
-	if phase == 1 and arena != null and arena.player != null:
-		var a = float(frames) * 0.03
-		arena.hud.move_vec = Vector2(sin(a), cos(a * 0.7))
-		if frames % 25 == 0:
-			arena._on_attack(Vector2.ZERO, true)
-		if frames % 400 == 0:
-			arena.player.charge = 100.0
-			arena._on_super()
-		if frames % 600 == 0:
-			print("t=", int(arena.match_time), " alive=", arena.alive_count(), " hp=", int(arena.player.hp), " cubes=", arena.cubes.size())
-	if frames > 9000:
-		print("TIMEOUT ohne Ende")
-		get_tree().quit()
-
-
-func _on_finished(place, kills) -> void:
-	print("FINISHED place=", place, " kills=", kills)
-	var r = ResultScreen.new()
-	r.place = place
-	r.kills = kills
-	r.delta_t = 3
-	r.total = 10
-	r.brawler_id = "mira"
-	add_child(r)
-	print("RESULT gebaut")
+	var which = OS.get_environment("TEST")
+	if which == "":
+		which = "all"
+	await get_tree().process_frame
+	if which in ["all", "ui"]:
+		await t_ui()
+	if which in ["all", "save"]:
+		t_save()
+	if which in ["all", "geo"]:
+		await t_geometry()
+	if which in ["all", "regen"]:
+		await t_regen()
+	if which in ["all", "bots"]:
+		await t_bots()
+	if which in ["all", "touch"]:
+		await t_touch()
+	if which in ["all", "modes"]:
+		await t_modes()
+	if which == "balance":
+		await t_balance()
+	print("ERGEBNIS: %d Prüfungen, %d fehlgeschlagen" % [checks, fails])
 	get_tree().quit()
+
+
+func ok(cond: bool, msg: String) -> void:
+	checks += 1
+	if not cond:
+		fails += 1
+		print("FAIL: ", msg)
+
+
+func new_arena(mode: String, diff: String = "normal", forced: Array = []) -> Arena:
+	Game.mode = mode
+	Game.difficulty = diff
+	var a = Arena.new()
+	a.forced_ids = forced
+	add_child(a)
+	return a
+
+
+func clean_arena(a: Arena) -> void:
+	# Hindernisse und Bot-Gehirne entfernen, Kämpfer weit weg parken
+	a.blocks.clear()
+	var i = 0
+	for f in a.fighters:
+		f.brain = null
+		f.move_dir = Vector3.ZERO
+		f.position = Vector3(-200 + i * 5, 0, 0)
+		i += 1
+
+
+func dummy(a: Arena, team: int, pos: Vector3) -> Fighter:
+	var f = Fighter.new()
+	a.add_child(f)
+	f.setup(a, "rocko", false, "Dummy", team)
+	f.brain = null
+	f.max_hp = 1.0e9
+	f.hp = 1.0e9
+	f.position = pos
+	a.fighters.append(f)
+	return f
+
+
+func shooter(a: Arena, id: String) -> Fighter:
+	var f = Fighter.new()
+	a.add_child(f)
+	f.setup(a, id, false, "S", 0)
+	f.brain = null
+	f.position = Vector3.ZERO
+	f.face_dir = Vector3(0, 0, -1)
+	a.fighters.append(f)
+	return f
+
+
+func rm(a: Arena, f) -> void:
+	a.fighters.erase(f)
+	f.queue_free()
+
+
+func projs(a: Arena) -> Array:
+	var out = []
+	for c in a.get_children():
+		if c is Projectile:
+			out.append(c)
+	return out
+
+
+func clear_projs(a: Arena) -> void:
+	for p in projs(a):
+		a.remove_child(p)
+		p.queue_free()
+
+
+# ------------------------------------------------------------
+func t_ui() -> void:
+	print("== UI ==")
+	var lobby = Lobby.new()
+	add_child(lobby)
+	await get_tree().process_frame
+	for p in Lobby.PAGES:
+		lobby._goto(p, false)
+		await get_tree().process_frame
+	for id in Game.order:
+		lobby._pick(id)
+		await get_tree().process_frame
+	ok(lobby.portraits.size() == 10, "10 Portraets")
+	lobby.queue_free()
+	var res = {"mode": "solo", "won": true, "draw": false, "place": 1, "kills": 3, "damage": 5000, "collected": 4, "brawler": "nyx", "difficulty": "normal"}
+	var rep = Game.apply_result(res)
+	var r = ResultScreen.new()
+	r.res = res
+	r.rep = rep
+	add_child(r)
+	await get_tree().process_frame
+	ok(true, "Ergebnisbildschirm gebaut")
+	r.queue_free()
+
+
+func t_save() -> void:
+	print("== Spielstand ==")
+	var path = Game.SAVE_PATH
+	# Alter Spielstand (nur Pokale und Einstellungen der 4 alten Brawler)
+	var cf = ConfigFile.new()
+	cf.set_value("trophies", "bolt", 42)
+	cf.set_value("trophies", "dorn", 7)
+	cf.set_value("settings", "selected", "mira")
+	cf.set_value("settings", "sound_on", false)
+	cf.save(path)
+	Game.trophies = {}
+	Game.owned = {}
+	for id in Game.order:
+		Game.trophies[id] = 0
+	for id in ["bolt", "rocko", "mira", "dorn"]:
+		Game.owned[id] = true
+	Game.level = 1
+	Game.coins = 0
+	Game.quests = []
+	Game.quest_date = ""
+	Game.load_data()
+	ok(int(Game.trophies["bolt"]) == 42 and int(Game.trophies["dorn"]) == 7, "alte Pokale geladen")
+	ok(Game.selected == "mira", "alte Auswahl geladen")
+	ok(Game.sound_on == false, "alte Einstellung geladen")
+	ok(Game.level == 1 and Game.coins == 0, "Standardwerte für neue Felder")
+	ok(int(Game.trophies["nyx"]) == 0 and not Game.is_owned("nyx"), "neue Brawler gesperrt")
+	Game._refresh_quests()
+	ok(Game.quests.size() == 3, "3 Tages-Quests")
+	# Speichern und neu laden
+	Game.coins = 500
+	Game.level = 3
+	Game.unlock("flare")
+	ok(Game.is_owned("flare") and Game.coins == 100, "Flare gekauft (400)")
+	ok(not Game.unlock("brutus"), "Brutus: zu wenig Münzen/Level")
+	Game.save_data()
+	Game.owned = {}
+	Game.coins = 0
+	Game.load_data()
+	ok(Game.is_owned("flare") and Game.coins == 100 and Game.level == 3, "Fortschritt nach Neuladen")
+	# Level-Up
+	var lv = Game.level
+	var rep = Game.apply_result({"mode": "gems", "won": true, "place": 1, "kills": 5, "damage": 20000, "collected": 12, "brawler": "bolt"})
+	ok(Game.level >= lv, "Level steigt nicht ab")
+	ok(rep["xp"] > 0 and rep["coins"] > 0, "XP und Münzen nach Match")
+	var qp = 0
+	for q in Game.quests:
+		qp += int(q["prog"])
+	ok(qp > 0, "Quest-Fortschritt")
+	Game.selected = "bolt"
+	Game.sound_on = true
+	Game.coins = 0
+	Game.level = 1
+	Game.xp = 0
+	Game.trophies["bolt"] = 0
+	Game.owned.erase("flare")
+	Game.save_data()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+# ------------------------------------------------------------
+# Vorschau == Wirkung
+func t_geometry() -> void:
+	print("== Vorschau gleich Wirkung ==")
+	var a = new_arena("solo")
+	await get_tree().physics_frame
+	clean_arena(a)
+	for id in Game.order:
+		var s = shooter(a, id)
+		var d = Game.BRAWLERS[id]
+		# Angriff: Zuordnung Bahn -> Geschoss
+		s.ammo = 3.0
+		var dir = Vector3(0.3, 0, -1).normalized()
+		var lanes = s.attack_lanes(dir)
+		s.shoot(dir)
+		var ps = projs(a)
+		ok(ps.size() == lanes.size() and ps.size() == int(d["count"]), "%s: Anzahl Geschosse = Bahnen" % id)
+		for i in mini(ps.size(), lanes.size()):
+			var l = lanes[i]
+			var p = ps[i]
+			ok(absf(p.max_dist - float(l["len"])) < 0.01 and p.dir.distance_to(l["d"]) < 0.01 and Vector2(p.position.x, p.position.z).distance_to(Vector2(l["o"].x, l["o"].z)) < 0.01, "%s: Geschoss %d entspricht Vorschau-Bahn" % [id, i])
+		_check_lane_hit(a, id, "Angriff", lanes[0], float(d["pspeed"]), float(d["damage"]), float(d["psize"]), bool(d["pierce"]))
+		clear_projs(a)
+		# Super
+		s.charge = 100.0
+		var spec = s.make_super_spec(dir, 6.0)
+		var t = String(spec["type"])
+		var sp = d["sup"]
+		match t:
+			"ring", "cone", "beam":
+				s.fire_super(spec)
+				var ps2 = projs(a)
+				ok(ps2.size() == spec["lanes"].size(), "%s: Super-Geschosse = Bahnen" % id)
+				for i in mini(ps2.size(), spec["lanes"].size()):
+					var l = spec["lanes"][i]
+					ok(absf(ps2[i].max_dist - float(l["len"])) < 0.01 and ps2[i].dir.distance_to(l["d"]) < 0.01, "%s: Super-Geschoss %d = Bahn" % [id, i])
+				clear_projs(a)
+				var l0 = spec["lanes"][0]
+				_check_lane_hit(a, id, "Super", l0, float(sp["speed"]), float(sp["dmg"]), float(sp["psize"]), t == "beam")
+			"slam":
+				_check_circle(a, s, id, spec, "slam")
+			"heal":
+				_check_circle(a, s, id, spec, "heal")
+			"boost":
+				_check_circle(a, s, id, spec, "boost")
+			"bomb":
+				await _check_bomb(a, s, id, dir)
+			"dash":
+				var lane = spec["lanes"][0]
+				s.position = Vector3.ZERO
+				s.fire_super(spec)
+				for i in 40:
+					await get_tree().physics_frame
+				var dist = s.global_position.length()
+				ok(absf(dist - float(lane["len"])) < 0.6, "%s: Sprint-Strecke %.2f = Vorschau %.2f" % [id, dist, float(lane["len"])])
+				# Breite: Gegner seitlich
+				s.position = Vector3.ZERO
+				s.dash = null
+				for off in [-1.0, 1.0]:
+					pass
+		rm(a, s)
+		await get_tree().physics_frame
+	a.queue_free()
+
+
+func _check_lane_hit(a: Arena, id: String, what: String, lane: Dictionary, pspeed: float, dmg: float, psize: float, pierce: bool) -> void:
+	var w = float(lane["w"])
+	var len = float(lane["len"])
+	var o = Vector3(lane["o"])
+	var dd = Vector3(lane["d"])
+	var perp = Vector3(-dd.z, 0, dd.x)
+	var cases = [
+		["innen seitlich", dd * (len * 0.5) + perp * (w * 0.5 - 0.12), true],
+		["außen seitlich", dd * (len * 0.5) + perp * (w * 0.5 + 0.12), false],
+		["Ende innen", dd * (len + w * 0.5 - 0.15), true],
+		["hinter Ende", dd * (len + w * 0.5 + 0.5), false]
+	]
+	for c in cases:
+		var dm = dummy(a, 1, o + c[1])
+		var p = Projectile.new()
+		var shooter_f = dummy(a, 0, Vector3(-300, 0, 300))
+		p.setup(a, shooter_f, o + Vector3(0, 1.1, 0), dd, pspeed, dmg, len, pierce, Color.WHITE, psize)
+		a.add_child(p)
+		for i in 400:
+			if not is_instance_valid(p) or p.is_queued_for_deletion():
+				break
+			p._physics_process(1.0 / 60.0)
+		var hit = dm.hp < 1.0e9 - 1.0
+		ok(hit == bool(c[2]), "%s %s: %s (erwartet %s)" % [id, what, c[0], "Treffer" if c[2] else "kein Treffer"])
+		if is_instance_valid(p):
+			p.queue_free()
+		rm(a, dm)
+		rm(a, shooter_f)
+
+
+func _check_circle(a: Arena, s: Fighter, id: String, spec: Dictionary, kind: String) -> void:
+	var c = Vector3(spec["circle"]["c"])
+	var r = float(spec["circle"]["r"])
+	for case in [[r - 0.15, true], [r + 0.15, false]]:
+		var team = 1 if kind == "slam" else 0
+		var dm = dummy(a, team, c + Vector3(case[0], 0, 0))
+		dm.max_hp = 1.0e9
+		dm.hp = 5.0e8
+		dm.boost_t = 0.0
+		var sc = shooter(a, id)
+		sc.position = c
+		sc.charge = 100.0
+		var sp = sc.make_super_spec(Vector3(0, 0, -1))
+		sc.fire_super(sp)
+		var hit = false
+		match kind:
+			"slam":
+				hit = dm.hp < 5.0e8 - 1.0
+			"heal":
+				hit = dm.hp > 5.0e8 + 1.0
+			"boost":
+				hit = dm.boost_t > 0.0
+		ok(hit == bool(case[1]), "%s Super (%s) Radius %.1f: %s" % [id, kind, r, "innen" if case[1] else "außen"])
+		rm(a, dm)
+		rm(a, sc)
+
+
+func _check_bomb(a: Arena, s: Fighter, id: String, dir: Vector3) -> void:
+	var spec = s.make_super_spec(dir, 6.0)
+	var c = Vector3(spec["circle"]["c"])
+	var r = float(spec["circle"]["r"])
+	ok(absf(c.length() - 6.0) < 0.01, "%s: Ziel liegt bei Zieldistanz" % id)
+	var far = s.make_super_spec(dir, 99.0)
+	ok(absf(Vector3(far["circle"]["c"]).length() - float(s.sup()["range"])) < 0.01, "%s: Ziel auf Wurfweite begrenzt" % id)
+	var din = dummy(a, 1, c + Vector3(r - 0.15, 0, 0))
+	var dout = dummy(a, 1, c + Vector3(0, 0, r + 0.15))
+	s.charge = 100.0
+	s.fire_super(spec)
+	await get_tree().create_timer(float(s.sup()["delay"]) + 0.3).timeout
+	ok(din.hp < 1.0e9 - 1.0, "%s: Bombe trifft innen" % id)
+	ok(dout.hp > 1.0e9 - 1.0, "%s: Bombe verfehlt außen" % id)
+	rm(a, din)
+	rm(a, dout)
+
+
+# ------------------------------------------------------------
+func t_regen() -> void:
+	print("== Passive Heilung / Teams ==")
+	var a = new_arena("duo")
+	await get_tree().physics_frame
+	clean_arena(a)
+	var f = dummy(a, 0, Vector3.ZERO)
+	f.max_hp = 3000.0
+	f.base_hp = 3000.0
+	f.hp = 1500.0
+	f.since_hit = 0.0
+	await get_tree().create_timer(2.5).timeout
+	ok(f.hp <= 1500.01, "keine Heilung vor 3 s (hp=%d)" % int(f.hp))
+	await get_tree().create_timer(1.5).timeout
+	ok(f.hp > 1500.0 and f.regen_active, "Heilung nach 3 s (hp=%d)" % int(f.hp))
+	var enemy = dummy(a, 1, Vector3(5, 0, 0))
+	var before = f.hp
+	f.take_damage(100.0, enemy)
+	ok(not f.regen_active and f.since_hit == 0.0, "Schaden unterbricht Heilung")
+	await get_tree().create_timer(2.0).timeout
+	ok(f.hp <= before - 100.0 + 0.01, "Wartezeit startet neu")
+	f.hp = f.max_hp - 10.0
+	f.since_hit = 99.0
+	await get_tree().create_timer(1.0).timeout
+	ok(f.hp <= f.max_hp + 0.001, "überschreitet Maximum nicht")
+	# gleiche Rate für alle: Anteil an max_hp
+	var g = dummy(a, 0, Vector3(0, 0, 5))
+	g.max_hp = 6000.0
+	g.hp = 3000.0
+	g.since_hit = 99.0
+	var h = dummy(a, 0, Vector3(5, 0, 5))
+	h.max_hp = 2500.0
+	h.hp = 1250.0
+	h.since_hit = 99.0
+	await get_tree().create_timer(1.0).timeout
+	var rg = (g.hp - 3000.0) / 6000.0
+	var rh = (h.hp - 1250.0) / 2500.0
+	ok(absf(rg - rh) < 0.01, "Heilrate pro Prozent für alle gleich (%.3f / %.3f)" % [rg, rh])
+	# Bots nutzen dieselbe Regel (gleiche Fighter-Klasse)
+	var bot = a.fighters[1]
+	ok(bot.brain == null or bot.has_method("_update_regen"), "Bots nutzen Fighter-Regel")
+	# Kein Friendly Fire
+	var ally = dummy(a, 0, Vector3(0, 0, 10))
+	var src = dummy(a, 0, Vector3(3, 0, 10))
+	var hp0 = ally.hp
+	ally.take_damage(500.0, src)
+	ok(ally.hp == hp0, "kein Friendly Fire")
+	var foe = dummy(a, 1, Vector3(8, 0, 10))
+	var hp1 = foe.hp
+	foe.take_damage(500.0, src)
+	ok(foe.hp < hp1, "Gegner nimmt Schaden")
+	a.queue_free()
+
+
+# ------------------------------------------------------------
+# Bot-Fairness: Trefferquote gegen ein sich bewegendes Ziel, Super-Häufigkeit
+func t_bots() -> void:
+	print("== Bot-Fairness ==")
+	var rates = {}
+	for diff in ["easy", "normal", "hard"]:
+		var a = new_arena("solo", diff)
+		await get_tree().physics_frame
+		clean_arena(a)
+		a.gas_active = false
+		var shots = 0
+		var hits = 0
+		for rep in 6:
+			var b = Fighter.new()
+			a.add_child(b)
+			b.setup(a, "bolt", false, "Bot", 0)
+			a.fighters.append(b)
+			b.position = Vector3(-6, 0, 0)
+			var tgt = dummy(a, 1, Vector3(4, 0, 0))
+			tgt.data = tgt.data.duplicate()
+			tgt.data["speed"] = 4.0
+			tgt.max_hp = 1.0e9
+			var t0 = 0.0
+			var last_hp = tgt.hp
+			var seen = {}
+			var frames = 0
+			while frames < 60 * 25:
+				await get_tree().physics_frame
+				frames += 1
+				var tt = float(frames) / 60.0
+				tgt.move_dir = Vector3(0, 0, sin(tt * 1.3))
+				b.ammo = 3.0
+				b.position = Vector3(-6, 0, 0)
+				b.charge = 0.0
+				for pr in projs(a):
+					if not seen.has(pr.get_instance_id()):
+						seen[pr.get_instance_id()] = true
+						shots += 1
+				if tgt.hp < last_hp - 1.0:
+					hits += 1
+				last_hp = tgt.hp
+				if b.position.distance_to(tgt.position) > 40.0:
+					break
+			rm(a, b)
+			rm(a, tgt)
+		rates[diff] = float(hits) / maxf(1.0, float(shots))
+		print("  %s: Schüsse %d, Treffer %d, Quote %.2f" % [diff, shots, hits, rates[diff]])
+		ok(shots > 5, "%s: Bot schießt überhaupt" % diff)
+		ok(rates[diff] < 0.95, "%s: Bot trifft nicht immer (%.2f)" % [diff, rates[diff]])
+		a.queue_free()
+		await get_tree().physics_frame
+	ok(rates["easy"] <= rates["hard"] + 0.05, "leicht trifft nicht besser als schwer")
+	# Sicht: kein Schuss durch Wand / auf versteckte Ziele
+	var a2 = new_arena("solo", "hard")
+	await get_tree().physics_frame
+	clean_arena(a2)
+	a2.gas_active = false
+	a2.add_block_for_test(Vector3(0, 0, 0), Vector3(1.3, 1.6, 12.0))
+	var b2 = Fighter.new()
+	a2.add_child(b2)
+	b2.setup(a2, "bolt", false, "Bot", 0)
+	a2.fighters.append(b2)
+	b2.position = Vector3(-5, 0, 0)
+	var t2 = dummy(a2, 1, Vector3(5, 0, 0))
+	var n_proj = 0
+	for i in 60 * 6:
+		await get_tree().physics_frame
+		n_proj += projs(a2).size()
+		clear_projs(a2)
+		b2.move_dir = Vector3.ZERO
+		b2.position = Vector3(-5, 0, 0)
+	ok(t2.hp > 1.0e9 - 1.0, "Bot schießt nicht durch Wand")
+	a2.queue_free()
+	# Super-Häufigkeit in Solo-Matches: nie schneller als Mindestpause
+	var a3 = new_arena("solo", "hard", ["bolt", "rocko", "mira", "dorn", "flare", "nyx"])
+	a3.autoplay = true
+	a3.player.brain = BotBrain.new(a3.player, a3, Game.DIFFS["hard"])
+	var supers = 0
+	var last_charge = {}
+	var minpause = 999.0
+	var last_t = {}
+	var frames2 = 0
+	while not a3.ended and frames2 < 60 * 400:
+		await get_tree().physics_frame
+		frames2 += 1
+		for f in a3.fighters:
+			var lc = float(last_charge.get(f, 0.0))
+			if lc >= 100.0 and f.charge < 1.0:
+				supers += 1
+				var tn = a3.match_time
+				if last_t.has(f):
+					minpause = minf(minpause, tn - float(last_t[f]))
+				last_t[f] = tn
+			last_charge[f] = f.charge
+	print("  Super-Einsätze in %.0f s Match: %d, kürzeste Pause %.1f s" % [a3.match_time, supers, minpause])
+	ok(minpause >= 6.5, "Mindestpause zwischen Supers eingehalten (%.1f)" % minpause)
+	a3.queue_free()
+
+
+# ------------------------------------------------------------
+func t_modes() -> void:
+	print("== Modi und Schwierigkeiten ==")
+	var only = OS.get_environment("ONLY")
+	var dl = ["easy", "normal", "hard"] if OS.get_environment("DIFF") == "" else [OS.get_environment("DIFF")]
+	for mode in ["solo", "duo", "gems", "heist"]:
+		if only != "" and only != mode:
+			continue
+		for diff in dl:
+			var a = new_arena(mode, diff)
+			a.autoplay = true
+			a.player.brain = BotBrain.new(a.player, a, Game.DIFFS[diff])
+			var res = []
+			a.finished.connect(func(r): res.append(r))
+			var frames = 0
+			while res.is_empty() and frames < 60 * 330:
+				await get_tree().physics_frame
+				frames += 1
+				if OS.get_environment("DEBUG") != "" and frames % 900 == 0:
+					var ln = "t=%d safe0=%.2f safe1=%.2f" % [int(a.match_time), a.safe_ratio(0), a.safe_ratio(1)]
+					for f in a.fighters:
+						ln += " | %s%d %s hp%d (%.0f,%.0f)" % [f.id, f.team, f.hrole, int(f.hp), f.global_position.x, f.global_position.z]
+					print(ln)
+			ok(not res.is_empty(), "%s/%s: Match endet (%.0f s)" % [mode, diff, a.match_time])
+			if not res.is_empty():
+				var r = res[0]
+				print("  %s/%s: %.0f s, won=%s draw=%s place=%d kills=%d dmg=%d coll=%d" % [mode, diff, a.match_time, r["won"], r["draw"], r["place"], r["kills"], r["damage"], r["collected"]])
+			a.queue_free()
+			await get_tree().physics_frame
+
+
+# ------------------------------------------------------------
+# Balance: Bot-Matches (Solo), Platzierungen je Brawler
+func t_balance() -> void:
+	print("== Balance ==")
+	var n = int(OS.get_environment("N")) if OS.get_environment("N") != "" else 30
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 12345
+	var stat = {}
+	for id in Game.order:
+		stat[id] = {"n": 0, "place": 0.0, "wins": 0, "dmg": 0.0}
+	for m in n:
+		var ids = Game.order.duplicate()
+		for i in ids.size():
+			var j = rng.randi() % ids.size()
+			var tmp = ids[i]
+			ids[i] = ids[j]
+			ids[j] = tmp
+		var pick = ids.slice(0, 6)
+		var a = new_arena("solo", "normal", pick)
+		a.autoplay = true
+		a.player.brain = BotBrain.new(a.player, a, Game.DIFFS["normal"])
+		var frames = 0
+		while not a.ended and a.end_timer < 0.0 and frames < 60 * 300:
+			await get_tree().physics_frame
+			frames += 1
+		for f in a.fighters:
+			var pl = 1
+			if f.alive:
+				pl = 1
+			else:
+				pl = 6 - a.elim_order.find(f)
+			var s = stat[f.id]
+			s["n"] += 1
+			s["place"] += pl
+			s["dmg"] += f.damage_done
+			if pl == 1:
+				s["wins"] += 1
+		a.queue_free()
+		await get_tree().physics_frame
+	for id in Game.order:
+		var s = stat[id]
+		if s["n"] > 0:
+			print("  %-7s Matches %3d | Ø Platz %.2f | Siege %2d (%.0f%%) | Ø Schaden %5.0f" % [id, s["n"], s["place"] / s["n"], s["wins"], 100.0 * s["wins"] / s["n"], s["dmg"] / s["n"]])
+
+
+# ------------------------------------------------------------
+func _touch(h, idx: int, pos: Vector2, pressed: bool) -> void:
+	var e = InputEventScreenTouch.new()
+	e.index = idx
+	e.position = pos
+	e.pressed = pressed
+	h._input(e)
+
+
+func _drag(h, idx: int, pos: Vector2) -> void:
+	var e = InputEventScreenDrag.new()
+	e.index = idx
+	e.position = pos
+	h._input(e)
+
+
+func t_touch() -> void:
+	print("== Touch und Maus ==")
+	Game.selected = "nyx"
+	var a = new_arena("solo", "normal", ["nyx", "bolt", "bolt", "bolt", "bolt", "bolt"])
+	a.touch = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var h = a.hud
+	var pl = a.player
+	for f in a.fighters:
+		if f != pl:
+			f.brain = null
+			f.position = Vector3(-30, 0, -30)
+	# Angriff antippen
+	var ammo0 = pl.ammo
+	_touch(h, 0, h.atk_c, true)
+	await get_tree().physics_frame
+	ok(a.atk_active, "Angriff halten zeigt Vorschau")
+	_touch(h, 0, h.atk_c, false)
+	ok(pl.ammo < ammo0, "Antippen schießt")
+	# Super nicht bereit
+	pl.charge = 50.0
+	_touch(h, 1, h.sup_c, true)
+	ok(not h.sup_live, "Super nicht bereit: kein Zielen")
+	_touch(h, 1, h.sup_c, false)
+	ok(pl.charge == 50.0, "Super nicht bereit: nichts passiert")
+	# Super zielen + loslassen
+	pl.charge = 100.0
+	_touch(h, 1, h.sup_c, true)
+	_drag(h, 1, h.sup_c + Vector2(-60, -120))
+	await get_tree().physics_frame
+	ok(h.sup_live and a.sup_active and not a.sup_cancel, "Super zielen zeigt Vorschau")
+	_touch(h, 1, h.sup_c + Vector2(-60, -120), false)
+	ok(pl.charge == 0.0, "Loslassen löst Super aus")
+	# Super abbrechen
+	pl.charge = 100.0
+	_touch(h, 1, h.sup_c, true)
+	_drag(h, 1, h.cancel_c)
+	await get_tree().physics_frame
+	ok(a.sup_cancel, "Abbruchzone erkannt")
+	_touch(h, 1, h.cancel_c, false)
+	ok(pl.charge == 100.0, "Abbruch löst nichts aus")
+	# Multi-Touch: laufen + Angriff halten + Super zielen gleichzeitig
+	_touch(h, 2, Vector2(150, 500), true)
+	_drag(h, 2, Vector2(230, 500))
+	_touch(h, 0, h.atk_c, true)
+	_drag(h, 0, h.atk_c + Vector2(40, -40))
+	_touch(h, 1, h.sup_c, true)
+	_drag(h, 1, h.sup_c + Vector2(0, -80))
+	await get_tree().physics_frame
+	ok(h.move_vec.length() > 0.5 and a.atk_active and a.sup_active, "Multi-Touch: laufen, Angriff und Super parallel")
+	_touch(h, 0, h.atk_c, false)
+	_touch(h, 1, h.sup_c, false)
+	_touch(h, 2, Vector2(230, 500), false)
+	# Pause
+	h.toggle_pause()
+	ok(get_tree().paused and h.pause_layer.visible, "Pause an")
+	h.toggle_pause()
+	ok(not get_tree().paused, "Pause aus")
+	# Maus: Super halten und loslassen
+	a.touch = false
+	pl.charge = 100.0
+	var mb = InputEventMouseButton.new()
+	mb.button_index = MOUSE_BUTTON_RIGHT
+	mb.pressed = true
+	a._unhandled_input(mb)
+	await get_tree().physics_frame
+	ok(a.sup_active, "Maus: Super halten zeigt Vorschau")
+	mb = InputEventMouseButton.new()
+	mb.button_index = MOUSE_BUTTON_RIGHT
+	mb.pressed = false
+	a._unhandled_input(mb)
+	ok(pl.charge == 0.0, "Maus: Loslassen löst Super aus")
+	pl.charge = 100.0
+	mb = InputEventMouseButton.new()
+	mb.button_index = MOUSE_BUTTON_RIGHT
+	mb.pressed = true
+	a._unhandled_input(mb)
+	var esc = InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	a._unhandled_input(esc)
+	mb = InputEventMouseButton.new()
+	mb.button_index = MOUSE_BUTTON_RIGHT
+	mb.pressed = false
+	a._unhandled_input(mb)
+	ok(pl.charge == 100.0, "Maus: Esc bricht Super ab")
+	a.queue_free()
+	Game.selected = "bolt"

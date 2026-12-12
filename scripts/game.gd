@@ -1,64 +1,187 @@
 extends Node
-# Globale Daten: Brawler-Werte, Pokale, Einstellungen, Speicherstand
+# Globale Daten: Brawler-Werte, Modi, Schwierigkeit, Fortschritt (XP, Level, Münzen, Quests), Speicherstand
 
 const SAVE_PATH = "user://turbo_arena.cfg"
 
-var order = ["bolt", "rocko", "mira", "dorn"]
+var order = ["bolt", "rocko", "mira", "dorn", "flare", "brutus", "vex", "moss", "riko", "nyx"]
 var selected = "bolt"
 var trophies = {}
+var owned = {}
 var sound_on = true
 var music_on = true
 var auto_aim = true
 var low_quality = false
+var difficulty = "normal"
+var mode = "solo"
+
+var level = 1
+var xp = 0
+var coins = 0
+var quests = []
+var quest_date = ""
+var gift_date = ""
+var stats = {"matches": 0, "wins": 0, "kills": 0, "damage": 0, "collected": 0}
+
+const DIFFS = {
+	"easy": {
+		"name": "Leicht", "react": 0.9, "lag": 0.5, "lead": 0.0, "err": 12.0, "err_d": 1.2,
+		"miss": 0.30, "think": 0.45, "aim_int": 0.5, "super_cd": 14.0, "sloppy": 0.35
+	},
+	"normal": {
+		"name": "Normal", "react": 0.55, "lag": 0.3, "lead": 0.35, "err": 7.0, "err_d": 0.8,
+		"miss": 0.18, "think": 0.3, "aim_int": 0.35, "super_cd": 10.0, "sloppy": 0.15
+	},
+	"hard": {
+		"name": "Schwer", "react": 0.3, "lag": 0.15, "lead": 0.6, "err": 4.0, "err_d": 0.5,
+		"miss": 0.10, "think": 0.2, "aim_int": 0.22, "super_cd": 7.0, "sloppy": 0.0
+	}
+}
+
+const MODES = {
+	"solo": {
+		"name": "Solo-Showdown", "short": "Solo", "teams": 6, "color": Color(0.95, 0.6, 0.15),
+		"goal": "Überlebe als Letzter",
+		"desc": "Sechs Kämpfer, jeder gegen jeden. Sammle Power-Würfel aus Kisten, nutze Büsche als Deckung und bleib vor dem Gas. Wer als Letzter steht, gewinnt."
+	},
+	"duo": {
+		"name": "Duo-Showdown", "short": "Duo", "teams": 3, "color": Color(0.3, 0.75, 0.95),
+		"goal": "Dein Team überlebt als Letztes",
+		"desc": "Drei Teams zu je zwei Kämpfern. Du kämpfst mit einem Bot-Partner, Treffer unter Teamkollegen gibt es nicht. Das letzte Team am Leben gewinnt."
+	},
+	"gems": {
+		"name": "Juwelenjagd", "short": "Juwelen", "teams": 2, "color": Color(0.8, 0.4, 0.95),
+		"goal": "Halte 10 Juwelen bis der Countdown endet",
+		"desc": "3 gegen 3. Sammle Juwelen aus der Mitte. Hat dein Team 10 Stück, läuft ein Countdown von 15 Sekunden. Wer Juwelen trägt und fällt, verliert sie. Respawn nach wenigen Sekunden."
+	},
+	"heist": {
+		"name": "Tresorraub", "short": "Tresor", "teams": 2, "color": Color(0.95, 0.35, 0.35),
+		"goal": "Zerstöre den gegnerischen Tresor",
+		"desc": "3 gegen 3. Beschütze deinen Tresor und knacke den der Gegner. Tresore halten viel aus. Nach 3 Minuten gewinnt der Tresor mit mehr Leben."
+	}
+}
+
+const RARITY_COL = {
+	"Start": Color(0.6, 0.72, 0.9), "Selten": Color(0.4, 0.85, 0.4), "Episch": Color(0.75, 0.45, 1.0),
+	"Mythisch": Color(1.0, 0.4, 0.4)
+}
 
 var BRAWLERS = {
 	"bolt": {
-		"name": "Bolt",
-		"role": "Allrounder",
+		"name": "Bolt", "role": "Allrounder", "rarity": "Start", "cost": 0, "min_level": 1, "ai": "all",
+		"desc": "Zuverlässiger Alleskönner mit einem präzisen Blitzstrahl.",
 		"hp": 3400.0, "speed": 5.4, "damage": 820.0, "count": 1, "spread": 0.0,
 		"range": 11.5, "pspeed": 24.0, "psize": 0.32, "pierce": false, "reload": 1.25,
-		"color": Color(0.27, 0.56, 0.96), "accent": Color(1.0, 0.82, 0.2),
-		"proj_color": Color(0.4, 0.9, 1.0),
-		"super": "ring", "super_name": "Strom-Salve", "super_range": 9.0,
-		"super_desc": "Feuert zwölf Blitze in alle Richtungen."
+		"color": Color(0.27, 0.56, 0.96), "accent": Color(1.0, 0.82, 0.2), "proj_color": Color(0.4, 0.9, 1.0),
+		"sup": {"type": "ring", "name": "Strom-Salve", "desc": "Feuert zwölf Blitze in alle Richtungen.",
+			"n": 12, "range": 10.0, "speed": 17.0, "psize": 0.34, "dmg": 900.0}
 	},
 	"rocko": {
-		"name": "Rocko",
-		"role": "Tank",
-		"hp": 5600.0, "speed": 4.3, "damage": 470.0, "count": 5, "spread": 34.0,
+		"name": "Rocko", "role": "Tank", "rarity": "Start", "cost": 0, "min_level": 1, "ai": "tank",
+		"desc": "Zäher Steinriese, der auf kurze Distanz mit Splittern austeilt.",
+		"hp": 4900.0, "speed": 4.3, "damage": 420.0, "count": 5, "spread": 34.0,
 		"range": 7.0, "pspeed": 17.0, "psize": 0.28, "pierce": false, "reload": 1.55,
-		"color": Color(0.64, 0.52, 0.42), "accent": Color(0.45, 0.78, 0.3),
-		"proj_color": Color(0.85, 0.7, 0.45),
-		"super": "slam", "super_name": "Erdbeben", "super_range": 4.5,
-		"super_desc": "Schlägt auf den Boden und schleudert Gegner weg."
+		"color": Color(0.64, 0.52, 0.42), "accent": Color(0.45, 0.78, 0.3), "proj_color": Color(0.85, 0.7, 0.45),
+		"sup": {"type": "slam", "name": "Erdbeben", "desc": "Schlägt auf den Boden und schleudert Gegner weg.",
+			"radius": 5.2, "dmg": 2000.0, "stun": 0.35}
 	},
 	"mira": {
-		"name": "Mira",
-		"role": "Scharfschützin",
-		"hp": 2600.0, "speed": 4.9, "damage": 1150.0, "count": 1, "spread": 0.0,
+		"name": "Mira", "role": "Scharfschützin", "rarity": "Start", "cost": 0, "min_level": 1, "ai": "sniper",
+		"desc": "Trifft aus großer Entfernung, braucht aber Abstand.",
+		"hp": 2800.0, "speed": 4.9, "damage": 1250.0, "count": 1, "spread": 0.0,
 		"range": 14.5, "pspeed": 15.0, "psize": 0.38, "pierce": true, "reload": 1.7,
-		"color": Color(0.58, 0.32, 0.85), "accent": Color(1.0, 0.8, 0.25),
-		"proj_color": Color(0.9, 0.5, 1.0),
-		"super": "beam", "super_name": "Sternenstrahl", "super_range": 16.0,
-		"super_desc": "Ein riesiger Strahl, der alle Gegner auf der Linie trifft."
+		"color": Color(0.58, 0.32, 0.85), "accent": Color(1.0, 0.8, 0.25), "proj_color": Color(0.9, 0.5, 1.0),
+		"sup": {"type": "beam", "name": "Sternenstrahl", "desc": "Ein riesiger Strahl, der alle Gegner auf der Linie trifft.",
+			"range": 22.0, "speed": 34.0, "psize": 0.7, "dmg": 2300.0}
 	},
 	"dorn": {
-		"name": "Dorn",
-		"role": "Nahkämpfer",
-		"hp": 3100.0, "speed": 5.7, "damage": 330.0, "count": 3, "spread": 14.0,
+		"name": "Dorn", "role": "Nahkämpfer", "rarity": "Start", "cost": 0, "min_level": 1, "ai": "assassin",
+		"desc": "Schnell, wendig und gefährlich, wenn er nah rankommt.",
+		"hp": 3500.0, "speed": 5.7, "damage": 380.0, "count": 3, "spread": 14.0,
 		"range": 8.5, "pspeed": 21.0, "psize": 0.24, "pierce": false, "reload": 0.9,
-		"color": Color(0.3, 0.7, 0.34), "accent": Color(1.0, 0.45, 0.65),
-		"proj_color": Color(1.0, 0.95, 0.75),
-		"super": "boost", "super_name": "Turbo-Blüte", "super_range": 10.0,
-		"super_desc": "Rennt schneller, lädt blitzschnell nach und heilt sich."
+		"color": Color(0.3, 0.7, 0.34), "accent": Color(1.0, 0.45, 0.65), "proj_color": Color(1.0, 0.95, 0.75),
+		"sup": {"type": "boost", "name": "Turbo-Blüte", "desc": "Du und Teamkollegen in der Nähe werden schneller, laden schneller nach, du heilst dich.",
+			"radius": 3.5, "dur": 4.5, "heal": 900.0}
+	},
+	"flare": {
+		"name": "Flare", "role": "Mittlere Distanz", "rarity": "Selten", "cost": 400, "min_level": 2, "ai": "all",
+		"desc": "Allrounderin mit Doppelschuss, gut auf mittlere Entfernung.",
+		"hp": 3600.0, "speed": 5.1, "damage": 700.0, "count": 2, "spread": 9.0,
+		"range": 10.5, "pspeed": 22.0, "psize": 0.30, "pierce": false, "reload": 1.35,
+		"color": Color(0.95, 0.38, 0.16), "accent": Color(1.0, 0.65, 0.2), "proj_color": Color(1.0, 0.7, 0.4),
+		"sup": {"type": "cone", "name": "Feuerfächer", "desc": "Schleudert einen breiten Fächer aus neun Feuerbällen.",
+			"n": 9, "angle": 70.0, "range": 9.0, "speed": 21.0, "psize": 0.28, "dmg": 380.0}
+	},
+	"brutus": {
+		"name": "Brutus", "role": "Schwerer Tank", "rarity": "Selten", "cost": 400, "min_level": 3, "ai": "tank",
+		"desc": "Panzerung ohne Ende, aber langsam und mit kurzer Reichweite.",
+		"hp": 6200.0, "speed": 3.9, "damage": 520.0, "count": 3, "spread": 22.0,
+		"range": 6.8, "pspeed": 16.0, "psize": 0.34, "pierce": false, "reload": 1.65,
+		"color": Color(0.42, 0.5, 0.64), "accent": Color(1.0, 0.85, 0.2), "proj_color": Color(0.95, 0.92, 0.6),
+		"sup": {"type": "slam", "name": "Panzerstoß", "desc": "Ein gewaltiger Stoß betäubt Gegner in großem Umkreis kurz.",
+			"radius": 6.4, "dmg": 1700.0, "stun": 0.8}
+	},
+	"vex": {
+		"name": "Vex", "role": "Schneller Fernkämpfer", "rarity": "Episch", "cost": 900, "min_level": 5, "ai": "ranged",
+		"desc": "Flink und tödlich auf Abstand, aber sehr zerbrechlich.",
+		"hp": 2800.0, "speed": 5.5, "damage": 900.0, "count": 1, "spread": 0.0,
+		"range": 13.2, "pspeed": 27.0, "psize": 0.25, "pierce": false, "reload": 1.55,
+		"color": Color(0.38, 0.2, 0.6), "accent": Color(0.3, 0.95, 1.0), "proj_color": Color(0.65, 0.4, 1.0),
+		"sup": {"type": "beam", "name": "Schattenlanze", "desc": "Ein schmaler, extrem schneller Strahl durchbohrt alle Gegner.",
+			"range": 24.0, "speed": 42.0, "psize": 0.4, "dmg": 2900.0}
+	},
+	"moss": {
+		"name": "Moss", "role": "Unterstützer", "rarity": "Episch", "cost": 900, "min_level": 6, "ai": "support",
+		"desc": "Hält das Team am Leben und trifft mit drei Ranken.",
+		"hp": 3900.0, "speed": 4.7, "damage": 460.0, "count": 3, "spread": 18.0,
+		"range": 9.0, "pspeed": 19.0, "psize": 0.29, "pierce": false, "reload": 1.4,
+		"color": Color(0.22, 0.62, 0.34), "accent": Color(0.3, 0.95, 0.8), "proj_color": Color(0.4, 0.9, 0.7),
+		"sup": {"type": "heal", "name": "Heilquelle", "desc": "Heilt dich und Teamkollegen im Kreis.",
+			"radius": 5.0, "heal": 2600.0}
+	},
+	"riko": {
+		"name": "Riko", "role": "Nahkämpfer", "rarity": "Mythisch", "cost": 1800, "min_level": 8, "ai": "assassin",
+		"desc": "Winziger Sprinter mit Streuschuss, der sich auf Gegner stürzt.",
+		"hp": 3300.0, "speed": 6.0, "damage": 380.0, "count": 4, "spread": 30.0,
+		"range": 7.2, "pspeed": 20.0, "psize": 0.23, "pierce": false, "reload": 1.15,
+		"color": Color(0.96, 0.96, 0.98), "accent": Color(0.9, 0.15, 0.2), "proj_color": Color(1.0, 0.35, 0.35),
+		"sup": {"type": "dash", "name": "Turbosprint", "desc": "Sprintet in gerader Linie los und rammt Gegner auf dem Weg.",
+			"range": 9.0, "speed": 30.0, "width": 3.0, "dmg": 1700.0, "stun": 0.5}
+	},
+	"nyx": {
+		"name": "Nyx", "role": "Präzisionsschützin", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "sniper",
+		"desc": "Langsamer, durchschlagender Schuss. Jeder Treffer zählt.",
+		"hp": 2500.0, "speed": 4.6, "damage": 1350.0, "count": 1, "spread": 0.0,
+		"range": 15.0, "pspeed": 18.0, "psize": 0.36, "pierce": true, "reload": 1.9,
+		"color": Color(0.12, 0.2, 0.5), "accent": Color(0.75, 0.82, 0.95), "proj_color": Color(0.6, 0.85, 1.0),
+		"sup": {"type": "bomb", "name": "Sternenfall", "desc": "Ruft nach kurzer Verzögerung einen Sternenschlag auf ein Zielgebiet herab.",
+			"range": 12.0, "radius": 3.2, "delay": 0.7, "dmg": 3300.0}
 	}
 }
+
+const QUEST_POOL = [
+	{"k": "play", "text": "Spiele %d Match(es)", "goals": [2, 3], "coins": 40, "xp": 40},
+	{"k": "kills", "text": "Besiege %d Gegner", "goals": [4, 6], "coins": 50, "xp": 50},
+	{"k": "win", "text": "Gewinne %d Match", "goals": [1], "coins": 70, "xp": 60},
+	{"k": "damage", "text": "Verursache %d Schaden", "goals": [8000, 12000], "coins": 45, "xp": 45},
+	{"k": "top2", "text": "Erreiche %d-mal die Top 2", "goals": [1, 2], "coins": 55, "xp": 50},
+	{"k": "mode", "text": "Spiele %d Match(es) in Teammodi", "goals": [1, 2], "coins": 45, "xp": 45},
+	{"k": "collect", "text": "Sammle %d Juwelen oder Power-Würfel", "goals": [8, 12], "coins": 45, "xp": 45}
+]
 
 
 func _ready() -> void:
 	for id in order:
 		trophies[id] = 0
+	for id in ["bolt", "rocko", "mira", "dorn"]:
+		owned[id] = true
 	load_data()
+	_refresh_quests()
+
+
+# ---------- Abfragen ----------
+
+func is_owned(id: String) -> bool:
+	return bool(owned.get(id, false))
 
 
 func total_trophies() -> int:
@@ -68,15 +191,190 @@ func total_trophies() -> int:
 	return t
 
 
-func apply_result(place: int) -> int:
-	var table = {1: 10, 2: 6, 3: 3, 4: 0, 5: -3, 6: -5}
-	var delta = int(table.get(place, -5))
-	var old = int(trophies.get(selected, 0))
-	var nv = maxi(0, old + delta)
-	trophies[selected] = nv
-	save_data()
-	return nv - old
+func xp_need(lv: int = -1) -> int:
+	if lv < 0:
+		lv = level
+	return 100 + 50 * (lv - 1)
 
+
+func can_unlock(id: String) -> bool:
+	var d = BRAWLERS[id]
+	return not is_owned(id) and level >= int(d["min_level"]) and coins >= int(d["cost"])
+
+
+func unlock(id: String) -> bool:
+	if not can_unlock(id):
+		return false
+	coins -= int(BRAWLERS[id]["cost"])
+	owned[id] = true
+	save_data()
+	return true
+
+
+func rarity_color(id: String) -> Color:
+	return RARITY_COL.get(BRAWLERS[id]["rarity"], Color.WHITE)
+
+
+func range_text(id: String) -> String:
+	return "%.1f Felder" % float(BRAWLERS[id]["range"])
+
+
+func gift_ready() -> bool:
+	return gift_date != Time.get_date_string_from_system()
+
+
+func claim_gift() -> int:
+	if not gift_ready():
+		return 0
+	gift_date = Time.get_date_string_from_system()
+	var amount = 60
+	coins += amount
+	save_data()
+	return amount
+
+
+# ---------- Quests ----------
+
+func _refresh_quests() -> void:
+	var today = Time.get_date_string_from_system()
+	if quest_date == today and quests.size() == 3:
+		return
+	quest_date = today
+	var rng = RandomNumberGenerator.new()
+	rng.seed = hash(today)
+	var idx = range(QUEST_POOL.size())
+	var picked = []
+	while picked.size() < 3:
+		var i = idx[rng.randi() % idx.size()]
+		idx.erase(i)
+		picked.append(i)
+	quests = []
+	for i in picked:
+		var q = QUEST_POOL[i]
+		var goal = int(q["goals"][rng.randi() % q["goals"].size()])
+		quests.append({"k": q["k"], "text": q["text"] % goal, "goal": goal, "prog": 0,
+			"coins": int(q["coins"]), "xp": int(q["xp"]), "claimed": false})
+	save_data()
+
+
+func quest_done(q) -> bool:
+	return int(q["prog"]) >= int(q["goal"])
+
+
+func claim_quest(i: int) -> bool:
+	if i < 0 or i >= quests.size():
+		return false
+	var q = quests[i]
+	if not quest_done(q) or bool(q["claimed"]):
+		return false
+	q["claimed"] = true
+	coins += int(q["coins"])
+	_add_xp(int(q["xp"]))
+	save_data()
+	return true
+
+
+func _add_xp(amount: int) -> Array:
+	var rewards = []
+	xp += amount
+	while xp >= xp_need():
+		xp -= xp_need()
+		level += 1
+		var c = 40 + 10 * level
+		coins += c
+		rewards.append({"level": level, "coins": c})
+	return rewards
+
+
+# ---------- Ergebnis ----------
+
+func trophy_delta(m: String, won: bool, draw: bool, place: int) -> int:
+	if m == "solo":
+		var table = {1: 10, 2: 6, 3: 3, 4: 0, 5: -3, 6: -5}
+		return int(table.get(place, -5))
+	if m == "duo":
+		var table2 = {1: 10, 2: 3, 3: -4}
+		return int(table2.get(place, -4))
+	if draw:
+		return 0
+	return 8 if won else -4
+
+
+func apply_result(res: Dictionary) -> Dictionary:
+	_refresh_quests()
+	var m = str(res.get("mode", "solo"))
+	var won = bool(res.get("won", false))
+	var draw = bool(res.get("draw", false))
+	var left = bool(res.get("left", false))
+	var place = int(res.get("place", 6))
+	var kills = int(res.get("kills", 0))
+	var dmg = int(res.get("damage", 0))
+	var coll = int(res.get("collected", 0))
+	var bid = str(res.get("brawler", selected))
+	var d = trophy_delta(m, won, draw, place)
+	var old = int(trophies.get(bid, 0))
+	var nv = maxi(0, old + d)
+	trophies[bid] = nv
+
+	var xp_gain = 0
+	var coin_gain = 0
+	var lvl_before = level
+	var rewards = []
+	if not left:
+		var xp_place = {1: 40, 2: 25, 3: 15, 4: 8}
+		var coin_place = {1: 30, 2: 20, 3: 10}
+		if m == "solo" or m == "duo":
+			xp_gain = 25 + int(xp_place.get(place, 0))
+			coin_gain = 15 + int(coin_place.get(place, 0))
+		else:
+			xp_gain = 25 + (40 if won else (20 if draw else 10))
+			coin_gain = 15 + (30 if won else (15 if draw else 5))
+		xp_gain += 10 * kills + dmg / 200
+		coin_gain += 5 * kills
+		coins += coin_gain
+		rewards = _add_xp(xp_gain)
+		stats["matches"] = int(stats["matches"]) + 1
+		stats["kills"] = int(stats["kills"]) + kills
+		stats["damage"] = int(stats["damage"]) + dmg
+		stats["collected"] = int(stats["collected"]) + coll
+		if won:
+			stats["wins"] = int(stats["wins"]) + 1
+
+	var qrep = []
+	if not left:
+		var top2 = won or ((m == "solo" and place <= 2) or (m == "duo" and place <= 1))
+		for q in quests:
+			if bool(q["claimed"]):
+				continue
+			var before = int(q["prog"])
+			match String(q["k"]):
+				"play":
+					q["prog"] = before + 1
+				"kills":
+					q["prog"] = before + kills
+				"win":
+					q["prog"] = before + (1 if won else 0)
+				"damage":
+					q["prog"] = before + dmg
+				"top2":
+					q["prog"] = before + (1 if top2 else 0)
+				"mode":
+					q["prog"] = before + (1 if m != "solo" else 0)
+				"collect":
+					q["prog"] = before + coll
+			q["prog"] = mini(int(q["prog"]), int(q["goal"]))
+			if int(q["prog"]) != before:
+				qrep.append({"text": q["text"], "prog": int(q["prog"]), "goal": int(q["goal"]),
+					"done": quest_done(q)})
+	save_data()
+	return {
+		"delta": nv - old, "brawler_trophies": nv, "total": total_trophies(),
+		"xp": xp_gain, "coins": coin_gain, "level_before": lvl_before, "level_after": level,
+		"rewards": rewards, "quests": qrep, "left": left
+	}
+
+
+# ---------- Speichern ----------
 
 func save_data() -> void:
 	var cf = ConfigFile.new()
@@ -87,7 +385,24 @@ func save_data() -> void:
 	cf.set_value("settings", "music_on", music_on)
 	cf.set_value("settings", "auto_aim", auto_aim)
 	cf.set_value("settings", "low_quality", low_quality)
+	cf.set_value("settings", "difficulty", difficulty)
+	cf.set_value("settings", "mode", mode)
+	cf.set_value("progress", "level", level)
+	cf.set_value("progress", "xp", xp)
+	cf.set_value("progress", "coins", coins)
+	cf.set_value("progress", "owned", JSON.stringify(owned))
+	cf.set_value("progress", "quests", JSON.stringify(quests))
+	cf.set_value("progress", "quest_date", quest_date)
+	cf.set_value("progress", "gift_date", gift_date)
+	cf.set_value("progress", "stats", JSON.stringify(stats))
 	cf.save(SAVE_PATH)
+
+
+func _parse(text, fallback):
+	var v = JSON.parse_string(str(text))
+	if v == null or typeof(v) != typeof(fallback):
+		return fallback
+	return v
 
 
 func load_data() -> void:
@@ -96,10 +411,34 @@ func load_data() -> void:
 		return
 	for id in order:
 		trophies[id] = int(cf.get_value("trophies", id, 0))
-	var sel = str(cf.get_value("settings", "selected", "bolt"))
-	if order.has(sel):
-		selected = sel
 	sound_on = bool(cf.get_value("settings", "sound_on", true))
 	music_on = bool(cf.get_value("settings", "music_on", true))
 	auto_aim = bool(cf.get_value("settings", "auto_aim", true))
 	low_quality = bool(cf.get_value("settings", "low_quality", false))
+	var df = str(cf.get_value("settings", "difficulty", "normal"))
+	difficulty = df if DIFFS.has(df) else "normal"
+	var md = str(cf.get_value("settings", "mode", "solo"))
+	mode = md if MODES.has(md) else "solo"
+	level = maxi(1, int(cf.get_value("progress", "level", 1)))
+	xp = maxi(0, int(cf.get_value("progress", "xp", 0)))
+	coins = maxi(0, int(cf.get_value("progress", "coins", 0)))
+	var ow = _parse(cf.get_value("progress", "owned", "{}"), {})
+	for id in ow:
+		if order.has(id) and bool(ow[id]):
+			owned[id] = true
+	quest_date = str(cf.get_value("progress", "quest_date", ""))
+	gift_date = str(cf.get_value("progress", "gift_date", ""))
+	var qs = _parse(cf.get_value("progress", "quests", "[]"), [])
+	quests = []
+	for q in qs:
+		if typeof(q) == TYPE_DICTIONARY and q.has("goal") and q.has("prog") and q.has("text"):
+			quests.append({"k": str(q.get("k", "play")), "text": str(q["text"]), "goal": int(q["goal"]),
+				"prog": int(q["prog"]), "coins": int(q.get("coins", 40)), "xp": int(q.get("xp", 40)),
+				"claimed": bool(q.get("claimed", false))})
+	var st = _parse(cf.get_value("progress", "stats", "{}"), {})
+	for k in stats:
+		stats[k] = int(st.get(k, 0))
+	# Brawler, die ein alter Spielstand mit Pokalen kennt, bleiben nutzbar
+	var sel = str(cf.get_value("settings", "selected", "bolt"))
+	if order.has(sel) and is_owned(sel):
+		selected = sel

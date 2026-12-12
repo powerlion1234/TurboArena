@@ -55,13 +55,12 @@ func _physics_process(delta: float) -> void:
 		for f in arena.fighters:
 			if not f.alive or f == owner_f or hit_list.has(f):
 				continue
+			if owner_f != null and f.team == owner_f.team:
+				continue
 			var dx = f.global_position.x - position.x
 			var dz = f.global_position.z - position.z
-			if sqrt(dx * dx + dz * dz) < 0.72 + psize:
-				var mult = 1.0
-				if owner_f != null:
-					mult = 1.0
-				f.take_damage(dmg * mult, owner_f)
+			if sqrt(dx * dx + dz * dz) < Fighter.BODY_R + psize:
+				f.take_damage(dmg, owner_f)
 				hit_list.append(f)
 				arena.burst(position, col, 7, 3.0)
 				arena.sfx_at(position, "hit")

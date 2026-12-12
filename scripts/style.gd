@@ -132,7 +132,18 @@ static func button(text: String, color: Color, fsize: int = 30, min_size: Vector
 	b.add_theme_color_override("font_outline_color", OUTLINE)
 	b.add_theme_constant_override("outline_size", 8)
 	style_button(b, color)
+	b.button_down.connect(_press.bind(b, true))
+	b.button_up.connect(_press.bind(b, false))
 	return b
+
+
+# Druck-Rückmeldung: Button wird kurz kleiner
+static func _press(b: Button, down: bool) -> void:
+	if not is_instance_valid(b) or not b.is_inside_tree():
+		return
+	b.pivot_offset = b.size * 0.5
+	var tw = b.create_tween()
+	tw.tween_property(b, "scale", Vector2(0.94, 0.94) if down else Vector2.ONE, 0.07)
 
 
 static func label(text: String, fsize: int = 28, color: Color = Color.WHITE, outline: int = 8) -> Label:
@@ -143,3 +154,22 @@ static func label(text: String, fsize: int = 28, color: Color = Color.WHITE, out
 	l.add_theme_color_override("font_outline_color", OUTLINE)
 	l.add_theme_constant_override("outline_size", outline)
 	return l
+
+
+static func pbar(color: Color, height: float = 22.0) -> ProgressBar:
+	var pb = ProgressBar.new()
+	pb.show_percentage = false
+	pb.min_value = 0.0
+	pb.max_value = 1.0
+	pb.custom_minimum_size = Vector2(0, height)
+	var bg = StyleBoxFlat.new()
+	bg.bg_color = Color(0.22, 0.18, 0.42)
+	bg.set_corner_radius_all(8)
+	bg.border_color = OUTLINE
+	bg.set_border_width_all(3)
+	var fg = StyleBoxFlat.new()
+	fg.bg_color = color
+	fg.set_corner_radius_all(6)
+	pb.add_theme_stylebox_override("background", bg)
+	pb.add_theme_stylebox_override("fill", fg)
+	return pb

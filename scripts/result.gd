@@ -4,6 +4,8 @@ extends Node
 
 signal continue_pressed
 
+var res = {}
+var rep = {}
 var place = 1
 var kills = 0
 var delta_t = 0
@@ -15,7 +17,12 @@ var t = 0.0
 
 
 func _ready() -> void:
-	win = place == 1
+	place = int(res.get("place", 6))
+	kills = int(res.get("kills", 0))
+	delta_t = int(rep.get("delta", 0))
+	total = int(rep.get("total", 0))
+	brawler_id = str(res.get("brawler", "bolt"))
+	win = bool(res.get("won", false))
 	_build_3d()
 	_build_ui()
 	if win:
@@ -76,12 +83,21 @@ func _build_ui() -> void:
 	vb.add_theme_constant_override("separation", 14)
 	hb.add_child(vb)
 
+	var team_mode = String(res.get("mode", "solo")) in ["gems", "heist"]
 	var head = "SIEG!" if win else "Platz %d" % place
+	if bool(res.get("draw", false)):
+		head = "Unentschieden"
+	elif team_mode and not win:
+		head = "Niederlage"
 	var hcol = Color(1.0, 0.85, 0.2) if win else Color(0.85, 0.9, 1.0)
 	var title = Style.label(head, 110, hcol, 18)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
-	var sub = "Letzter Überlebender!" if win else _sub_text()
+	var sub = String(Game.MODES[String(res.get("mode", "solo"))]["name"]) + " - " + String(Game.DIFFS[String(res.get("difficulty", "normal"))]["name"])
+	if bool(rep.get("left", false)):
+		sub = "Match verlassen"
+	elif not win and not team_mode:
+		sub = _sub_text()
 	var sl = Style.label(sub, 30, Color(0.85, 0.9, 1.0), 8)
 	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(sl)
@@ -106,6 +122,21 @@ func _build_ui() -> void:
 	var kl = Style.label("Besiegte Gegner: %d" % kills, 26, Color(1, 1, 1), 8)
 	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cv.add_child(kl)
+
+	var xl = Style.label("+%d XP   +%d Münzen" % [int(rep.get("xp", 0)), int(rep.get("coins", 0))], 26, Color(0.6, 0.9, 1.0), 8)
+	xl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cv.add_child(xl)
+	var xb = Style.pbar(Color(0.4, 0.85, 1.0), 18)
+	xb.value = float(Game.xp) / float(Game.xp_need())
+	cv.add_child(xb)
+	if int(rep.get("level_after", 1)) > int(rep.get("level_before", 1)):
+		var ll = Style.label("LEVEL %d erreicht!" % int(rep["level_after"]), 30, Color(1.0, 0.85, 0.2), 8)
+		ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cv.add_child(ll)
+	for q in rep.get("quests", []):
+		var ql = Style.label("%s: %d/%d%s" % [q["text"], int(q["prog"]), int(q["goal"]), "  (fertig!)" if q["done"] else ""], 18, Color(0.5, 1.0, 0.6) if q["done"] else Color(0.85, 0.9, 1.0), 4)
+		ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cv.add_child(ql)
 
 	var btn = Style.button("Weiter", Color(0.2, 0.75, 0.3), 44, Vector2(380, 96))
 	btn.pressed.connect(_on_continue)
