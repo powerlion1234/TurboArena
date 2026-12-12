@@ -1,0 +1,91 @@
+class_name Glyph
+extends Control
+# Kleine gezeichnete Icons (Pokal, Herz, Blitz, ...) - als Control oder direkt per Glyph.paint()
+
+var kind = "trophy"
+
+
+func _init(k = "trophy", sz = 40.0) -> void:
+	kind = k
+	custom_minimum_size = Vector2(sz, sz)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _draw() -> void:
+	Glyph.paint(self, kind, size / 2.0, minf(size.x, size.y))
+
+
+static func _poly(ci, pts: Array, col: Color, c: Vector2, u: float) -> void:
+	var arr = PackedVector2Array()
+	for p in pts:
+		arr.append(c + p * u)
+	ci.draw_colored_polygon(arr, col)
+	arr.append(arr[0])
+	ci.draw_polyline(arr, Style.OUTLINE, maxf(2.0, u * 0.42))
+
+
+static func _circ(ci, off: Vector2, r: float, col: Color, c: Vector2, u: float) -> void:
+	ci.draw_circle(c + off * u, r * u + maxf(1.5, u * 0.22), Style.OUTLINE)
+	ci.draw_circle(c + off * u, r * u, col)
+
+
+static func paint(ci, kind: String, c: Vector2, s: float) -> void:
+	var u = s / 10.0
+	var o = Style.OUTLINE
+	var gold = Color(1.0, 0.78, 0.15)
+	match kind:
+		"trophy":
+			var w = maxf(3.0, u * 0.9)
+			ci.draw_arc(c + Vector2(-3.1, -2.4) * u, 1.7 * u, PI * 0.5, PI * 1.5, 12, o, w + 3.0)
+			ci.draw_arc(c + Vector2(3.1, -2.4) * u, 1.7 * u, -PI * 0.5, PI * 0.5, 12, o, w + 3.0)
+			ci.draw_arc(c + Vector2(-3.1, -2.4) * u, 1.7 * u, PI * 0.5, PI * 1.5, 12, gold, w)
+			ci.draw_arc(c + Vector2(3.1, -2.4) * u, 1.7 * u, -PI * 0.5, PI * 0.5, 12, gold, w)
+			_poly(ci, [Vector2(-3, -4.2), Vector2(3, -4.2), Vector2(2.4, 1.2), Vector2(-2.4, 1.2)], gold, c, u)
+			_poly(ci, [Vector2(-0.9, 1.2), Vector2(0.9, 1.2), Vector2(0.9, 3.4), Vector2(-0.9, 3.4)], gold.darkened(0.15), c, u)
+			_poly(ci, [Vector2(-2.6, 3.4), Vector2(2.6, 3.4), Vector2(2.6, 4.7), Vector2(-2.6, 4.7)], gold.darkened(0.3), c, u)
+		"heart":
+			var red = Color(1.0, 0.3, 0.4)
+			var k = maxf(1.5, u * 0.22)
+			ci.draw_circle(c + Vector2(-2.0, -1.4) * u, 2.3 * u + k, o)
+			ci.draw_circle(c + Vector2(2.0, -1.4) * u, 2.3 * u + k, o)
+			ci.draw_polyline(PackedVector2Array([c + Vector2(-4.2, -0.6) * u, c + Vector2(4.2, -0.6) * u, c + Vector2(0, 4.3) * u, c + Vector2(-4.2, -0.6) * u]), o, k * 2.6)
+			ci.draw_circle(c + Vector2(-2.0, -1.4) * u, 2.3 * u, red)
+			ci.draw_circle(c + Vector2(2.0, -1.4) * u, 2.3 * u, red)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-4.2, -0.6) * u, c + Vector2(4.2, -0.6) * u, c + Vector2(0, 4.2) * u]), red)
+		"bolt":
+			_poly(ci, [Vector2(1.2, -4.8), Vector2(-3.0, 0.6), Vector2(-0.4, 0.6), Vector2(-1.4, 4.8), Vector2(3.2, -1.2), Vector2(0.4, -1.2)], Color(1.0, 0.85, 0.2), c, u)
+		"dmg":
+			_poly(ci, [Vector2(0, -4.8), Vector2(1.1, -3.4), Vector2(1.1, 1.6), Vector2(-1.1, 1.6), Vector2(-1.1, -3.4)], Color(0.85, 0.9, 1.0), c, u)
+			_poly(ci, [Vector2(-2.6, 1.6), Vector2(2.6, 1.6), Vector2(2.6, 2.7), Vector2(-2.6, 2.7)], gold, c, u)
+			_poly(ci, [Vector2(-0.7, 2.7), Vector2(0.7, 2.7), Vector2(0.7, 4.6), Vector2(-0.7, 4.6)], Color(0.7, 0.35, 0.25), c, u)
+		"speed":
+			var w2 = maxf(3.0, u * 1.1)
+			for i in 3:
+				var x = -3.2 + float(i) * 2.6
+				var pts = PackedVector2Array([c + Vector2(x, -3.2) * u, c + Vector2(x + 2.2, 0) * u, c + Vector2(x, 3.2) * u])
+				ci.draw_polyline(pts, o, w2 + 3.0)
+				ci.draw_polyline(pts, Color(0.4, 0.95, 1.0), w2)
+		"target":
+			_circ(ci, Vector2.ZERO, 4.4, Color(1.0, 1.0, 1.0), c, u)
+			ci.draw_circle(c, 3.0 * u, Color(0.95, 0.3, 0.3))
+			ci.draw_circle(c, 1.7 * u, Color(1.0, 1.0, 1.0))
+			ci.draw_circle(c, 0.8 * u, Color(0.95, 0.3, 0.3))
+		"skull":
+			_circ(ci, Vector2(0, -0.8), 3.7, Color(0.95, 0.95, 0.9), c, u)
+			_poly(ci, [Vector2(-2.0, 1.8), Vector2(2.0, 1.8), Vector2(1.8, 4.4), Vector2(-1.8, 4.4)], Color(0.95, 0.95, 0.9), c, u)
+			ci.draw_circle(c + Vector2(-1.5, -0.7) * u, 1.0 * u, o)
+			ci.draw_circle(c + Vector2(1.5, -0.7) * u, 1.0 * u, o)
+		"cube":
+			var g = Color(0.35, 0.95, 0.45)
+			_poly(ci, [Vector2(0, -4.4), Vector2(4.0, -2.2), Vector2(0, 0), Vector2(-4.0, -2.2)], g.lightened(0.3), c, u)
+			_poly(ci, [Vector2(-4.0, -2.2), Vector2(0, 0), Vector2(0, 4.6), Vector2(-4.0, 2.4)], g, c, u)
+			_poly(ci, [Vector2(4.0, -2.2), Vector2(0, 0), Vector2(0, 4.6), Vector2(4.0, 2.4)], g.darkened(0.25), c, u)
+		"gear":
+			var gc = Color(0.8, 0.84, 0.95)
+			for i in 8:
+				var a = TAU * float(i) / 8.0
+				_circ(ci, Vector2(cos(a), sin(a)) * 3.7, 1.15, gc, c, u)
+			_circ(ci, Vector2.ZERO, 3.5, gc, c, u)
+			ci.draw_circle(c, 1.5 * u, Color(0.3, 0.33, 0.55))
+		_:
+			ci.draw_circle(c, s * 0.4, Color.WHITE)

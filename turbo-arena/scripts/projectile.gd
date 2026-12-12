@@ -1,0 +1,72 @@
+class_name Projectile
+extends Node3D
+# Geschoss: bewegt sich in kleinen Schritten, prueft Hindernisse und Kaempfer
+
+var arena = null
+var owner_f = null
+var dir = Vector3(0, 0, -1)
+var speed = 20.0
+var dmg = 500.0
+var max_dist = 10.0
+var pierce = false
+var col = Color.WHITE
+var psize = 0.3
+var traveled = 0.0
+var hit_list = []
+
+
+func setup(p_arena, p_owner, pos: Vector3, d: Vector3, spd: float, dm: float, dist: float, prc: bool, c: Color, sz: float) -> void:
+	arena = p_arena
+	owner_f = p_owner
+	position = pos
+	dir = d.normalized()
+	speed = spd
+	dmg = dm
+	max_dist = dist
+	pierce = prc
+	col = c
+	psize = sz
+
+
+func _ready() -> void:
+	var m = Style.sphere(psize, col, 1.0, 0.04)
+	m.material_override.set_shader_parameter("flash", 0.18)
+	add_child(m)
+	var core = Style.sphere(psize * 0.55, Color(1, 1, 1), 1.0, 0.0)
+	add_child(core)
+	var sh = Style.blob_shadow(psize * 1.1, 0.25)
+	sh.position = Vector3(0, -position.y + 0.04, 0)
+	add_child(sh)
+
+
+func _physics_process(delta: float) -> void:
+	var step = dir * speed * delta
+	var n = maxi(1, int(ceil(step.length() / 0.4)))
+	var sub = step / float(n)
+	for i in n:
+		position += sub
+		traveled += sub.length()
+		var b = arena.block_at(position)
+		if b != null:
+			arena.hit_block(b, dmg, owner_f)
+			arena.burst(position, col, 5, 2.5)
+			queue_free()
+			return
+		for f in arena.fighters:
+			if not f.alive or f == owner_f or hit_list.has(f):
+				continue
+			if owner_f != null and f.team == owner_f.team:
+				continue
+			var dx = f.global_position.x - position.x
+			var dz = f.global_position.z - position.z
+			if sqrt(dx * dx + dz * dz) < Fighter.BODY_R + psize:
+				f.take_damage(dmg, owner_f)
+				hit_list.append(f)
+				arena.burst(position, col, 7, 3.0)
+				arena.sfx_at(position, "hit")
+				if not pierce:
+					queue_free()
+					return
+		if traveled >= max_dist:
+			queue_free()
+			return
