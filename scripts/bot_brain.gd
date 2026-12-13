@@ -389,6 +389,29 @@ func _try_super() -> void:
 					close = true
 			if close and (f.ammo < 2.0 or f.hp < f.max_hp * 0.75):
 				spec = f.make_super_spec(f.face_dir)
+		"cloak":
+			if low_hp or (target != null and enemies.has(target) and pos.distance_to(target.global_position) > 5.0):
+				if enemies.size() > 0 and not f.is_cloaked():
+					spec = f.make_super_spec(f.face_dir)
+		"focus":
+			if target != null and enemies.has(target) and pos.distance_to(target.global_position) < float(f.data["range"]) * 1.2:
+				spec = f.make_super_spec(f.face_dir)
+		"swarm", "fog":
+			var rr = float(s["radius"]) * 0.9
+			for e in enemies:
+				if e.pos_ago(float(d["lag"])).distance_to(pos) < rr:
+					spec = f.make_super_spec(f.face_dir)
+					break
+		"leap", "tele":
+			if String(s["type"]) == "tele" and low_hp and target != null:
+				var away = pos - target.global_position
+				away.y = 0.0
+				spec = f.make_super_spec(away.normalized(), float(s["range"]))
+			elif String(s["type"]) == "leap" and target != null and react_t <= 0.0 and enemies.has(target):
+				var tp = target.pos_ago(float(d["lag"]))
+				var dl = pos.distance_to(tp)
+				if dl <= float(s["range"]) + float(s["radius"]) * 0.5 and dl > 2.0:
+					spec = f.make_super_spec((tp - pos).normalized(), minf(dl, float(s["range"])))
 		"bomb", "pull":
 			if target != null and react_t <= 0.0 and enemies.has(target):
 				var vel = target.vel_est()

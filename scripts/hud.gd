@@ -9,6 +9,7 @@ signal quit_match
 var arena = null
 var camera = null
 var move_vec = Vector2.ZERO
+const TAP_LIMIT = 0.1
 var aim_vec = Vector2.ZERO
 var sup_vec = Vector2.ZERO
 var sup_live = false
@@ -153,7 +154,7 @@ func _input(event) -> void:
 		else:
 			if event.index == atk_id:
 				atk_id = -1
-				var tapped = aim_vec.length() < 0.25
+				var tapped = aim_vec.length() < TAP_LIMIT
 				attack_released.emit(aim_vec, tapped)
 				aim_vec = Vector2.ZERO
 			elif event.index == sup_id:
@@ -163,7 +164,7 @@ func _input(event) -> void:
 				sup_live = false
 				sup_cancel = false
 				sup_vec = Vector2.ZERO
-				super_released.emit(v, v.length() < 0.25, cancelled)
+				super_released.emit(v, v.length() < TAP_LIMIT, cancelled)
 			elif event.index == mv_id:
 				mv_id = -1
 				move_vec = Vector2.ZERO
@@ -378,6 +379,8 @@ func _draw_topbar(s: Vector2, pl) -> void:
 			_text(Vector2(s.x - 62.0, 58.0), str(n), 40)
 			Glyph.paint(self, "cube", Vector2(s.x - 36.0, 106.0), 34)
 			_text(Vector2(s.x - 82.0, 118.0), str(pl.power), 28)
+			if mode == "duo":
+				_text(Vector2(s.x - 62.0, 142.0), "Team-Power (gemeinsam)", 14, Color(0.7, 1.0, 0.75))
 		"gems":
 			_gem_scores(s, pl)
 		"heist":

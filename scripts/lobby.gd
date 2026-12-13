@@ -5,8 +5,11 @@ extends Node
 
 signal play_pressed
 
-const PAGES = ["play", "brawler", "shop", "quests", "collection"]
-const PAGE_NAMES = {"play": "Spielen", "brawler": "Brawler", "shop": "Shop", "quests": "Quests", "collection": "Sammlung"}
+const PAGES = ["play", "brawler", "collection", "shop", "quests", "profile"]
+const PAGE_NAMES = {"play": "Spielen", "brawler": "Brawler", "collection": "Trios", "shop": "Shop", "quests": "Quests", "profile": "Profil"}
+const ROLES = ["Tank", "Assassine", "Schadensverursacher", "Scharfschütze", "Artillerie", "Unterstützer", "Kontrolleur", "Wandbrecher"]
+const RARITIES = ["Start", "Selten", "Episch", "Mythisch", "Legendär"]
+const STATES = ["Alle", "Freigeschaltet", "Gesperrt", "Favoriten"]
 const BLUE = Color(0.25, 0.32, 0.8)
 const PANEL = Color(0.12, 0.1, 0.4, 0.94)
 
@@ -48,6 +51,13 @@ var detail = null
 var shop_box = null
 var quest_box = null
 var coll_box = null
+var cam_node = null
+var prof_box = null
+var filt = {"trio": "", "role": "", "rar": "", "state": "Alle"}
+var filt_btns = {}
+var ident_box = null
+var spin = 0.0
+var dragging = false
 
 
 func _ready() -> void:
@@ -84,6 +94,7 @@ func _build_3d() -> void:
 	cam.rotation_degrees = Vector3(-9, 0, 0)
 	world_root.add_child(cam)
 	cam.make_current()
+	cam_node = cam
 
 	var floor_disc = Style.cylinder(16.0, 16.0, 0.2, Color(0.22, 0.28, 0.74), 0.0)
 	floor_disc.position = Vector3(0, -0.1, -2.0)
@@ -147,6 +158,10 @@ func _make_portraits() -> void:
 		portraits[id] = sv.get_texture()
 
 
+func _model_scale() -> float:
+	return 0.85 if page == "brawler" else 1.25
+
+
 func _show_model(id: String) -> void:
 	if model != null and model.has_meta("id") and model.get_meta("id") == id:
 		return
@@ -161,7 +176,7 @@ func _show_model(id: String) -> void:
 	model.rotation.y = PI
 	model.scale = Vector3(0.2, 0.2, 0.2)
 	sel_tween = create_tween()
-	sel_tween.tween_property(model, "scale", Vector3(1.25, 1.25, 1.25), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	sel_tween.tween_property(model, "scale", Vector3.ONE * _model_scale(), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	podium_top.material_override.set_shader_parameter("albedo", Game.BRAWLERS[id]["accent"])
 
 
@@ -236,13 +251,14 @@ func _build_ui() -> void:
 	_build_simple_page(pages["shop"], "shop")
 	_build_simple_page(pages["quests"], "quests")
 	_build_simple_page(pages["collection"], "collection")
+	_build_simple_page(pages["profile"], "profile")
 
 	var nav = HBoxContainer.new()
 	nav.add_theme_constant_override("separation", 10)
 	nav.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(nav)
 	for p in PAGES:
-		var b = Style.button(PAGE_NAMES[p], BLUE, 28, Vector2(220, 70))
+		var b = Style.button(PAGE_NAMES[p], BLUE, 28, Vector2(190, 70))
 		b.pressed.connect(_goto.bind(p, true))
 		nav.add_child(b)
 		nav_btns[p] = b
@@ -481,19 +497,40 @@ func _build_brawler(pg) -> void:
 	hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var left = _panel()
 	hb.add_child(left)
+	var lv = _vbox(6)
+	left.add_child(lv)
+	var fr = HBoxContainer.new()
+	fr.add_theme_constant_override("separation", 6)
+	lv.add_child(fr)
+	for k in ["trio", "role", "rar", "state"]:
+		var fb = Style.button("", Color(0.3, 0.35, 0.75), 15, Vector2(104, 40))
+		fb.pressed.connect(_cycle_filter.bind(k))
+		fr.add_child(fb)
+		filt_btns[k] = fb
 	var sc = ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(460, 0)
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	left.add_child(sc)
+	lv.add_child(sc)
 	grid = GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	sc.add_child(grid)
-	var sp = Control.new()
+	var sp = VBoxContainer.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(sp)
+	var sp_top = Control.new()
+	sp_top.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sp_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sp.add_child(sp_top)
+	var ident_panel = _panel(Color(0.08, 0.07, 0.3, 0.8), 16)
+	ident_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sp.add_child(ident_panel)
+	ident_box = _vbox(2)
+	ident_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ident_panel.add_child(ident_box)
 	var right = _panel()
 	hb.add_child(right)
 	var dsc = ScrollContainer.new()
@@ -529,15 +566,15 @@ func _card(id: String, msize: Vector2, selected: bool, show_trophies: bool = tru
 	if not owned:
 		tr.modulate = Color(0.25, 0.25, 0.3, 0.9)
 	v.add_child(tr)
-	var nl = _label(Game.BRAWLERS[id]["name"], 20, Color.WHITE, 5)
+	var nl = _label(("★ " if Game.favorites.has(id) else "") + String(Game.BRAWLERS[id]["name"]), 20, Color.WHITE, 5)
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(nl)
 	var sub = ""
 	var scol = Game.rarity_color(id)
 	if not owned:
-		sub = "Gesperrt"
-		scol = Color(0.8, 0.8, 0.9)
+		sub = "Lv %d | %d" % [int(Game.BRAWLERS[id]["min_level"]), int(Game.BRAWLERS[id]["cost"])]
+		scol = Color(0.85, 0.85, 0.95)
 	elif show_trophies:
 		sub = "%d Pokale" % int(Game.trophies.get(id, 0))
 		scol = Color(1.0, 0.9, 0.5)
@@ -550,12 +587,69 @@ func _card(id: String, msize: Vector2, selected: bool, show_trophies: bool = tru
 	return b
 
 
+func _filter_options(k: String) -> Array:
+	match k:
+		"trio":
+			return [""] + Game.TRIOS.keys()
+		"role":
+			return [""] + ROLES
+		"rar":
+			return [""] + RARITIES
+	return STATES
+
+
+func _filter_text(k: String) -> String:
+	var v = String(filt[k])
+	match k:
+		"trio":
+			return "Trio: " + ("Alle" if v == "" else String(Game.TRIOS[v]["name"]))
+		"role":
+			return "Rolle: " + ("Alle" if v == "" else v.left(9))
+		"rar":
+			return "Rarität: " + ("Alle" if v == "" else v)
+	return "Status: " + v
+
+
+func _cycle_filter(k: String) -> void:
+	Sfx.play("click")
+	var opts = _filter_options(k)
+	var i = opts.find(filt[k])
+	filt[k] = opts[(i + 1) % opts.size()]
+	_refresh_grid()
+
+
+func passes_filter(id: String) -> bool:
+	var d = Game.BRAWLERS[id]
+	if filt["trio"] != "" and Game.trio_of(id) != filt["trio"]:
+		return false
+	if filt["role"] != "" and Game.role_of(id) != filt["role"]:
+		return false
+	if filt["rar"] != "" and String(d["rarity"]) != filt["rar"]:
+		return false
+	match String(filt["state"]):
+		"Freigeschaltet":
+			return Game.is_owned(id)
+		"Gesperrt":
+			return not Game.is_owned(id)
+		"Favoriten":
+			return Game.favorites.has(id)
+	return true
+
+
 func _refresh_grid() -> void:
+	for k in filt_btns:
+		filt_btns[k].text = _filter_text(k)
 	_clear(grid)
+	var n = 0
 	for id in Game.order:
+		if not passes_filter(id):
+			continue
+		n += 1
 		var b = _card(id, Vector2(142, 106), id == view_id)
 		b.pressed.connect(_pick.bind(id))
 		grid.add_child(b)
+	if n == 0:
+		grid.add_child(_label("Keine Treffer", 20, Color(0.8, 0.85, 1.0), 4))
 
 
 func _pick(id: String) -> void:
@@ -599,14 +693,50 @@ func _stat(glyph: String, col: Color, ratio: float) -> StatBar:
 	return s
 
 
+func _glyph_row(kind: String, text: String, col: Color, size: int = 18) -> HBoxContainer:
+	var h = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(Glyph.new(kind, size + 8))
+	var l = _label(text, size, col, 5)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(l)
+	return h
+
+
+func attack_kind(id: String) -> String:
+	var d = Game.BRAWLERS[id]
+	if bool(d.get("melee", false)):
+		return "Nahkampf-Hieb (trifft sofort)"
+	if d.has("pull"):
+		return "Enterhaken (zieht Gegner %.1f Felder heran)" % float(d["pull"])
+	var n = int(d["count"])
+	if n > 1:
+		return "Fächer aus %d Schüssen (%d° Streuung)" % [n, int(d["spread"])]
+	if bool(d["pierce"]):
+		return "Durchschlagender Schuss"
+	return "Einzelschuss"
+
+
 func _refresh_detail() -> void:
 	_clear(detail)
+	_clear(ident_box)
 	var id = view_id
 	var d = Game.BRAWLERS[id]
-	var nl = _label(d["name"], 40, Color(1.0, 0.85, 0.2), 10)
-	detail.add_child(nl)
-	detail.add_child(_label("%s - %s | %d Pokale" % [d["role"], d["rarity"], int(Game.trophies.get(id, 0))], 18, Game.rarity_color(id), 5))
-	var desc = _label(d["desc"], 15, Color(0.9, 0.92, 1.0), 4)
+	var owned = Game.is_owned(id)
+	var tk = Game.trio_of(id)
+	var tr = Game.TRIOS[tk]
+	# Linke/Mitte: Identität über dem Podest
+	var nl = _label(d["name"], 36, Color(1.0, 0.85, 0.2), 8)
+	ident_box.add_child(nl)
+	ident_box.add_child(_glyph_row(String(Game.ROLE_GLYPH[Game.role_of(id)]), "%s | %s" % [Game.role_of(id), d["rarity"]], Game.rarity_color(id)))
+	ident_box.add_child(_glyph_row(String(tr["emblem"]), "Trio: " + String(tr["name"]), tr["color"]))
+	if owned:
+		ident_box.add_child(_glyph_row("trophy", "%d Pokale | Meisterschaft %d" % [int(Game.trophies.get(id, 0)), int(Game.mastery.get(id, 0)) / 5], Color(1.0, 0.9, 0.5), 16))
+	else:
+		ident_box.add_child(_glyph_row("lock", _unlock_text(id), Color(1.0, 0.85, 0.5), 16))
+	# Rechts: Beschreibung, Werte, Angriff, Super
+	var desc = _label(d["desc"], 15, Color(0.92, 0.94, 1.0), 4)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(350, 0)
 	detail.add_child(desc)
@@ -615,25 +745,43 @@ func _refresh_detail() -> void:
 	detail.add_child(_stat("dmg", Color(1.0, 0.45, 0.35), dps / 1400.0))
 	detail.add_child(_stat("speed", Color(0.4, 0.85, 1.0), float(d["speed"]) / 6.2))
 	detail.add_child(_stat("target", Color(1.0, 0.8, 0.25), float(d["range"]) / 16.0))
-	var info = "Reichweite %s | %d Schuss%s" % [Game.range_text(id), int(d["count"]), "" if int(d["count"]) == 1 else "e"]
-	if float(d["spread"]) > 0.0:
-		info += " | %d° Streuung" % int(d["spread"])
-	if bool(d["pierce"]):
-		info += " | durchschlägt"
+	detail.add_child(_glyph_row("dmg", "Angriff", Color(1.0, 0.85, 0.2), 20))
+	var info = "%s\nReichweite %s, Schaden %d" % [attack_kind(id), Game.range_text(id), int(d["damage"])]
 	var il = _label(info, 15, Color(0.85, 0.9, 1.0), 4)
 	il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	il.custom_minimum_size = Vector2(350, 0)
 	detail.add_child(il)
-	detail.add_child(_label("Super: " + String(d["sup"]["name"]), 20, Color(1.0, 0.85, 0.2), 6))
+	detail.add_child(_glyph_row("bolt", "Super: " + String(d["sup"]["name"]), Color(1.0, 0.85, 0.2), 20))
 	var sd = _label(String(d["sup"]["desc"]) + "\n" + _super_info(id), 15, Color(0.9, 0.92, 1.0), 4)
 	sd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sd.custom_minimum_size = Vector2(350, 0)
 	detail.add_child(sd)
-	detail.add_child(_action_button(id))
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	detail.add_child(row)
+	var ab = _action_button(id)
+	ab.custom_minimum_size = Vector2(286, 56)
+	row.add_child(ab)
+	var fav = Game.favorites.has(id)
+	var fb = Style.button("★" if fav else "☆", Color(1.0, 0.72, 0.1) if fav else Color(0.3, 0.35, 0.75), 30, Vector2(56, 56))
+	fb.pressed.connect(_toggle_fav.bind(id))
+	row.add_child(fb)
+
+
+func _unlock_text(id: String) -> String:
+	var d = Game.BRAWLERS[id]
+	return "Gesperrt: Level %d und %d Münzen im Shop-/Brawler-Menü (Level %d, %d Münzen vorhanden)" % [int(d["min_level"]), int(d["cost"]), Game.level, Game.coins]
+
+
+func _toggle_fav(id: String) -> void:
+	Sfx.play("click")
+	Game.toggle_fav(id)
+	_refresh_grid()
+	_refresh_detail()
 
 
 func _action_button(id: String) -> Button:
-	var sz = Vector2(350, 56)
+	var sz = Vector2(286, 56)
 	if Game.is_owned(id):
 		if Game.selected == id:
 			return _disabled_btn("Ausgewählt", 26, sz)
@@ -679,6 +827,8 @@ func _build_simple_page(pg, kind: String) -> void:
 			quest_box = box
 		"collection":
 			coll_box = box
+		"profile":
+			prof_box = box
 
 
 func _refresh_shop() -> void:
@@ -819,24 +969,101 @@ func _refresh_collection() -> void:
 	_clear(coll_box)
 	var hb = HBoxContainer.new()
 	coll_box.add_child(hb)
-	hb.add_child(_label("SAMMLUNG", 40, Color(1.0, 0.85, 0.2), 10))
+	hb.add_child(_label("TRIOS", 40, Color(1.0, 0.85, 0.2), 10))
 	var sp = Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(sp)
 	hb.add_child(Glyph.new("trophy", 40))
 	hb.add_child(_label(" %d Pokale gesamt" % Game.total_trophies(), 30, Color(1.0, 0.9, 0.5), 8))
+	var sc = ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	coll_box.add_child(sc)
 	var g = GridContainer.new()
-	g.columns = 5
+	g.columns = 2
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
-	coll_box.add_child(g)
-	for id in Game.order:
-		var b = _card(id, Vector2(200, 130), false)
+	sc.add_child(g)
+	for tk in Game.TRIOS:
+		g.add_child(_trio_panel(tk))
+
+
+func _trio_panel(tk: String) -> PanelContainer:
+	var tr = Game.TRIOS[tk]
+	var col: Color = tr["color"]
+	var p = _panel(col.darkened(0.62), 18)
+	var v = _vbox(4)
+	p.add_child(v)
+	var have = 0
+	for id in tr["members"]:
+		if Game.is_owned(id):
+			have += 1
+	var h = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	v.add_child(h)
+	h.add_child(Glyph.new(String(tr["emblem"]), 44))
+	h.add_child(_label(String(tr["name"]), 30, col.lightened(0.35), 8))
+	var sp = Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(sp)
+	h.add_child(_label("%d/3 freigeschaltet" % have, 18, Color(0.9, 0.95, 1.0), 4))
+	var st = _label(String(tr["story"]), 15, Color(0.9, 0.92, 1.0), 4)
+	st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	st.custom_minimum_size = Vector2(560, 0)
+	v.add_child(st)
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	v.add_child(row)
+	for id in tr["members"]:
+		var cv = VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 0)
+		row.add_child(cv)
+		var b = _card(id, Vector2(170, 104), false, false)
 		b.pressed.connect(_open_from_collection.bind(id))
-		g.add_child(b)
+		cv.add_child(b)
+		cv.add_child(_glyph_row(String(Game.ROLE_GLYPH[Game.role_of(id)]), Game.role_of(id), Color(0.9, 0.95, 1.0), 13))
+	return p
+
+
+func _refresh_profile() -> void:
+	_clear(prof_box)
+	var hb = HBoxContainer.new()
+	prof_box.add_child(hb)
+	hb.add_child(_label("PROFIL", 40, Color(1.0, 0.85, 0.2), 10))
+	var sp = Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(sp)
+	hb.add_child(_label("Level %d" % Game.level, 30, Color(0.9, 0.95, 1.0), 8))
 	var st = Game.stats
-	var line = "Matches: %d   |   Siege: %d   |   Besiegte Gegner: %d   |   Schaden: %d   |   Gesammelt: %d" % [int(st["matches"]), int(st["wins"]), int(st["kills"]), int(st["damage"]), int(st["collected"])]
-	coll_box.add_child(_label(line, 20, Color(0.85, 0.9, 1.0), 5))
+	var wr = 0
+	if int(st["matches"]) > 0:
+		wr = int(round(100.0 * float(st["wins"]) / float(st["matches"])))
+	var g = GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 24)
+	g.add_theme_constant_override("v_separation", 6)
+	prof_box.add_child(g)
+	var cells = [["trophy", "Pokale gesamt", str(Game.total_trophies())], ["star", "Matches", str(st["matches"])], ["star", "Siege (%d%%)" % wr, str(st["wins"])],
+		["skull", "Besiegte Gegner", str(st["kills"])], ["dmg", "Schaden", str(st["damage"])], ["cube", "Gesammelt", str(st["collected"])]]
+	for c in cells:
+		g.add_child(_glyph_row(String(c[0]), "%s: %s" % [c[1], c[2]], Color(0.92, 0.95, 1.0), 22))
+	var owned_n = 0
+	for id in Game.order:
+		if Game.is_owned(id):
+			owned_n += 1
+	prof_box.add_child(_label("Brawler freigeschaltet: %d / %d" % [owned_n, Game.order.size()], 22, Color(1.0, 0.9, 0.5), 6))
+	prof_box.add_child(_label("Meisterschaft (je 5 Matches eine Stufe) und Pokale pro Brawler", 20, Color(1.0, 0.85, 0.2), 6))
+	var ids = Game.order.duplicate()
+	ids.sort_custom(func(a, b): return int(Game.trophies.get(a, 0)) + int(Game.mastery.get(a, 0)) > int(Game.trophies.get(b, 0)) + int(Game.mastery.get(b, 0)))
+	var tg = GridContainer.new()
+	tg.columns = 3
+	tg.add_theme_constant_override("h_separation", 24)
+	tg.add_theme_constant_override("v_separation", 2)
+	prof_box.add_child(tg)
+	for id in ids.slice(0, 9):
+		if not Game.is_owned(id):
+			continue
+		tg.add_child(_label("%s: %d Pokale, Meisterschaft %d" % [Game.BRAWLERS[id]["name"], int(Game.trophies.get(id, 0)), int(Game.mastery.get(id, 0)) / 5], 18, Color(0.88, 0.92, 1.0), 4))
 
 
 func _open_from_collection(id: String) -> void:
@@ -861,13 +1088,19 @@ func _goto(name: String, animate: bool = true) -> void:
 		nw.modulate.a = 0.0
 		var tw = create_tween()
 		tw.tween_property(nw, "modulate:a", 1.0, 0.18)
+	if cam_node != null:
+		cam_node.v_offset = 0.5 if name == "brawler" else 0.0
 	var show3d = (name == "play" or name == "brawler")
 	world_root.visible = show3d
 	if name == "brawler":
 		_show_model(view_id)
+		if model != null and (sel_tween == null or not sel_tween.is_running()):
+			model.scale = Vector3.ONE * _model_scale()
 	elif name == "play":
 		view_id = Game.selected
 		_show_model(Game.selected)
+		if model != null and (sel_tween == null or not sel_tween.is_running()):
+			model.scale = Vector3.ONE * _model_scale()
 	_refresh_all()
 
 
@@ -891,6 +1124,8 @@ func _refresh_all() -> void:
 			_refresh_quests()
 		"collection":
 			_refresh_collection()
+		"profile":
+			_refresh_profile()
 
 
 func _toast(text: String) -> void:
@@ -913,9 +1148,28 @@ func _toast(text: String) -> void:
 func _process(delta: float) -> void:
 	t += delta
 	if pivot != null:
-		pivot.rotation.y = sin(t * 0.9) * 0.45 + 0.15
+		if page == "brawler":
+			if not dragging:
+				spin += delta * 0.5
+			pivot.rotation.y = spin
+		else:
+			pivot.rotation.y = sin(t * 0.9) * 0.45 + 0.15
 	for d in decor:
 		var n = d["n"]
 		n.rotation.y += delta * d["sp"]
 		n.rotation.x += delta * d["sp"] * 0.6
 		n.position.y = d["y"] + sin(t * 1.2 + d["ph"]) * 0.25
+
+
+# Modell auf der Detailseite per Ziehen drehen (Mitte des Bildschirms)
+func _input(event) -> void:
+	if page != "brawler":
+		return
+	if event is InputEventScreenTouch or event is InputEventMouseButton:
+		var pos = event.position
+		if event.pressed:
+			dragging = pos.x > 520.0 and pos.x < 880.0 and pos.y > 260.0 and pos.y < 600.0
+		else:
+			dragging = false
+	elif (event is InputEventScreenDrag or (event is InputEventMouseMotion and dragging)) and dragging:
+		spin += event.relative.x * 0.012

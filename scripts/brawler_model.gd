@@ -113,6 +113,10 @@ func build(id: String) -> void:
 			_build_lumi(c1, c2)
 		"kaz":
 			_build_kaz(c1, c2)
+		"marlo":
+			_build_marlo(c1, c2)
+		"sumi":
+			_build_sumi(c1, c2)
 
 
 # leuchtende Teile: werden beim Treffer-Blitz nicht weiß
@@ -417,13 +421,61 @@ func _build_kaz(c1: Color, c2: Color) -> void:
 	hat.position.y = 0.5
 	arm_l = _arm(Vector3(-0.52, 1.1, 0), c1, skin, 0.14, 0.46, 0.1)
 	arm_r = _arm(Vector3(0.52, 1.1, 0), c1, skin, 0.14, 0.46, 0.1)
-	var bow = _box(arm_r, Vector3(0.9, 0.08, 0.1), dark, Vector3(0, -0.46, -0.36), 0.02)
-	bow.rotation_degrees = Vector3(0, 90, 0)
+	_box(arm_r, Vector3(0.9, 0.08, 0.1), dark, Vector3(0, -0.46, -0.36), 0.02)
 	var arrow = _cyl(arm_r, 0.03, 0.03, 0.7, c2, Vector3(0, -0.46, -0.5), 0.0)
 	arrow.rotation_degrees = Vector3(90, 0, 0)
 	_glow(arm_r, _sph(arm_r, 0.07, c2.lightened(0.3), Vector3(0, -0.46, -0.86)), 0.9)
 	_feet(dark, Vector3(0.28, 0.2, 0.44), 0.2)
 
+
+
+func _build_marlo(c1: Color, c2: Color) -> void:
+	var skin = Color(0.95, 0.75, 0.6)
+	_cap(rig, 0.46, 1.1, c1, Vector3(0, 0.8, 0))
+	_box(rig, Vector3(0.9, 0.12, 0.1), Color(0.2, 0.2, 0.25), Vector3(0, 0.62, -0.42), 0.01)
+	for bx in [-0.2, 0.0, 0.2]:
+		_sph(rig, 0.05, Color(0.95, 0.9, 0.6), Vector3(bx, 0.95, -0.44), 0.8)
+	head = Node3D.new()
+	head.position = Vector3(0, 1.62, 0)
+	rig.add_child(head)
+	_sph(head, 0.4, skin, Vector3.ZERO)
+	_eyes(head, -0.02, -0.3, 0.15, 0.085)
+	_box(head, Vector3(0.5, 0.1, 0.1), Color(0.35, 0.25, 0.2), Vector3(0, -0.2, -0.33), 0.01)
+	_cyl(head, 0.38, 0.44, 0.22, c2, Vector3(0, 0.34, 0), 0.03)
+	_cyl(head, 0.5, 0.5, 0.05, c2.darkened(0.2), Vector3(0, 0.22, -0.18), 0.02)
+	_sph(head, 0.09, Color(0.95, 0.9, 0.3), Vector3(0, 0.45, -0.1), 0.6)
+	arm_l = _arm(Vector3(-0.54, 1.12, 0), c1, skin, 0.14, 0.46, 0.11)
+	arm_r = _arm(Vector3(0.54, 1.12, 0), c1, skin, 0.14, 0.46, 0.11)
+	var rope = _cyl(arm_l, 0.04, 0.04, 0.5, Color(0.7, 0.55, 0.3), Vector3(0, -0.5, -0.1), 0.01)
+	rope.rotation_degrees = Vector3(0, 0, 90)
+	var shaft = _cyl(arm_r, 0.05, 0.05, 0.9, Color(0.4, 0.3, 0.25), Vector3(0, -0.46, -0.4), 0.02)
+	shaft.rotation_degrees = Vector3(90, 0, 0)
+	var hook = _cyl(arm_r, 0.1, 0.1, 0.06, Color(0.82, 0.84, 0.9), Vector3(0, -0.46, -0.9), 0.02)
+	hook.rotation_degrees = Vector3(90, 0, 0)
+	_box(arm_r, Vector3(0.05, 0.3, 0.05), Color(0.82, 0.84, 0.9), Vector3(0.1, -0.34, -0.9), 0.01)
+	_feet(Color(0.15, 0.2, 0.3), Vector3(0.3, 0.22, 0.46), 0.22)
+
+
+func _build_sumi(c1: Color, c2: Color) -> void:
+	var skin = Color(1.0, 0.86, 0.72)
+	_cap(rig, 0.34, 1.0, c1, Vector3(0, 0.78, 0))
+	_box(rig, Vector3(0.7, 0.1, 0.1), c2, Vector3(0, 0.66, -0.3), 0.01)
+	var tail = _box(rig, Vector3(0.14, 0.7, 0.05), c2, Vector3(0.3, 0.9, 0.34), 0.01)
+	tail.rotation_degrees = Vector3(20, 0, -18)
+	head = Node3D.new()
+	head.position = Vector3(0, 1.56, 0)
+	rig.add_child(head)
+	_sph(head, 0.4, c1, Vector3.ZERO)
+	_box(head, Vector3(0.62, 0.2, 0.06), skin, Vector3(0, -0.02, -0.34), 0.0)
+	_eyes(head, -0.02, -0.38, 0.14, 0.07)
+	_box(head, Vector3(0.84, 0.1, 0.86), c2, Vector3(0, 0.14, 0.0), 0.02)
+	_box(head, Vector3(0.1, 0.3, 0.08), c2, Vector3(0.4, 0.1, 0.34), 0.0)
+	arm_l = _arm(Vector3(-0.44, 1.05, 0), c1, skin, 0.12, 0.44, 0.09)
+	arm_r = _arm(Vector3(0.44, 1.05, 0), c1, skin, 0.12, 0.44, 0.09)
+	for sx in [-0.1, 0.0, 0.1]:
+		var st = _box(arm_r, Vector3(0.04, 0.04, 0.4), Color(0.85, 0.85, 0.95), Vector3(sx, -0.44, -0.3), 0.0)
+		st.rotation_degrees = Vector3(0, sx * 120.0, 0)
+	_feet(Color(0.1, 0.1, 0.16), Vector3(0.24, 0.2, 0.4), 0.18)
 
 func _shadow():
 	var sh = Style.blob_shadow(0.8, 0.28)

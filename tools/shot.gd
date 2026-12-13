@@ -50,7 +50,7 @@ func _snap(name: String) -> void:
 func _process(_delta: float) -> void:
 	frames += 1
 	if kind == "menu":
-		var order = ["play", "brawler", "shop", "quests", "collection"]
+		var order = ["brawler", "collection", "profile", "play"]
 		var i = frames / 20
 		if frames % 20 == 1 and i < order.size():
 			lobby._goto(order[i], false)

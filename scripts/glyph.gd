@@ -87,5 +87,57 @@ static func paint(ci, kind: String, c: Vector2, s: float) -> void:
 				_circ(ci, Vector2(cos(a), sin(a)) * 3.7, 1.15, gc, c, u)
 			_circ(ci, Vector2.ZERO, 3.5, gc, c, u)
 			ci.draw_circle(c, 1.5 * u, Color(0.3, 0.33, 0.55))
+		"leaf":
+			var g2 = Color(0.4, 0.85, 0.35)
+			_poly(ci, [Vector2(-3.6, 3.6), Vector2(-3.8, -0.5), Vector2(-1.0, -3.8), Vector2(3.6, -4.2), Vector2(3.9, 0.2), Vector2(0.8, 3.4)], g2, c, u)
+			ci.draw_line(c + Vector2(-3.4, 3.4) * u, c + Vector2(2.2, -2.6) * u, Color(0.15, 0.4, 0.2), maxf(2.0, u * 0.5))
+		"shield":
+			_poly(ci, [Vector2(-3.6, -3.8), Vector2(3.6, -3.8), Vector2(3.6, 0.4), Vector2(0, 4.7), Vector2(-3.6, 0.4)], Color(0.55, 0.65, 0.95), c, u)
+			_poly(ci, [Vector2(-1.6, -2.2), Vector2(1.6, -2.2), Vector2(1.6, 0.0), Vector2(0, 1.9), Vector2(-1.6, 0.0)], Color(0.9, 0.95, 1.0), c, u)
+		"moon":
+			_circ(ci, Vector2(-0.4, 0), 4.0, Color(0.85, 0.75, 1.0), c, u)
+			ci.draw_circle(c + Vector2(1.6, -0.9) * u, 3.4 * u, Color(0.2, 0.15, 0.4))
+		"flame":
+			_poly(ci, [Vector2(0, -4.8), Vector2(2.2, -1.4), Vector2(3.4, 1.4), Vector2(1.8, 4.2), Vector2(-1.8, 4.2), Vector2(-3.4, 1.4), Vector2(-1.8, -1.0)], Color(1.0, 0.55, 0.15), c, u)
+			_poly(ci, [Vector2(0, 0.0), Vector2(1.4, 2.0), Vector2(0.9, 3.6), Vector2(-0.9, 3.6), Vector2(-1.4, 2.0)], Color(1.0, 0.9, 0.35), c, u)
+		"anchor":
+			var ac = Color(0.7, 0.9, 1.0)
+			var w3 = maxf(2.5, u * 0.9)
+			ci.draw_line(c + Vector2(0, -3.0) * u, c + Vector2(0, 3.8) * u, o, w3 + 3.0)
+			ci.draw_arc(c + Vector2(0, 0.8) * u, 3.6 * u, 0.15, PI - 0.15, 14, o, w3 + 3.0)
+			ci.draw_line(c + Vector2(0, -3.0) * u, c + Vector2(0, 3.8) * u, ac, w3)
+			ci.draw_arc(c + Vector2(0, 0.8) * u, 3.6 * u, 0.15, PI - 0.15, 14, ac, w3)
+			_circ(ci, Vector2(0, -3.6), 1.1, ac, c, u)
+			ci.draw_line(c + Vector2(-1.6, -1.4) * u, c + Vector2(1.6, -1.4) * u, ac, w3)
+		"shuriken":
+			_poly(ci, [Vector2(0, -4.8), Vector2(1.1, -1.1), Vector2(4.8, 0), Vector2(1.1, 1.1), Vector2(0, 4.8), Vector2(-1.1, 1.1), Vector2(-4.8, 0), Vector2(-1.1, -1.1)], Color(0.85, 0.88, 0.95), c, u)
+			ci.draw_circle(c, 0.9 * u, Color(0.3, 0.3, 0.4))
+		"bomb":
+			_circ(ci, Vector2(-0.4, 1.0), 3.5, Color(0.3, 0.32, 0.4), c, u)
+			ci.draw_line(c + Vector2(1.6, -1.6) * u, c + Vector2(3.0, -3.6) * u, Color(0.8, 0.65, 0.3), maxf(2.0, u * 0.7))
+			ci.draw_circle(c + Vector2(3.2, -3.9) * u, 0.9 * u, Color(1.0, 0.8, 0.2))
+		"swirl":
+			var sc = Color(0.7, 0.85, 1.0)
+			var w4 = maxf(2.5, u * 0.9)
+			ci.draw_arc(c, 4.2 * u, 0.3, TAU - 0.6, 18, o, w4 + 3.0)
+			ci.draw_arc(c, 2.2 * u, 3.4, TAU + 2.6, 14, o, w4 + 3.0)
+			ci.draw_arc(c, 4.2 * u, 0.3, TAU - 0.6, 18, sc, w4)
+			ci.draw_arc(c, 2.2 * u, 3.4, TAU + 2.6, 14, sc, w4)
+		"brick":
+			_poly(ci, [Vector2(-4.2, -3.0), Vector2(4.2, -3.0), Vector2(4.2, 3.0), Vector2(-4.2, 3.0)], Color(0.85, 0.5, 0.35), c, u)
+			ci.draw_line(c + Vector2(-4.2, 0) * u, c + Vector2(4.2, 0) * u, o, maxf(2.0, u * 0.5))
+			ci.draw_line(c + Vector2(-1.0, -3.0) * u, c + Vector2(-1.0, 0) * u, o, maxf(2.0, u * 0.5))
+			ci.draw_line(c + Vector2(1.5, 0) * u, c + Vector2(1.5, 3.0) * u, o, maxf(2.0, u * 0.5))
+		"star":
+			var pts2 = []
+			for i in 10:
+				var rr = 4.8 if i % 2 == 0 else 2.0
+				var aa = -PI * 0.5 + TAU * float(i) / 10.0
+				pts2.append(Vector2(cos(aa), sin(aa)) * rr)
+			_poly(ci, pts2, Color(1.0, 0.85, 0.2), c, u)
+		"lock":
+			_poly(ci, [Vector2(-3.4, -0.5), Vector2(3.4, -0.5), Vector2(3.4, 4.2), Vector2(-3.4, 4.2)], Color(0.85, 0.7, 0.3), c, u)
+			ci.draw_arc(c + Vector2(0, -0.6) * u, 2.2 * u, PI, TAU, 12, o, maxf(3.0, u * 1.0) + 3.0)
+			ci.draw_arc(c + Vector2(0, -0.6) * u, 2.2 * u, PI, TAU, 12, Color(0.85, 0.88, 0.95), maxf(3.0, u * 1.0))
 		_:
 			ci.draw_circle(c, s * 0.4, Color.WHITE)

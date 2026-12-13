@@ -10,10 +10,10 @@ const SAFE_MULT = 0.6
 const GEM_GOAL = 10
 const GEM_COUNTDOWN = 15.0
 const TEAM_TIME = 180.0
-const CAM_H = 18.5
-const CAM_PITCH = 58.0
+const CAM_H = 23.5
+const CAM_PITCH = 68.0
 const CAM_LOOK = 2.4
-const CAM_AHEAD = 1.8
+const CAM_AHEAD = 1.2
 
 var mode = "solo"
 var half = 25.0
@@ -25,6 +25,7 @@ var preview = null
 var blocks = []
 var bush_list = []
 var cubes = []
+var team_power = {}
 var gems = []
 var safes = []
 var respawns = []
@@ -395,6 +396,10 @@ func in_bush(p: Vector3) -> bool:
 
 func can_see(a, b) -> bool:
 	var d = a.global_position.distance_to(b.global_position)
+	if b.is_cloaked() and a.team != b.team and d > 3.0 and not b.is_revealed():
+		return false
+	if b.is_revealed() and a.team != b.team:
+		return line_clear(a.global_position, b.global_position)
 	if in_bush(b.global_position) and d > 5.5:
 		return false
 	return line_clear(a.global_position, b.global_position)
@@ -517,10 +522,50 @@ func sfx_at(pos: Vector3, sname: String, base: float = -3.0) -> void:
 	Sfx.play(sname, base - d * 0.6, randf_range(0.93, 1.07))
 
 
-func spawn_projectile(src, pos: Vector3, dir: Vector3, spd: float, dm: float, dist: float, prc: bool, c: Color, sz: float) -> void:
+func spawn_projectile(src, pos: Vector3, dir: Vector3, spd: float, dm: float, dist: float, prc: bool, c: Color, sz: float):
 	var p = Projectile.new()
 	p.setup(self, src, pos, dir, spd, dm, dist, prc, c, sz)
 	add_child(p)
+	return p
+
+
+# Nahkampf-Schlagbild: Bogen aus kurzen Streifen, gleiche Reichweite und Öffnung wie die Trefferbahnen
+func slash_fx(pos: Vector3, dir: Vector3, reach: float, spread_deg: float, col: Color) -> void:
+	var half = deg_to_rad(spread_deg * 0.5 + 8.0)
+	for i in 5:
+		var a = lerpf(-half, half, float(i) / 4.0)
+		var d = dir.rotated(Vector3.UP, a)
+		var m = Style.box(Vector3(0.12, 0.05, reach * 0.8), col.lightened(0.4), 0.0)
+		m.position = pos + d * (reach * 0.5 + 0.4) + Vector3(0, 1.1, 0)
+		m.rotation.y = atan2(-d.x, -d.z)
+		add_child(m)
+		var tw = create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(m, "scale", Vector3(0.2, 1.0, 1.2), 0.18)
+		tw.chain().tween_callback(m.queue_free)
+
+
+# Nebelhorn: Schaden, Verlangsamung und Aufdeckung im Kreis
+func fog_area(src, c: Vector3, radius: float, dur: float, slow: float, dmg: float) -> void:
+	add_shake(0.5)
+	Sfx.play("slam")
+	_flat_ring(c, radius, Color(0.5, 0.85, 1.0), 0.4)
+	burst(c + Vector3(0, 0.6, 0), Color(0.75, 0.9, 1.0), 16, 5.0)
+	for f in fighters:
+		if not f.alive or not src.is_enemy(f):
+			continue
+		var off = f.global_position - c
+		off.y = 0.0
+		if off.length() < radius:
+			f.take_damage(dmg, src)
+			f.apply_slow(dur, slow)
+			f.reveal_t = maxf(f.reveal_t, dur)
+			floating_text(f.global_position + Vector3(0, 3.0, 0), "Langsam", Color(0.5, 0.85, 1.0))
+
+
+# Rammbock: zerstört Kisten entlang des Weges
+func ram_blocks(src, pos: Vector3, radius: float, dmg: float) -> void:
+	_hit_blocks_in(pos, radius, dmg, src)
 
 
 func burst(pos: Vector3, color: Color, count: int = 6, spd: float = 3.0) -> void:
@@ -752,6 +797,22 @@ func _destroy_crate(b) -> void:
 		spawn_cube(b["pos"])
 
 
+func add_team_cube(f) -> void:
+	var t = int(f.team)
+	team_power[t] = int(team_power.get(t, 0)) + 1
+	for m in fighters:
+		if m.team == t:
+			m.set_power(int(team_power[t]), m == f)
+
+
+func team_cube_drop(f) -> int:
+	# Teamstand bleibt beim Team. Erst wenn das letzte Mitglied fällt, wird er fallen gelassen.
+	for m in fighters:
+		if m != f and m.team == f.team and m.alive:
+			return 1
+	return 1 + int(team_power.get(int(f.team), f.power))
+
+
 func spawn_cube(pos: Vector3) -> void:
 	var n = Node3D.new()
 	n.position = Vector3(pos.x + rng.randf_range(-0.7, 0.7), 0, pos.z + rng.randf_range(-0.7, 0.7))
@@ -785,7 +846,7 @@ func on_fighter_died(f, killer) -> void:
 	burst(f.global_position + Vector3(0, 1.0, 0), f.data["color"], 14, 6.0)
 	if not respawn_mode():
 		elim_order.append(f)
-		for i in 1 + f.power:
+		for i in team_cube_drop(f):
 			spawn_cube(f.global_position)
 	if f.gems > 0:
 		for i in f.gems:
@@ -990,11 +1051,11 @@ func _update_aim() -> void:
 	if touch:
 		if hud.atk_id != -1:
 			atk_active = true
-			atk_dir = resolve_attack_dir(hud.aim_vec, hud.aim_vec.length() < 0.25)
+			atk_dir = resolve_attack_dir(hud.aim_vec, hud.aim_vec.length() < Hud.TAP_LIMIT)
 		if hud.sup_live:
 			sup_active = true
 			sup_cancel = hud.sup_cancel
-			var aim = resolve_super_aim(hud.sup_vec, hud.sup_vec.length() < 0.25)
+			var aim = resolve_super_aim(hud.sup_vec, hud.sup_vec.length() < Hud.TAP_LIMIT)
 			sup_dir = aim[0]
 			sup_dist = aim[1]
 	else:
@@ -1145,7 +1206,9 @@ func _update_visibility() -> void:
 		if f == viewer or not f.alive:
 			continue
 		var hidden = false
-		if f.team != viewer.team and in_bush(f.global_position) and f.global_position.distance_to(viewer.global_position) > 5.5:
+		if f.team != viewer.team and in_bush(f.global_position) and f.global_position.distance_to(viewer.global_position) > 5.5 and not f.is_revealed():
+			hidden = true
+		if f.team != viewer.team and f.is_cloaked() and f.global_position.distance_to(viewer.global_position) > 3.0 and not f.is_revealed():
 			hidden = true
 		f.visible = not hidden
 
@@ -1263,7 +1326,10 @@ func _process(delta: float) -> void:
 	cp += Vector3(0, 0, -CAM_AHEAD)
 	shake = maxf(0.0, shake - delta * 2.5)
 	var so = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * shake * 0.3
-	camera.position = cp + Vector3(0, CAM_H, CAM_H / tan(deg_to_rad(CAM_PITCH))) + so
+	var asp = get_viewport().get_visible_rect().size.aspect()
+	var zoom = clampf(1.7778 / maxf(asp, 0.5), 1.0, 1.45)
+	var ch = CAM_H * zoom
+	camera.position = cp + Vector3(0, ch, ch / tan(deg_to_rad(CAM_PITCH))) + so
 	for bn in bush_nodes:
 		var k = 1.0 + sin(anim_t * 1.6 + bn.position.x * 0.7) * 0.025
 		bn.scale = Vector3(k, 1.0 / k, k)

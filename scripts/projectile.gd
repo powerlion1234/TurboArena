@@ -13,6 +13,7 @@ var col = Color.WHITE
 var psize = 0.3
 var traveled = 0.0
 var hit_list = []
+var pull = 0.0
 
 
 func setup(p_arena, p_owner, pos: Vector3, d: Vector3, spd: float, dm: float, dist: float, prc: bool, c: Color, sz: float) -> void:
@@ -70,6 +71,11 @@ func _physics_process(delta: float) -> void:
 			var dz = f.global_position.z - position.z
 			if sqrt(dx * dx + dz * dz) < Fighter.BODY_R + psize:
 				f.take_damage(dmg, owner_f)
+				if pull > 0.0 and f.alive and owner_f != null and is_instance_valid(owner_f):
+					var to_o = owner_f.global_position - f.global_position
+					to_o.y = 0.0
+					var pd = minf(pull, maxf(0.0, to_o.length() - 1.8))
+					f.knock = to_o.normalized() * sqrt(72.0 * pd)
 				hit_list.append(f)
 				arena.burst(position, col, 7, 3.0)
 				arena.sfx_at(position, "hit")

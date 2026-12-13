@@ -23,6 +23,10 @@ func _ready() -> void:
 		await t_regen()
 	if which in ["all", "bots"]:
 		await t_bots()
+	if which in ["all", "duo"]:
+		await t_duo()
+	if which in ["all", "aim"]:
+		await t_aim()
 	if which in ["all", "touch"]:
 		await t_touch()
 	if which in ["all", "modes"]:
@@ -118,6 +122,44 @@ func t_ui() -> void:
 		lobby._pick(id)
 		await get_tree().process_frame
 	ok(Game.order.size() >= 16 and lobby.portraits.size() == Game.order.size(), "%d Portraets (mindestens 16 Brawler)" % lobby.portraits.size())
+	# Trios, Rollen, Filter, Favoriten
+	var seen = {}
+	var supers = {}
+	for tk in Game.TRIOS:
+		var tr = Game.TRIOS[tk]
+		ok(tr["members"].size() == 3, "Trio %s hat genau 3 Mitglieder" % tk)
+		var roles = {}
+		for id in tr["members"]:
+			ok(not seen.has(id), "%s nur in einem Trio" % id)
+			seen[id] = true
+			roles[Game.role_of(id)] = true
+		ok(roles.size() == 3, "Trio %s: drei verschiedene Rollen" % tk)
+	for id in Game.order:
+		ok(seen.has(id), "%s gehört zu einem Trio" % id)
+		ok(Game.ROLE_GLYPH.has(Game.role_of(id)), "%s hat Rollen-Icon" % id)
+		var st = String(Game.BRAWLERS[id]["sup"]["type"])
+		ok(not supers.has(st), "Super-Typ %s nur einmal (%s)" % [st, id])
+		supers[st] = id
+	lobby.filt["trio"] = "schattenpfad"
+	var cnt = 0
+	for id in Game.order:
+		if lobby.passes_filter(id):
+			cnt += 1
+	ok(cnt == 3, "Trio-Filter zeigt 3 Brawler")
+	lobby.filt["trio"] = ""
+	lobby.filt["role"] = "Tank"
+	cnt = 0
+	for id in Game.order:
+		if lobby.passes_filter(id):
+			cnt += 1
+	ok(cnt == 3, "Rollen-Filter Tank zeigt 3 Brawler (%d)" % cnt)
+	lobby.filt["role"] = ""
+	Game.favorites = []
+	Game.toggle_fav("kaz")
+	Game.favorites = []
+	Game.load_data()
+	ok(Game.favorites.has("kaz"), "Favorit wird gespeichert")
+	Game.toggle_fav("kaz")
 	lobby.queue_free()
 	var res = {"mode": "solo", "won": true, "draw": false, "place": 1, "kills": 3, "damage": 5000, "collected": 4, "brawler": "nyx", "difficulty": "normal"}
 	var rep = Game.apply_result(res)
@@ -203,14 +245,27 @@ func t_geometry() -> void:
 		s.ammo = 3.0
 		var dir = Vector3(0.3, 0, -1).normalized()
 		var lanes = s.attack_lanes(dir)
-		s.shoot(dir)
+		var ps_skip = false
+		if bool(d.get("melee", false)):
+			_check_melee(a, s, id, lanes)
+			s.ammo = 3.0
+			clear_projs(a)
+			ps_skip = true
+		else:
+			s.shoot(dir)
 		var ps = projs(a)
-		ok(ps.size() == lanes.size() and ps.size() == int(d["count"]), "%s: Anzahl Geschosse = Bahnen" % id)
+		if ps_skip:
+			ok(ps.size() == 0, "%s: Nahkampf erzeugt kein Geschoss" % id)
+			ps = []
+			lanes = []
+		else:
+			ok(ps.size() == lanes.size() and ps.size() == int(d["count"]), "%s: Anzahl Geschosse = Bahnen" % id)
 		for i in mini(ps.size(), lanes.size()):
 			var l = lanes[i]
 			var p = ps[i]
 			ok(absf(p.max_dist - float(l["len"])) < 0.01 and p.dir.distance_to(l["d"]) < 0.01 and Vector2(p.position.x, p.position.z).distance_to(Vector2(l["o"].x, l["o"].z)) < 0.01, "%s: Geschoss %d entspricht Vorschau-Bahn" % [id, i])
-		_check_lane_hit(a, id, "Angriff", lanes[0], float(d["pspeed"]), float(d["damage"]), float(d["psize"]), bool(d["pierce"]))
+		if not ps_skip:
+			_check_lane_hit(a, id, "Angriff", lanes[0], float(d["pspeed"]), float(d["damage"]), float(d["psize"]), bool(d["pierce"]))
 		clear_projs(a)
 		# Super
 		s.charge = 100.0
@@ -240,6 +295,66 @@ func t_geometry() -> void:
 				await _check_pull(a, s, id, dir)
 			"shield":
 				_check_shield(a, id)
+			"fog":
+				_check_circle(a, s, id, spec, "fog")
+			"ram":
+				var rl = spec["lanes"][0]
+				s.position = Vector3.ZERO
+				s.fire_super(spec)
+				for i in 60:
+					await get_tree().physics_frame
+				ok(absf(s.global_position.length() - float(rl["len"])) < 0.7, "%s: Rammstrecke %.2f = Vorschau %.2f" % [id, s.global_position.length(), float(rl["len"])])
+				s.position = Vector3.ZERO
+				s.dash = null
+			"leap":
+				await _check_leap(a, s, id, dir)
+			"tele":
+				var sp3 = s.make_super_spec(dir, 6.0)
+				s.position = Vector3.ZERO
+				s.charge = 100.0
+				s.fire_super(sp3)
+				ok(s.global_position.distance_to(Vector3(sp3["circle"]["c"])) < 0.05 and absf(s.global_position.length() - 6.0) < 0.05, "%s: Teleport landet im Vorschaukreis" % id)
+				var wallspec = s.make_super_spec(Vector3(1, 0, 0), 8.0)
+				a.add_block_for_test(Vector3(3, 0, 0), Vector3(1, 3, 3))
+				s.position = Vector3.ZERO
+				var ws = s.make_super_spec(Vector3(1, 0, 0), 8.0)
+				ok(Vector3(ws["circle"]["c"]).x < 2.5, "%s: Teleport endet vor der Wand" % id)
+				clean_arena(a)
+				s.position = Vector3.ZERO
+			"cloak":
+				var viewer = dummy(a, 1, Vector3(0, 0, -8))
+				s.position = Vector3.ZERO
+				s.charge = 100.0
+				s.fire_super(spec)
+				ok(s.is_cloaked(), "%s: Tarnung aktiv" % id)
+				ok(not a.can_see(viewer, s), "%s: aus 8 Feldern unsichtbar" % id)
+				viewer.position = Vector3(0, 0, -2.5)
+				ok(a.can_see(viewer, s), "%s: aus 2.5 Feldern sichtbar" % id)
+				s.ammo = 3.0
+				s.shoot(dir)
+				ok(not s.is_cloaked(), "%s: Angriff beendet Tarnung" % id)
+				clear_projs(a)
+				rm(a, viewer)
+			"focus":
+				var r0 = s.cur_range()
+				s.charge = 100.0
+				s.fire_super(spec)
+				ok(s.cur_range() > r0 * 1.2, "%s: Fokus erhöht Reichweite" % id)
+				var fl = s.attack_lanes(dir)
+				ok(absf(float(fl[0]["len"]) - s.cur_range()) < 0.01, "%s: Vorschau nutzt Fokus-Reichweite" % id)
+			"swarm":
+				var near = dummy(a, 1, Vector3(float(sp["radius"]) - 0.4, 0, 0))
+				var far2 = dummy(a, 1, Vector3(float(sp["radius"]) + 0.6, 0, 0))
+				s.position = Vector3.ZERO
+				s.charge = 100.0
+				s.fire_super(spec)
+				await get_tree().create_timer(1.0).timeout
+				ok(near.hp < 1.0e9 - 1.0, "%s: Schwarm trifft innen" % id)
+				ok(far2.hp > 1.0e9 - 1.0, "%s: Schwarm verfehlt außen" % id)
+				rm(a, near)
+				rm(a, far2)
+			"salvo":
+				await _check_salvo(a, s, id, dir)
 			"dash":
 				var lane = spec["lanes"][0]
 				s.position = Vector3.ZERO
@@ -292,7 +407,7 @@ func _check_circle(a: Arena, s: Fighter, id: String, spec: Dictionary, kind: Str
 	var c = Vector3(spec["circle"]["c"])
 	var r = float(spec["circle"]["r"])
 	for case in [[r - 0.15, true], [r + 0.15, false]]:
-		var team = 1 if kind == "slam" else 0
+		var team = 1 if (kind == "slam" or kind == "fog") else 0
 		var dm = dummy(a, team, c + Vector3(case[0], 0, 0))
 		dm.max_hp = 1.0e9
 		dm.hp = 5.0e8
@@ -310,6 +425,8 @@ func _check_circle(a: Arena, s: Fighter, id: String, spec: Dictionary, kind: Str
 				hit = dm.hp > 5.0e8 + 1.0
 			"boost":
 				hit = dm.boost_t > 0.0
+			"fog":
+				hit = dm.slow_t > 0.0 and dm.is_revealed()
 		ok(hit == bool(case[1]), "%s Super (%s) Radius %.1f: %s" % [id, kind, r, "innen" if case[1] else "außen"])
 		rm(a, dm)
 		rm(a, sc)
@@ -353,6 +470,79 @@ func _check_shield(a: Arena, id: String) -> void:
 	rm(a, ally_out)
 	rm(a, foe)
 	rm(a, sc)
+
+
+func _check_melee(a: Arena, s: Fighter, id: String, lanes: Array) -> void:
+	var l = lanes[lanes.size() / 2]
+	var o = Vector3(l["o"])
+	var d = Vector3(l["d"])
+	var inside = dummy(a, 1, o + d * (float(l["len"]) - 0.4))
+	var beyond = dummy(a, 1, o + d * (float(l["len"]) + 1.3))
+	var side = dummy(a, 1, Vector3(0.3, 0, -1).normalized() * -1.5)
+	s.ammo = 3.0
+	var dd = Vector3(l["d"])
+	s.shoot(Vector3(0.3, 0, -1).normalized())
+	ok(inside.hp < 1.0e9 - 1.0, "%s: Nahkampf trifft in Reichweite sofort" % id)
+	ok(beyond.hp > 1.0e9 - 1.0, "%s: Nahkampf trifft nicht außerhalb der Reichweite" % id)
+	ok(side.hp > 1.0e9 - 1.0, "%s: Nahkampf trifft nicht hinter sich" % id)
+	# nicht durch Wände
+	var w = dummy(a, 1, Vector3.ZERO + Vector3(0.3, 0, -1).normalized() * 2.6)
+	a.add_block_for_test(Vector3(0.3, 0, -1).normalized() * 1.7, Vector3(3, 3, 0.6))
+	s.ammo = 3.0
+	s.shoot(Vector3(0.3, 0, -1).normalized())
+	ok(w.hp > 1.0e9 - 1.0, "%s: Nahkampf trifft nicht durch Wände" % id)
+	clean_arena(a)
+	rm(a, inside)
+	rm(a, beyond)
+	rm(a, side)
+	rm(a, w)
+	await get_tree().physics_frame
+
+
+func _check_leap(a: Arena, s: Fighter, id: String, dir: Vector3) -> void:
+	s.position = Vector3.ZERO
+	var spec = s.make_super_spec(dir, 6.0)
+	var c = Vector3(spec["circle"]["c"])
+	var r = float(spec["circle"]["r"])
+	var din = dummy(a, 1, c + Vector3(r - 0.2, 0, 0))
+	var dout = dummy(a, 1, c + Vector3(0, 0, r + 0.2))
+	s.position = Vector3.ZERO
+	s.charge = 100.0
+	s.fire_super(spec)
+	for i in 70:
+		await get_tree().physics_frame
+	ok(s.global_position.distance_to(c) < 0.6, "%s: Sprung landet im Vorschaukreis (%.2f)" % [id, s.global_position.distance_to(c)])
+	ok(din.hp < 1.0e9 - 1.0, "%s: Landung trifft innen" % id)
+	ok(dout.hp > 1.0e9 - 1.0, "%s: Landung verfehlt außen" % id)
+	rm(a, din)
+	rm(a, dout)
+
+
+func _check_salvo(a: Arena, s: Fighter, id: String, dir: Vector3) -> void:
+	var sp = s.sup()
+	var spec = s.make_super_spec(dir)
+	var ln = spec["lanes"][0]
+	var hits = []
+	for i in int(sp["n"]):
+		var c = Vector3(ln["o"]) + Vector3(ln["d"]) * (float(sp["start"]) + float(i) * float(sp["spacing"]))
+		hits.append(dummy(a, 1, c))
+	var side = dummy(a, 1, Vector3(ln["o"]) + Vector3(ln["d"]) * 5.0 + Vector3(-dir.z, 0, dir.x) * (float(sp["radius"]) + 0.5))
+	var past = dummy(a, 1, Vector3(ln["o"]) + Vector3(ln["d"]) * (float(ln["len"]) + float(sp["radius"]) + 0.8))
+	s.position = Vector3.ZERO
+	s.charge = 100.0
+	s.fire_super(spec)
+	await get_tree().create_timer(float(sp["delay"]) + float(sp["n"]) * float(sp["step"]) + 0.4).timeout
+	var all = true
+	for h in hits:
+		all = all and h.hp < 1.0e9 - 1.0
+	ok(all, "%s: alle %d Einschläge treffen auf der Linie" % [id, hits.size()])
+	ok(side.hp > 1.0e9 - 1.0, "%s: Salve verfehlt seitlich" % id)
+	ok(past.hp > 1.0e9 - 1.0, "%s: Salve verfehlt hinter dem Ende" % id)
+	for h in hits:
+		rm(a, h)
+	rm(a, side)
+	rm(a, past)
+
 
 
 func _check_bomb(a: Arena, s: Fighter, id: String, dir: Vector3) -> void:
@@ -737,6 +927,94 @@ func _drag(h, idx: int, pos: Vector2) -> void:
 	e.index = idx
 	e.position = pos
 	h._input(e)
+
+
+func t_duo() -> void:
+	print("== Duo: gemeinsame Power-Würfel ==")
+	var a = new_arena("duo")
+	await get_tree().physics_frame
+	clean_arena(a)
+	var mates = []
+	var other = null
+	for f in a.fighters:
+		if f.team == a.player.team:
+			mates.append(f)
+		elif other == null:
+			other = f
+	ok(mates.size() == 2, "Duo: Team aus zwei Kämpfern")
+	var m1 = mates[0]
+	var m2 = mates[1]
+	m1.position = Vector3.ZERO
+	m2.position = Vector3(20, 0, 20)
+	var hp1 = m1.max_hp
+	var hp2 = m2.max_hp
+	m1.add_cube()
+	ok(m1.power == 1 and m2.power == 1, "Einsammeln zählt für beide (%d / %d)" % [m1.power, m2.power])
+	ok(absf(m1.max_hp - hp1 * 1.1) < 1.0 and absf(m2.max_hp - hp2 * 1.1) < 1.0, "beide erhalten denselben Lebens-Bonus")
+	m2.add_cube()
+	ok(m1.power == 2 and m2.power == 2, "Teammitglied sammelt: Stand 2 für beide")
+	if other != null:
+		ok(other.power == 0, "Gegnerteam unverändert")
+	# Tod: Stand bleibt, nur 1 Würfel fällt
+	ok(a.team_cube_drop(m2) == 1, "Tod mit lebendem Partner lässt nur 1 Würfel fallen")
+	m2.alive = false
+	ok(m1.power == 2, "Stand geht beim Tod des Partners nicht verloren")
+	m1.add_cube()
+	ok(m1.power == 3 and m2.power == 3, "kein doppeltes Zählen nach Tod (3 / 3)")
+	ok(a.team_cube_drop(m1) == 1 + 3, "letztes Mitglied lässt Teamstand fallen (%d)" % a.team_cube_drop(m1))
+	ok(absf(m2.max_hp - hp2 * 1.3) < 1.0, "Bonus des gefallenen Partners bleibt konsistent")
+	a.queue_free()
+	await get_tree().process_frame
+
+
+func t_aim() -> void:
+	print("== Zielsteuerung (alle Brawler, alle Richtungen) ==")
+	for id in Game.order:
+		Game.selected = id
+		var a = new_arena("solo", "normal", [id, "bolt", "bolt", "bolt", "bolt", "bolt"])
+		a.touch = true
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var h = a.hud
+		var pl = a.player
+		for f in a.fighters:
+			if f != pl:
+				f.brain = null
+				f.position = Vector3(-60, 0, -60)
+		for b in a.blocks:
+			if is_instance_valid(b["node"]):
+				b["node"].queue_free()
+		a.blocks.clear()
+		pl.position = Vector3.ZERO
+		var worst = 0.0
+		var bad_proj = 0
+		for k in 16:
+			for frac in [0.12, 0.4, 1.0]:
+				var ang = TAU * float(k) / 16.0 + 0.05
+				var want = Vector3(cos(ang), 0, sin(ang))
+				var px = want.x * frac * h.atk_r * 1.8
+				var pz = want.z * frac * h.atk_r * 1.8
+				pl.ammo = 3.0
+				pl.stun = 0.0
+				_touch(h, 0, h.atk_c, true)
+				_drag(h, 0, h.atk_c + Vector2(px, pz))
+				await get_tree().physics_frame
+				var err = a.atk_dir.distance_to(want)
+				worst = maxf(worst, err)
+				var before = projs(a).size()
+				_touch(h, 0, h.atk_c + Vector2(px, pz), false)
+				var ps = projs(a)
+				if ps.size() > before and bool(Game.BRAWLERS[id].get("melee", false)) == false:
+					var pd = Vector3(ps[ps.size() - 1].dir)
+					# Mittelstrahl: beim Fächer ist der mittlere Schuss gemeint
+					var mid = ps[before + (ps.size() - before) / 2]
+					if Vector3(mid.dir).distance_to(want) > 0.06 and int(Game.BRAWLERS[id]["count"]) % 2 == 1:
+						bad_proj += 1
+				clear_projs(a)
+		ok(worst < 0.02, "%s: Vorschau folgt dem Eingabevektor (max Fehler %.3f, inkl. Diagonalen und kurzen Zügen)" % [id, worst])
+		ok(bad_proj == 0, "%s: Angriff geht in Vorschau-Richtung (%d Abweichungen)" % [id, bad_proj])
+		a.queue_free()
+		await get_tree().process_frame
 
 
 func t_touch() -> void:

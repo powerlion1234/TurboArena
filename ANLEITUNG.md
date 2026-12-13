@@ -70,3 +70,12 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 `tools/autotest.tscn` ist ein Selbsttest (Umgebungsvariable `TEST`: `ui`, `save`, `geo`, `maps`, `regen`, `bots`, `touch`, `modes`, `balance`), z. B.
 `TEST=geo godot --headless --path . --fixed-fps 60 res://tools/autotest.tscn`.
 `tools/shot.tscn` macht Screenshots (siehe Kommentar in `tools/shot.gd`).
+
+
+## Stufe 1 des Redesigns (Trios, Menü, neue Fähigkeiten)
+
+- 18 Brawler in 6 Trios (je 3 Mitglieder, 3 verschiedene Rollen, eigener Name, Emblem, Farbe, Hintergrundgeschichte). Neu: Marlo (Enterhaken, Nebelhorn) und Sumi (Dreierschuss, Schattensprung).
+- Jeder Super hat jetzt einen eigenen Typ: ring, rocko slam, beam, boost, cone, ram (Brutus Rammbock), cloak (Vex Tarnmantel), heal, dash (Riko), bomb (Nyx), pull (Pip), leap (Tika Beutesprung), shield, salvo (Gus Breitseite), swarm (Lumi), focus (Kaz), fog (Marlo), tele (Sumi).
+- Tika kämpft jetzt im Nahkampf (Hieb trifft sofort, nicht durch Wände, Schlagbild statt Geschoss).
+- Menü: Seiten Spielen, Brawler (Filter nach Trio, Rolle, Rarität, Status; Detailseite mit drehbarem Modell, Favoritenstern), Trios, Shop, Quests, Profil. Favoriten und Meisterschaft werden gespeichert.
+- Tests: `TEST=geo`, `aim`, `duo`, `ui` prüfen Vorschau = Wirkung für alle neuen Fähigkeiten, Trios, Filter und Speicherung.
