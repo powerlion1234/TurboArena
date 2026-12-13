@@ -6,7 +6,10 @@ Alle Figuren, Namen, Sounds und das Icon sind eigene Erfindungen und werden beim
 ## Inhalt
 
 - Hauptmenü mit fünf Seiten: **Spielen** (Modus, Bot-Schwierigkeit), **Brawler** (Auswahl, Werte, Reichweite, Freischalten), **Shop** (Brawler kaufen, Tagesgeschenk), **Quests** (Tages-Quests, Level), **Sammlung** (Pokale je Brawler, Statistik)
-- Zehn Brawler: Bolt, Rocko, Mira, Dorn (von Anfang an) sowie Flare, Brutus, Vex, Moss, Riko, Nyx (mit Münzen und Mindestlevel freischalten)
+- Sechzehn Brawler: Bolt, Rocko, Mira, Dorn (von Anfang an) sowie Flare, Brutus, Vex, Moss, Riko, Nyx, Pip, Tika, Bruno, Gus, Lumi, Kaz (mit Münzen und Mindestlevel freischalten). Zwei neue Super-Arten: Sog-Strudel (Pip) und Schutzkuppel (Bruno).
+- Fünf Arena-Welten mit eigenem Layout, eigener Optik und Kulisse: Staubschlucht, Moosruinen, Frostwerk, Neonhafen, Bonbonfabrik. Auswahl auf der Seite Spielen (Pfeile neben dem Vorschaubild, oder Zufall).
+- Kampfkamera: schräge Draufsicht, folgt weich, schaut leicht in Laufrichtung voraus.
+- Entwickler-Code: Einstellungen, Feld "Code eingeben", Code `TURBOALL` schaltet alle Brawler lokal und dauerhaft frei (Münzen, XP und Pokale bleiben unverändert).
 - Vier Modi: Solo-Showdown, Duo-Showdown (2er-Teams), Juwelenjagd (3 gegen 3), Tresorraub (3 gegen 3). Kein Friendly Fire.
 - Passive Heilung: nach 3 Sekunden ohne Schaden heilst du dich selbst, Schaden unterbricht es sofort. Gilt für alle gleich, auch für Bots.
 - Bots in drei Schwierigkeiten (Leicht, Normal, Schwer). Sie reagieren verzögert, zielen ungenau, treffen nicht immer und setzen den Super nur ein, wenn er etwas treffen würde.
@@ -57,12 +60,13 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 - Brawler-Werte (Leben, Schaden, Tempo, Reichweite, Super), Modi, Schwierigkeiten, XP/Level: `scripts/game.gd`
 - Neue Figur: Eintrag in `Game.BRAWLERS` plus eine `_build_...`-Funktion in `scripts/brawler_model.gd`
 - Bot-Verhalten: `scripts/bot_brain.gd`, Schwierigkeitswerte in `Game.DIFFS`
-- Karte (Anzahl Wände, Kisten, Büsche, Größe): `scripts/arena.gd`
+- Maps: Farben, Texte und Layouts in `scripts/maps.gd` (Layout einer Hälfte schreiben, wird gespiegelt; `MapDefs.validate` prüft Abstände), Optik und Kulissen in `scripts/map_art.gd`, Bodenmuster in `shaders/ground.gdshader`
+- Kamera (Höhe, Neigung, Vorausblick): Konstanten `CAM_...` in `scripts/arena.gd`
 - Gas-Tempo und Schaden: `_update_gas` in `scripts/arena.gd`
 - Sounds und Icon neu erzeugen: `python3 tools/gen_assets.py`
 
 ## Testen ohne Handy
 
-`tools/autotest.tscn` ist ein Selbsttest (Umgebungsvariable `TEST`: `ui`, `save`, `geo`, `regen`, `bots`, `modes`, `balance`), z. B.
+`tools/autotest.tscn` ist ein Selbsttest (Umgebungsvariable `TEST`: `ui`, `save`, `geo`, `maps`, `regen`, `bots`, `touch`, `modes`, `balance`), z. B.
 `TEST=geo godot --headless --path . --fixed-fps 60 res://tools/autotest.tscn`.
 `tools/shot.tscn` macht Screenshots (siehe Kommentar in `tools/shot.gd`).

@@ -29,6 +29,9 @@ var move_dir = Vector3.ZERO
 var face_dir = Vector3(0, 0, -1)
 var knock = Vector3.ZERO
 var stun = 0.0
+var shield_t = 0.0
+var shield_reduce = 0.0
+var shield_vis = null
 var boost_t = 0.0
 var invuln = 0.0
 var last_hit_by = null
@@ -65,6 +68,7 @@ func setup(p_arena, p_id: String, p_player: bool, p_name: String, p_team: int = 
 	model = BrawlerModel.new()
 	add_child(model)
 	model.build(id)
+	model.spawn_pop()
 	if not p_player:
 		brain = BotBrain.new(self, arena, Game.DIFFS[Game.difficulty])
 
@@ -127,11 +131,11 @@ func make_super_spec(dir: Vector3, dist: float = 0.0) -> Dictionary:
 			spec["lanes"] = fan_lanes(pos, dir, int(s["n"]), float(s["angle"]), float(s["range"]), lane_width(float(s["psize"])), false)
 		"beam":
 			spec["lanes"] = fan_lanes(pos, dir, 1, 0.0, float(s["range"]), lane_width(float(s["psize"])), false)
-		"slam", "heal", "boost":
+		"slam", "heal", "boost", "shield":
 			spec["circle"] = {"c": pos, "r": float(s["radius"])}
 		"dash":
 			spec["lanes"] = [{"o": pos, "d": dir, "len": float(s["range"]), "w": float(s["width"])}]
-		"bomb":
+		"bomb", "pull":
 			var dd = clampf(dist, 0.0, float(s["range"]))
 			spec["circle"] = {"c": pos + dir * dd, "r": float(s["radius"])}
 			spec["ring"] = {"c": pos, "r": float(s["range"])}
@@ -139,17 +143,21 @@ func make_super_spec(dir: Vector3, dist: float = 0.0) -> Dictionary:
 
 
 func super_needs_aim_point() -> bool:
-	return String(sup()["type"]) == "bomb"
+	return ["bomb", "pull"].has(String(sup()["type"]))
 
 
 func super_is_self_area() -> bool:
-	return ["slam", "heal", "boost"].has(String(sup()["type"]))
+	return ["slam", "heal", "boost", "shield"].has(String(sup()["type"]))
 
 
 func super_color() -> Color:
 	match String(sup()["type"]):
 		"heal", "boost":
 			return Color(0.4, 1.0, 0.55)
+		"shield":
+			return Color(0.45, 0.9, 1.0)
+		"pull":
+			return Color(0.85, 0.5, 1.0)
 		"slam":
 			return Color(1.0, 0.75, 0.3)
 	return Color(data["proj_color"]).lightened(0.2)
@@ -162,6 +170,9 @@ func _physics_process(delta: float) -> void:
 		return
 	stun = maxf(0.0, stun - delta)
 	boost_t = maxf(0.0, boost_t - delta)
+	if shield_t > 0.0:
+		shield_t = maxf(0.0, shield_t - delta)
+	_update_shield_vis()
 	invuln = maxf(0.0, invuln - delta)
 	hist_t -= delta
 	if hist_t <= 0.0:
@@ -204,6 +215,27 @@ func _physics_process(delta: float) -> void:
 		var target_y = atan2(-fd.x, -fd.z)
 		model.rotation.y = lerp_angle(model.rotation.y, target_y, clampf(16.0 * delta, 0.0, 1.0))
 	model.speed_factor = lerpf(model.speed_factor, clampf(dir.length(), 0.0, 1.0) if dash == null else 1.0, clampf(10.0 * delta, 0.0, 1.0))
+
+
+func _update_shield_vis() -> void:
+	if shield_t > 0.0 and shield_vis == null:
+		var m = StandardMaterial3D.new()
+		m.albedo_color = Color(0.45, 0.9, 1.0, 0.28)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var sm = SphereMesh.new()
+		sm.radius = 1.25
+		sm.height = 2.5
+		shield_vis = MeshInstance3D.new()
+		shield_vis.mesh = sm
+		shield_vis.material_override = m
+		shield_vis.position = Vector3(0, 1.05, 0)
+		add_child(shield_vis)
+	if shield_vis != null:
+		shield_vis.visible = shield_t > 0.0
+		if shield_t > 0.0:
+			var k = 1.0 + sin(Time.get_ticks_msec() * 0.01) * 0.03
+			shield_vis.scale = Vector3(k, k, k)
 
 
 func _update_regen(delta: float) -> void:
@@ -304,7 +336,11 @@ func fire_super(spec: Dictionary) -> bool:
 				"dmg": float(s["dmg"]) * mult, "stun": float(s["stun"]), "hit": []}
 			arena.burst(global_position + Vector3(0, 0.5, 0), Color(1, 0.4, 0.4), 8, 4.0)
 		"bomb":
-			arena.bomb(self, spec["circle"]["c"], float(spec["circle"]["r"]), float(s["dmg"]) * mult, float(s["delay"]))
+			arena.bomb(self, spec["circle"]["c"], float(spec["circle"]["r"]), float(s["dmg"]) * mult, float(s["delay"]), data["proj_color"])
+		"pull":
+			arena.vortex(self, spec["circle"]["c"], float(spec["circle"]["r"]), float(s["dmg"]) * mult, float(s["delay"]))
+		"shield":
+			arena.shield_area(self, spec["circle"]["c"], float(spec["circle"]["r"]), float(s["dur"]), float(s["reduce"]))
 	model.kick = 1.5
 	arena.sfx_at(global_position, "super", -2.0)
 	return true
@@ -336,6 +372,8 @@ func take_damage(amount: float, source) -> void:
 		return
 	if source != null and source != self and source.team == team:
 		return
+	if shield_t > 0.0:
+		amount *= (1.0 - shield_reduce)
 	hp -= amount
 	since_hit = 0.0
 	regen_active = false
@@ -381,6 +419,8 @@ func respawn(pos: Vector3, look: Vector3) -> void:
 	since_hit = 0.0
 	regen_active = false
 	invuln = 2.0
+	shield_t = 0.0
+	model.spawn_pop()
 	position = pos
 	face_dir = look
 	hist.clear()

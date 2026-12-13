@@ -51,7 +51,9 @@ static func sphere(r: float, color: Color, sy: float = 1.0, outline: float = 0.0
 static func box(size: Vector3, color: Color, outline: float = 0.05) -> MeshInstance3D:
 	var m = BoxMesh.new()
 	m.size = size
-	return _mi(m, toon(color, outline, true))
+	var mi = _mi(m, toon(color, outline, true))
+	mi.material_override.set_shader_parameter("gloss", 0.0)
+	return mi
 
 
 static func cylinder(top: float, bottom: float, h: float, color: Color, outline: float = 0.04) -> MeshInstance3D:

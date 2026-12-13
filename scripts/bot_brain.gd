@@ -382,14 +382,14 @@ func _try_super() -> void:
 					need = true
 			if need:
 				spec = f.make_super_spec(f.face_dir)
-		"boost":
+		"boost", "shield":
 			var close = false
 			for e in enemies:
 				if e.global_position.distance_to(pos) < float(f.data["range"]) * 1.3:
 					close = true
 			if close and (f.ammo < 2.0 or f.hp < f.max_hp * 0.75):
 				spec = f.make_super_spec(f.face_dir)
-		"bomb":
+		"bomb", "pull":
 			if target != null and react_t <= 0.0 and enemies.has(target):
 				var vel = target.vel_est()
 				var ap = target.pos_ago(float(d["lag"])) + vel * (float(s["delay"]) + 0.15) * float(d["lead"])

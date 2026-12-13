@@ -3,8 +3,12 @@ extends ColorRect
 # Einstellungen für Menü und Pause: Sound, Musik, Auto-Zielen, Grafik
 
 signal closed
+signal redeemed
 
 var btns = {}
+var dev_code = false
+var code_edit = null
+var code_msg = null
 
 
 func _ready() -> void:
@@ -28,6 +32,22 @@ func _ready() -> void:
 		b.pressed.connect(_toggle.bind(key))
 		v.add_child(b)
 		btns[key] = b
+	if dev_code:
+		var row = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		v.add_child(row)
+		code_edit = LineEdit.new()
+		code_edit.placeholder_text = "Code eingeben"
+		code_edit.custom_minimum_size = Vector2(300, 50)
+		code_edit.add_theme_font_size_override("font_size", 22)
+		code_edit.text_submitted.connect(_redeem)
+		row.add_child(code_edit)
+		var ok = Style.button("OK", Color(0.35, 0.4, 0.8), 22, Vector2(148, 50))
+		ok.pressed.connect(_redeem_click)
+		row.add_child(ok)
+		code_msg = Style.label("", 18, Color(0.5, 1.0, 0.6), 4)
+		code_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(code_msg)
 	var close = Style.button("Schließen", Color(0.2, 0.7, 0.3), 30, Vector2(460, 70))
 	close.pressed.connect(_close)
 	v.add_child(close)
@@ -63,6 +83,22 @@ func _toggle(key: String) -> void:
 			Sfx.stop_music()
 	refresh()
 	Sfx.play("click")
+
+
+func _redeem_click() -> void:
+	_redeem(code_edit.text)
+
+
+func _redeem(text: String) -> void:
+	Sfx.play("click")
+	if Game.redeem_code(text):
+		code_msg.text = "Alle Brawler freigeschaltet!"
+		code_msg.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
+		code_edit.text = ""
+		redeemed.emit()
+	else:
+		code_msg.text = "Code unbekannt."
+		code_msg.add_theme_color_override("font_color", Color(1.0, 0.6, 0.5))
 
 
 func _close() -> void:

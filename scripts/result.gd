@@ -59,7 +59,9 @@ func _build_3d() -> void:
 	model.build(brawler_id)
 	model.scale = Vector3(1.4, 1.4, 1.4)
 	model.rotation.y = PI - 0.35
-	model.speed_factor = 0.9 if win else 0.0
+	model.speed_factor = 0.0
+	model.win_pose = win
+	model.sad_pose = not win and not bool(res.get("draw", false))
 
 
 func _build_ui() -> void:

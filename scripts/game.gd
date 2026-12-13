@@ -3,7 +3,7 @@ extends Node
 
 const SAVE_PATH = "user://turbo_arena.cfg"
 
-var order = ["bolt", "rocko", "mira", "dorn", "flare", "brutus", "vex", "moss", "riko", "nyx"]
+var order = ["bolt", "rocko", "mira", "dorn", "flare", "brutus", "vex", "moss", "riko", "nyx", "pip", "tika", "bruno", "gus", "lumi", "kaz"]
 var selected = "bolt"
 var trophies = {}
 var owned = {}
@@ -13,6 +13,8 @@ var auto_aim = true
 var low_quality = false
 var difficulty = "normal"
 var mode = "solo"
+var map_id = "random"
+var cur_map = "dust"
 
 var level = 1
 var xp = 0
@@ -62,7 +64,7 @@ const MODES = {
 
 const RARITY_COL = {
 	"Start": Color(0.6, 0.72, 0.9), "Selten": Color(0.4, 0.85, 0.4), "Episch": Color(0.75, 0.45, 1.0),
-	"Mythisch": Color(1.0, 0.4, 0.4)
+	"Mythisch": Color(1.0, 0.4, 0.4), "Legendär": Color(1.0, 0.82, 0.25)
 }
 
 var BRAWLERS = {
@@ -78,7 +80,7 @@ var BRAWLERS = {
 	"rocko": {
 		"name": "Rocko", "role": "Tank", "rarity": "Start", "cost": 0, "min_level": 1, "ai": "tank",
 		"desc": "Zäher Steinriese, der auf kurze Distanz mit Splittern austeilt.",
-		"hp": 4900.0, "speed": 4.3, "damage": 420.0, "count": 5, "spread": 34.0,
+		"hp": 4500.0, "speed": 4.3, "damage": 420.0, "count": 5, "spread": 34.0,
 		"range": 7.0, "pspeed": 17.0, "psize": 0.28, "pierce": false, "reload": 1.55,
 		"color": Color(0.64, 0.52, 0.42), "accent": Color(0.45, 0.78, 0.3), "proj_color": Color(0.85, 0.7, 0.45),
 		"sup": {"type": "slam", "name": "Erdbeben", "desc": "Schlägt auf den Boden und schleudert Gegner weg.",
@@ -118,7 +120,7 @@ var BRAWLERS = {
 		"range": 6.8, "pspeed": 16.0, "psize": 0.34, "pierce": false, "reload": 1.65,
 		"color": Color(0.42, 0.5, 0.64), "accent": Color(1.0, 0.85, 0.2), "proj_color": Color(0.95, 0.92, 0.6),
 		"sup": {"type": "slam", "name": "Panzerstoß", "desc": "Ein gewaltiger Stoß betäubt Gegner in großem Umkreis kurz.",
-			"radius": 6.4, "dmg": 1700.0, "stun": 0.8}
+			"radius": 5.6, "dmg": 1300.0, "stun": 0.6}
 	},
 	"vex": {
 		"name": "Vex", "role": "Schneller Fernkämpfer", "rarity": "Episch", "cost": 900, "min_level": 5, "ai": "ranged",
@@ -155,6 +157,60 @@ var BRAWLERS = {
 		"color": Color(0.12, 0.2, 0.5), "accent": Color(0.75, 0.82, 0.95), "proj_color": Color(0.6, 0.85, 1.0),
 		"sup": {"type": "bomb", "name": "Sternenfall", "desc": "Ruft nach kurzer Verzögerung einen Sternenschlag auf ein Zielgebiet herab.",
 			"range": 12.0, "radius": 3.2, "delay": 0.7, "dmg": 3300.0}
+	}	,
+	"pip": {
+		"name": "Pip", "role": "Schnellfeuer", "rarity": "Selten", "cost": 600, "min_level": 4, "ai": "ranged",
+		"desc": "Winziger Pilz mit Sporenwerfer. Schießt schnell, hält aber wenig aus.",
+		"hp": 3300.0, "speed": 5.3, "damage": 380.0, "count": 1, "spread": 0.0,
+		"range": 9.5, "pspeed": 26.0, "psize": 0.22, "pierce": false, "reload": 0.55,
+		"color": Color(0.9, 0.25, 0.3), "accent": Color(1.0, 0.93, 0.7), "proj_color": Color(1.0, 0.7, 0.75),
+		"sup": {"type": "pull", "name": "Sporen-Strudel", "desc": "Wirft einen Strudel, der Gegner zur Mitte zieht und verletzt.",
+			"range": 10.0, "radius": 3.0, "delay": 0.5, "dmg": 900.0}
+	},
+	"tika": {
+		"name": "Tika", "role": "Nahkampf-Jägerin", "rarity": "Episch", "cost": 900, "min_level": 7, "ai": "assassin",
+		"desc": "Flinke Katze, die mit einem Krallenfächer nur aus nächster Nähe zuschlägt.",
+		"hp": 3600.0, "speed": 6.1, "damage": 360.0, "count": 5, "spread": 60.0,
+		"range": 4.6, "pspeed": 19.0, "psize": 0.25, "pierce": false, "reload": 0.85,
+		"color": Color(0.55, 0.85, 0.9), "accent": Color(1.0, 0.55, 0.7), "proj_color": Color(1.0, 0.95, 0.9),
+		"sup": {"type": "cone", "name": "Krallenhieb", "desc": "Ein weiter Hieb vor dir mit sieben Krallenwellen.",
+			"n": 7, "angle": 110.0, "range": 6.5, "speed": 20.0, "psize": 0.3, "dmg": 560.0}
+	},
+	"bruno": {
+		"name": "Bruno", "role": "Beschützer", "rarity": "Episch", "cost": 900, "min_level": 8, "ai": "tank",
+		"desc": "Gemütlicher Bär mit Schild. Hält die Front und schützt das Team.",
+		"hp": 4400.0, "speed": 4.6, "damage": 620.0, "count": 2, "spread": 12.0,
+		"range": 8.5, "pspeed": 19.0, "psize": 0.3, "pierce": false, "reload": 1.45,
+		"color": Color(0.58, 0.38, 0.24), "accent": Color(0.3, 0.8, 0.85), "proj_color": Color(0.5, 0.95, 1.0),
+		"sup": {"type": "shield", "name": "Schutzkuppel", "desc": "Du und Teamkollegen im Kreis nehmen kurz deutlich weniger Schaden.",
+			"radius": 4.2, "dur": 4.0, "reduce": 0.55}
+	},
+	"gus": {
+		"name": "Gus", "role": "Kanonier", "rarity": "Mythisch", "cost": 1800, "min_level": 9, "ai": "ranged",
+		"desc": "Alter Seebär mit riesiger Kanonenkugel. Langsam, aber jeder Treffer sitzt.",
+		"hp": 3700.0, "speed": 4.8, "damage": 1100.0, "count": 1, "spread": 0.0,
+		"range": 10.0, "pspeed": 12.0, "psize": 0.6, "pierce": false, "reload": 1.9,
+		"color": Color(0.15, 0.5, 0.55), "accent": Color(1.0, 0.85, 0.3), "proj_color": Color(0.35, 0.38, 0.45),
+		"sup": {"type": "bomb", "name": "Kanonensalve", "desc": "Ein schwerer Einschlag in großem Zielgebiet.",
+			"range": 13.0, "radius": 4.2, "delay": 1.0, "dmg": 2600.0}
+	},
+	"lumi": {
+		"name": "Lumi", "role": "Flatterer", "rarity": "Mythisch", "cost": 1800, "min_level": 11, "ai": "all",
+		"desc": "Leuchtkäfer-Fee mit Doppelschuss. Springt als Lichtblitz aus Gefahr oder auf Beute.",
+		"hp": 3300.0, "speed": 5.6, "damage": 640.0, "count": 2, "spread": 6.0,
+		"range": 11.0, "pspeed": 22.0, "psize": 0.24, "pierce": false, "reload": 1.3,
+		"color": Color(0.92, 0.93, 0.35), "accent": Color(1.0, 0.95, 0.5), "proj_color": Color(1.0, 1.0, 0.6),
+		"sup": {"type": "dash", "name": "Lichtsprung", "desc": "Kurzer, schneller Sprung in eine Richtung, betäubt kurz.",
+			"range": 6.0, "speed": 34.0, "width": 1.8, "dmg": 900.0, "stun": 0.25}
+	},
+	"kaz": {
+		"name": "Kaz", "role": "Armbrust-Jäger", "rarity": "Legendär", "cost": 3000, "min_level": 12, "ai": "sniper",
+		"desc": "Samurai mit Armbrust. Der Bolzen durchschlägt alles auf seinem Weg.",
+		"hp": 3200.0, "speed": 5.0, "damage": 980.0, "count": 1, "spread": 0.0,
+		"range": 13.0, "pspeed": 25.0, "psize": 0.28, "pierce": true, "reload": 1.5,
+		"color": Color(0.88, 0.3, 0.6), "accent": Color(1.0, 0.95, 0.75), "proj_color": Color(1.0, 0.85, 0.5),
+		"sup": {"type": "ring", "name": "Pfeilregen", "desc": "Schießt sechzehn Pfeile in alle Richtungen.",
+			"n": 16, "range": 11.0, "speed": 20.0, "psize": 0.26, "dmg": 700.0}
 	}
 }
 
@@ -179,6 +235,16 @@ func _ready() -> void:
 
 
 # ---------- Abfragen ----------
+
+# Lokaler Entwickler-Code: schaltet alle Brawler im lokalen Spielstand frei (keine Münzen, XP oder Pokale)
+func redeem_code(code: String) -> bool:
+	if code.strip_edges().to_upper() == "TURBOALL":
+		for id in order:
+			owned[id] = true
+		save_data()
+		return true
+	return false
+
 
 func is_owned(id: String) -> bool:
 	return bool(owned.get(id, false))
@@ -387,6 +453,7 @@ func save_data() -> void:
 	cf.set_value("settings", "low_quality", low_quality)
 	cf.set_value("settings", "difficulty", difficulty)
 	cf.set_value("settings", "mode", mode)
+	cf.set_value("settings", "map_id", map_id)
 	cf.set_value("progress", "level", level)
 	cf.set_value("progress", "xp", xp)
 	cf.set_value("progress", "coins", coins)
@@ -419,6 +486,8 @@ func load_data() -> void:
 	difficulty = df if DIFFS.has(df) else "normal"
 	var md = str(cf.get_value("settings", "mode", "solo"))
 	mode = md if MODES.has(md) else "solo"
+	var mp = str(cf.get_value("settings", "map_id", "random"))
+	map_id = mp if (mp == "random" or MapDefs.THEMES.has(mp)) else "random"
 	level = maxi(1, int(cf.get_value("progress", "level", 1)))
 	xp = maxi(0, int(cf.get_value("progress", "xp", 0)))
 	coins = maxi(0, int(cf.get_value("progress", "coins", 0)))

@@ -15,6 +15,8 @@ func _ready() -> void:
 		await t_ui()
 	if which in ["all", "save"]:
 		t_save()
+	if which in ["all", "maps"]:
+		await t_maps()
 	if which in ["all", "geo"]:
 		await t_geometry()
 	if which in ["all", "regen"]:
@@ -49,6 +51,9 @@ func new_arena(mode: String, diff: String = "normal", forced: Array = []) -> Are
 
 func clean_arena(a: Arena) -> void:
 	# Hindernisse und Bot-Gehirne entfernen, Kämpfer weit weg parken
+	for b in a.blocks:
+		if is_instance_valid(b["node"]):
+			b["node"].queue_free()
 	a.blocks.clear()
 	var i = 0
 	for f in a.fighters:
@@ -112,7 +117,7 @@ func t_ui() -> void:
 	for id in Game.order:
 		lobby._pick(id)
 		await get_tree().process_frame
-	ok(lobby.portraits.size() == 10, "10 Portraets")
+	ok(Game.order.size() >= 16 and lobby.portraits.size() == Game.order.size(), "%d Portraets (mindestens 16 Brawler)" % lobby.portraits.size())
 	lobby.queue_free()
 	var res = {"mode": "solo", "won": true, "draw": false, "place": 1, "kills": 3, "damage": 5000, "collected": 4, "brawler": "nyx", "difficulty": "normal"}
 	var rep = Game.apply_result(res)
@@ -231,6 +236,10 @@ func t_geometry() -> void:
 				_check_circle(a, s, id, spec, "boost")
 			"bomb":
 				await _check_bomb(a, s, id, dir)
+			"pull":
+				await _check_pull(a, s, id, dir)
+			"shield":
+				_check_shield(a, id)
 			"dash":
 				var lane = spec["lanes"][0]
 				s.position = Vector3.ZERO
@@ -306,6 +315,46 @@ func _check_circle(a: Arena, s: Fighter, id: String, spec: Dictionary, kind: Str
 		rm(a, sc)
 
 
+func _check_pull(a: Arena, s: Fighter, id: String, dir: Vector3) -> void:
+	var spec = s.make_super_spec(dir, 6.0)
+	var c = Vector3(spec["circle"]["c"])
+	var r = float(spec["circle"]["r"])
+	ok(absf(c.length() - 6.0) < 0.01, "%s: Sog-Ziel liegt bei Zieldistanz" % id)
+	var din = dummy(a, 1, c + Vector3(r - 0.3, 0, 0))
+	var dout = dummy(a, 1, c + Vector3(0, 0, r + 0.3))
+	var start_in = din.global_position.distance_to(c)
+	s.charge = 100.0
+	s.fire_super(spec)
+	await get_tree().create_timer(float(s.sup()["delay"]) + 0.9).timeout
+	ok(din.hp < 1.0e9 - 1.0, "%s: Sog trifft innen" % id)
+	ok(din.global_position.distance_to(c) < start_in - 0.5, "%s: Sog zieht zur Mitte (%.1f -> %.1f)" % [id, start_in, din.global_position.distance_to(c)])
+	ok(dout.hp > 1.0e9 - 1.0, "%s: Sog verfehlt außen" % id)
+	rm(a, din)
+	rm(a, dout)
+
+
+func _check_shield(a: Arena, id: String) -> void:
+	var sc = shooter(a, id)
+	sc.position = Vector3.ZERO
+	sc.charge = 100.0
+	var spec = sc.make_super_spec(Vector3(0, 0, -1))
+	var r = float(spec["circle"]["r"])
+	var ally_in = dummy(a, 0, Vector3(r - 0.2, 0, 0))
+	var ally_out = dummy(a, 0, Vector3(0, 0, r + 0.2))
+	var foe = dummy(a, 1, Vector3(40, 0, 40))
+	sc.fire_super(spec)
+	ok(sc.shield_t > 0.0 and ally_in.shield_t > 0.0, "%s Schild: Du und Verbündeter im Kreis" % id)
+	ok(ally_out.shield_t <= 0.0, "%s Schild: außerhalb ohne Schild" % id)
+	var hp0 = ally_in.hp
+	ally_in.take_damage(1000.0, foe)
+	var lost = hp0 - ally_in.hp
+	ok(absf(lost - 1000.0 * (1.0 - float(sc.sup()["reduce"]))) < 1.0, "%s Schild: Schaden um %d%% reduziert (verloren %.0f)" % [id, int(float(sc.sup()["reduce"]) * 100.0), lost])
+	rm(a, ally_in)
+	rm(a, ally_out)
+	rm(a, foe)
+	rm(a, sc)
+
+
 func _check_bomb(a: Arena, s: Fighter, id: String, dir: Vector3) -> void:
 	var spec = s.make_super_spec(dir, 6.0)
 	var c = Vector3(spec["circle"]["c"])
@@ -322,6 +371,127 @@ func _check_bomb(a: Arena, s: Fighter, id: String, dir: Vector3) -> void:
 	ok(dout.hp > 1.0e9 - 1.0, "%s: Bombe verfehlt außen" % id)
 	rm(a, din)
 	rm(a, dout)
+
+
+# ------------------------------------------------------------
+func t_maps() -> void:
+	print("== Maps und Code ==")
+	ok(MapDefs.IDS.size() >= 5, "mindestens 5 Welten")
+	var sigs = {}
+	for id in MapDefs.IDS:
+		for m in ["solo", "gems", "heist"]:
+			var errs = MapDefs.validate(id, m)
+			for e in errs:
+				ok(false, e)
+			ok(errs.is_empty(), "Layout %s/%s gültig" % [id, m])
+		var lay = MapDefs.layout(id, "solo")
+		var sig = str(lay["r"])
+		ok(not sigs.has(sig), "%s: eigenes Solo-Layout" % id)
+		sigs[sig] = true
+		var tl = MapDefs.layout(id, "gems")
+		ok(not sigs.has(str(tl["r"])), "%s: eigenes Team-Layout" % id)
+		sigs[str(tl["r"])] = true
+	# Erreichbarkeit: von jedem Startpunkt aus muss man alle anderen und die Mitte erreichen
+	for id in MapDefs.IDS:
+		for m in ["solo", "gems", "heist"]:
+			var spawns = []
+			if m == "solo":
+				spawns = MapDefs.spawn_ring()
+			else:
+				var x = 20.5 if m == "gems" else 16.5
+				spawns = [Vector3(-x, 0, 0), Vector3(x, 0, 0), Vector3(-x, 0, 6), Vector3(x, 0, -6)]
+			ok(_reachable(id, m, spawns), "%s/%s: alle Startpunkte und Mitte verbunden" % [id, m])
+	# jede Welt in jedem Modus bauen, Bilder der Welt unterscheiden sich
+	for id in MapDefs.IDS:
+		for m in ["solo", "duo", "gems", "heist"]:
+			Game.map_id = id
+			var a = new_arena(m)
+			await get_tree().physics_frame
+			ok(a.theme_id == id and a.blocks.size() > 10, "%s/%s gebaut (%d Blöcke)" % [id, m, a.blocks.size()])
+			ok(a.camera.position.y > 15.0 and a.camera.rotation_degrees.x < -50.0, "Kamera schräg von oben")
+			a.queue_free()
+			await get_tree().process_frame
+	Game.map_id = "random"
+	# Kamera folgt weich und bleibt über den Hindernissen
+	var a2 = new_arena("solo")
+	await get_tree().physics_frame
+	a2.player.position = Vector3(0, 0, 0)
+	for i in 30:
+		await get_tree().process_frame
+	var last = a2.camera.position
+	var maxjump = 0.0
+	for i in 90:
+		a2.player.position.x += 0.09
+		a2.player.move_dir = Vector3(1, 0, 0)
+		await get_tree().process_frame
+		maxjump = maxf(maxjump, a2.camera.position.distance_to(last))
+		last = a2.camera.position
+	ok(maxjump < 0.35, "Kamera folgt weich beim Laufen (max Schritt %.2f)" % maxjump)
+	var dx = a2.camera.position.x - a2.player.position.x
+	ok(absf(dx) < 5.0, "Spieler bleibt im Bild (Versatz %.1f)" % dx)
+	a2.queue_free()
+	await get_tree().process_frame
+	# TURBOALL
+	Game.owned = {"bolt": true}
+	Game.coins = 123
+	Game.xp = 17
+	Game.level = 3
+	Game.trophies["bolt"] = 9
+	ok(not Game.redeem_code("falsch"), "falscher Code wird abgelehnt")
+	ok(Game.owned.size() == 1, "falscher Code schaltet nichts frei")
+	ok(Game.redeem_code(" turboall "), "TURBOALL angenommen (Groß/Klein egal)")
+	var all_owned = true
+	for id in Game.order:
+		if not Game.is_owned(id):
+			all_owned = false
+	ok(all_owned, "alle %d Brawler freigeschaltet" % Game.order.size())
+	ok(Game.coins == 123 and Game.xp == 17 and Game.level == 3 and int(Game.trophies["bolt"]) == 9, "Münzen, XP, Level, Pokale unverändert")
+	Game.owned = {}
+	Game.load_data()
+	var persisted = true
+	for id in Game.order:
+		if not Game.is_owned(id):
+			persisted = false
+	ok(persisted, "Freischaltung bleibt nach Neustart (Laden) erhalten")
+	ok(Game.coins == 123 and Game.level == 3, "Fortschritt nach Laden unverändert")
+
+
+func _reachable(id: String, m: String, spawns: Array) -> bool:
+	var lay = MapDefs.layout(id, m)
+	var cell = 0.5
+	var n = int(50.0 / cell)
+	var blocked = {}
+	var pad = 0.75
+	for r in lay["r"]:
+		var x0 = float(r[0]) - float(r[2]) * 0.5 - pad
+		var x1 = float(r[0]) + float(r[2]) * 0.5 + pad
+		var z0 = float(r[1]) - float(r[3]) * 0.5 - pad
+		var z1 = float(r[1]) + float(r[3]) * 0.5 + pad
+		for i in n:
+			for j in n:
+				var px = -25.0 + (float(i) + 0.5) * cell
+				var pz = -25.0 + (float(j) + 0.5) * cell
+				if px > x0 and px < x1 and pz > z0 and pz < z1:
+					blocked[Vector2i(i, j)] = true
+	var start = Vector2i(int((spawns[0].x + 25.0) / cell), int((spawns[0].z + 25.0) / cell))
+	var seen = {start: true}
+	var q = [start]
+	while not q.is_empty():
+		var c = q.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nx = c + d
+			if nx.x < 0 or nx.y < 0 or nx.x >= n or nx.y >= n or blocked.has(nx) or seen.has(nx):
+				continue
+			seen[nx] = true
+			q.append(nx)
+	var targets = spawns.duplicate()
+	if not blocked.has(Vector2i(int(25.0 / cell), int(25.0 / cell))):
+		targets.append(Vector3.ZERO)
+	for t in targets:
+		var tc = Vector2i(int((t.x + 25.0) / cell), int((t.z + 25.0) / cell))
+		if not seen.has(tc):
+			return false
+	return true
 
 
 # ------------------------------------------------------------

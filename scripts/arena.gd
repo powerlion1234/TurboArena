@@ -10,6 +10,10 @@ const SAFE_MULT = 0.6
 const GEM_GOAL = 10
 const GEM_COUNTDOWN = 15.0
 const TEAM_TIME = 180.0
+const CAM_H = 18.5
+const CAM_PITCH = 58.0
+const CAM_LOOK = 2.4
+const CAM_AHEAD = 1.8
 
 var mode = "solo"
 var half = 25.0
@@ -64,11 +68,22 @@ var mouse_sup = false
 var autoplay = false
 var forced_ids = []
 var elim_order = []
+var theme_id = "dust"
+var theme = {}
+var look = Vector3.ZERO
+var bush_nodes = []
+var map_layout = {}
 
 
 func _ready() -> void:
 	rng.randomize()
 	mode = Game.mode
+	theme_id = Game.map_id
+	if theme_id == "random" or not MapDefs.THEMES.has(theme_id):
+		theme_id = MapDefs.IDS[rng.randi() % MapDefs.IDS.size()]
+	Game.cur_map = theme_id
+	theme = MapDefs.theme(theme_id)
+	map_layout = MapDefs.layout(theme_id, mode)
 	gas_active = (mode == "solo" or mode == "duo")
 	touch = DisplayServer.is_touchscreen_available()
 	_build_world()
@@ -99,32 +114,26 @@ func time_limit() -> float:
 func _build_world() -> void:
 	var env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.2, 0.55, 0.62)
+	env.background_color = theme["outer"]
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.78, 0.82, 0.95)
+	env.ambient_light_color = theme["ambient"]
 	env.ambient_light_energy = 0.75
 	var we = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-58, -32, 0)
-	sun.light_energy = 1.05
+	sun.light_color = theme["sun"]
+	sun.light_energy = 1.0
 	add_child(sun)
 
-	var g = MeshInstance3D.new()
-	var pm = PlaneMesh.new()
-	pm.size = Vector2(half * 2.0 + 6.0, half * 2.0 + 6.0)
-	g.mesh = pm
-	var gm = ShaderMaterial.new()
-	gm.shader = load("res://shaders/ground.gdshader")
-	g.material_override = gm
-	add_child(g)
+	add_child(MapArt.make_ground(theme, half))
 
 	var outer = MeshInstance3D.new()
 	var om = PlaneMesh.new()
 	om.size = Vector2(300, 300)
 	outer.mesh = om
-	outer.material_override = Style.toon(Color(0.12, 0.38, 0.4), 0.0)
+	outer.material_override = Style.toon(Color(theme["outer"]), 0.0)
 	outer.position = Vector3(0, -0.05, 0)
 	add_child(outer)
 
@@ -141,14 +150,19 @@ func _build_world() -> void:
 	add_child(gas_node)
 
 	camera = Camera3D.new()
-	camera.fov = 40.0
-	camera.far = 220.0
-	camera.rotation_degrees = Vector3(-54.9, 0, 0)
+	camera.fov = 38.0
+	camera.near = 1.0
+	camera.far = 240.0
+	camera.rotation_degrees = Vector3(-CAM_PITCH, 0, 0)
 	add_child(camera)
 	camera.make_current()
 
 	preview = Preview.new()
 	add_child(preview)
+
+	var srng = RandomNumberGenerator.new()
+	srng.seed = hash(theme_id)
+	MapArt.scenery(self, theme_id, theme, half, srng)
 
 
 func _build_obstacles() -> void:
@@ -156,28 +170,27 @@ func _build_obstacles() -> void:
 	avoid_pts.clear()
 	match mode:
 		"solo", "duo":
-			var a0 = rng.randf() * TAU
-			for i in 6:
-				var a = a0 + TAU * float(i) / 6.0
-				spawn_points.append(Vector3(cos(a), 0, sin(a)) * 19.0)
+			spawn_points = MapDefs.spawn_ring()
+			if mode == "solo":
+				spawn_points.shuffle()
 			avoid_pts = spawn_points.duplicate()
-			_build_border()
-			_build_random_map()
 		"gems":
 			_team_spawns(20.5)
 			avoid_pts = spawn_points.duplicate()
 			avoid_pts.append(Vector3.ZERO)
-			_build_border()
-			_build_mirror_map(false)
 		"heist":
 			_team_spawns(16.5)
 			avoid_pts = spawn_points.duplicate()
-			_build_border()
-			for t in 2:
-				var sx = -22.0 if t == 0 else 22.0
-				avoid_pts.append(Vector3(sx, 0, 0))
-				_add_safe(t, Vector3(sx, 0, 0))
-			_build_mirror_map(true)
+	_build_border()
+	if mode == "heist":
+		for t in 2:
+			var sx = -22.0 if t == 0 else 22.0
+			avoid_pts.append(Vector3(sx, 0, 0))
+			_add_safe(t, Vector3(sx, 0, 0))
+			var gx = sx * 0.78
+			for gz in [-5.5, 5.5]:
+				_add_block(Vector3(gx, 0, gz), Vector3(1.3, 1.6, 4.0), _rock_color(), "rock")
+	_build_layout()
 
 
 func _team_spawns(x: float) -> void:
@@ -187,127 +200,48 @@ func _team_spawns(x: float) -> void:
 			spawn_points.append(Vector3(sx, 0, (float(k) - 1.0) * 6.0))
 
 
-func _build_random_map() -> void:
-	var made = 0
-	var tries = 0
-	while made < 13 and tries < 250:
-		tries += 1
-		var p = _rand_pos()
-		var horizontal = rng.randf() < 0.5
-		var size = Vector3(5.0, 1.6, 1.3) if horizontal else Vector3(1.3, 1.6, 5.0)
-		if not _spot_free(p, size.x * 0.5 + 1.0, size.z * 0.5 + 1.0):
-			continue
-		_add_block(p, size, Color(0.56, 0.5, 0.66), "rock")
-		made += 1
-		if rng.randf() < 0.45:
-			var q = p
-			var s2 = Vector3.ZERO
-			if horizontal:
-				q = p + Vector3(size.x * 0.5 - 0.65, 0, 2.4)
-				s2 = Vector3(1.3, 1.6, 3.5)
-			else:
-				q = p + Vector3(2.4, 0, size.z * 0.5 - 0.65)
-				s2 = Vector3(3.5, 1.6, 1.3)
-			if _spot_free(q, s2.x * 0.5 + 0.3, s2.z * 0.5 + 0.3):
-				_add_block(q, s2, Color(0.56, 0.5, 0.66), "rock")
+func _rock_color() -> Color:
+	var cols = theme["rocks"]
+	return Color(cols[rng.randi() % cols.size()])
 
-	made = 0
-	tries = 0
-	while made < 12 and tries < 250:
-		tries += 1
-		var p = _rand_pos()
-		if not _spot_free(p, 2.2, 2.2):
-			continue
-		var n = rng.randi_range(2, 4)
+
+func _build_layout() -> void:
+	for r in map_layout["r"]:
+		var h = 1.4
+		_add_block(Vector3(float(r[0]), 0, float(r[1])), Vector3(float(r[2]), h, float(r[3])), _rock_color(), "rock")
+	for c in map_layout["c"]:
 		var offs = [Vector3(0, 0, 0), Vector3(1.4, 0, 0), Vector3(0, 0, 1.4), Vector3(1.4, 0, 1.4)]
-		offs.shuffle()
-		for i in n:
-			_add_block(p + offs[i], Vector3(1.3, 1.3, 1.3), Color(0.82, 0.58, 0.28), "crate", 2600.0)
-		made += 1
-
-	made = 0
-	tries = 0
-	while made < 9 and tries < 250:
-		tries += 1
-		var p = _rand_pos()
-		if not _spot_free(p, 2.8, 2.8):
-			continue
-		var too_close = false
-		for b in bush_list:
-			if b["pos"].distance_to(p) < 5.5:
-				too_close = true
-		if too_close:
-			continue
-		_add_bush(p)
-		made += 1
+		var base = Vector3(float(c[0]), 0, float(c[1]))
+		for i in int(c[2]):
+			_add_block(base + offs[i], Vector3(1.3, 1.3, 1.3), Color(theme["crate"]), "crate", 2600.0)
+	for b in map_layout["b"]:
+		_add_bush(Vector3(float(b[0]), 0, float(b[1])))
+	var dr = RandomNumberGenerator.new()
+	dr.seed = hash(theme_id) + 7
+	MapArt.ground_details(self, theme_id, theme, map_layout, half, dr, Callable(self, "_decor_taken"))
 
 
-# Symmetrische Karte für Teammodi: jede Deckung wird an der Mittellinie gespiegelt
-func _build_mirror_map(with_guards: bool) -> void:
-	var rock = Color(0.56, 0.5, 0.66)
-	var made = 0
-	var tries = 0
-	while made < 7 and tries < 300:
-		tries += 1
-		var p = Vector3(rng.randf_range(3.5, half - 9.0), 0, rng.randf_range(-half + 4.0, half - 4.0))
-		var horizontal = rng.randf() < 0.5
-		var size = Vector3(4.0, 1.6, 1.3) if horizontal else Vector3(1.3, 1.6, 4.0)
-		var m = Vector3(-p.x, 0, p.z)
-		if not _spot_free(p, size.x * 0.5 + 1.2, size.z * 0.5 + 1.2) or not _spot_free(m, size.x * 0.5 + 1.2, size.z * 0.5 + 1.2):
-			continue
-		_add_block(p, size, rock, "rock")
-		_add_block(m, size, rock, "rock")
-		made += 1
-	if with_guards:
-		for t in 2:
-			var sx = -22.0 if t == 0 else 22.0
-			var gx = sx * 0.78
-			for gz in [-5.5, 5.5]:
-				_add_block(Vector3(gx, 0, gz), Vector3(1.3, 1.6, 4.0), rock, "rock")
-	made = 0
-	tries = 0
-	while made < 5 and tries < 300:
-		tries += 1
-		var p = Vector3(rng.randf_range(3.0, half - 8.0), 0, rng.randf_range(-half + 4.0, half - 4.0))
-		var m = Vector3(-p.x, 0, p.z)
-		if not _spot_free(p, 2.8, 2.8) or not _spot_free(m, 2.8, 2.8):
-			continue
-		var too_close = false
-		for b in bush_list:
-			if b["pos"].distance_to(p) < 5.5 or b["pos"].distance_to(m) < 5.5:
-				too_close = true
-		if too_close:
-			continue
-		_add_bush(p)
-		_add_bush(m)
-		made += 1
-
-
-func _rand_pos() -> Vector3:
-	var lim = half - 4.0
-	return Vector3(rng.randf_range(-lim, lim), 0, rng.randf_range(-lim, lim))
-
-
-func _spot_free(p: Vector3, hx: float, hz: float) -> bool:
-	for s in avoid_pts:
-		if Vector2(s.x - p.x, s.z - p.z).length() < 4.5 + maxf(hx, hz) * 0.5:
-			return false
-	for b in blocks:
-		var bh = b["half"]
-		var bp = b["pos"]
-		if absf(p.x - bp.x) < hx + bh.x and absf(p.z - bp.z) < hz + bh.y:
-			return false
-	return true
+func _decor_taken(p: Vector3) -> bool:
+	if block_at(p) != null:
+		return true
+	for b in bush_list:
+		if Vector2(p.x - b["pos"].x, p.z - b["pos"].z).length() < 2.6:
+			return true
+	for w in map_layout["w"]:
+		if Vector2((p.x - float(w[0])) / (float(w[2]) + 1.0), (p.z - float(w[1])) / (float(w[3]) + 1.0)).length() < 1.0:
+			return true
+	return false
 
 
 func _build_border() -> void:
 	var t = 2.0
 	var h = 1.8
 	var l = half * 2.0 + t * 2.0
-	_add_block(Vector3(0, 0, -half - t * 0.5), Vector3(l, h, t), Color(0.18, 0.5, 0.25), "border")
-	_add_block(Vector3(0, 0, half + t * 0.5), Vector3(l, h, t), Color(0.18, 0.5, 0.25), "border")
-	_add_block(Vector3(-half - t * 0.5, 0, 0), Vector3(t, h, l), Color(0.18, 0.5, 0.25), "border")
-	_add_block(Vector3(half + t * 0.5, 0, 0), Vector3(t, h, l), Color(0.18, 0.5, 0.25), "border")
+	var col = Color(theme["border"])
+	_add_block(Vector3(0, 0, -half - t * 0.5), Vector3(l, h, t), col, "border")
+	_add_block(Vector3(0, 0, half + t * 0.5), Vector3(l, h, t), col, "border")
+	_add_block(Vector3(-half - t * 0.5, 0, 0), Vector3(t, h, l), col, "border")
+	_add_block(Vector3(half + t * 0.5, 0, 0), Vector3(t, h, l), col, "border")
 
 
 func _add_block(pos: Vector3, size: Vector3, color: Color, kind: String, hp: float = 0.0):
@@ -319,15 +253,12 @@ func _add_block(pos: Vector3, size: Vector3, color: Color, kind: String, hp: flo
 	cs.shape = shp
 	body.add_child(cs)
 	var ol = Style.env_outline()
-	body.add_child(Style.box(size, color, ol))
-	if kind == "rock" or kind == "border":
-		var cap = Style.box(Vector3(size.x * 0.94, 0.24, size.z * 0.94), color.lightened(0.22), ol)
-		cap.position = Vector3(0, size.y * 0.5, 0)
-		body.add_child(cap)
-	elif kind == "crate":
-		var band = color.darkened(0.35)
-		body.add_child(Style.box(Vector3(size.x + 0.06, size.y * 0.2, size.z + 0.06), band, 0.0))
-		body.add_child(Style.box(Vector3(size.x * 0.2, size.y + 0.06, size.z + 0.06), band, 0.0))
+	var base_col = color if kind != "crate" else color
+	body.add_child(Style.box(size, base_col, ol))
+	if kind != "border":
+		MapArt.block_shadow(body, size)
+	if kind != "safe":
+		MapArt.dress_block(body, size, kind, theme_id, base_col, theme, rng)
 	add_child(body)
 	var entry = {"pos": pos, "half": Vector2(size.x * 0.5, size.z * 0.5), "kind": kind, "hp": hp, "node": body}
 	blocks.append(entry)
@@ -355,14 +286,9 @@ func _add_safe(team: int, pos: Vector3) -> void:
 
 
 func _add_bush(p: Vector3) -> void:
-	var ol = Style.env_outline()
-	for i in 6:
-		var a = rng.randf() * TAU
-		var r = rng.randf() * 1.5
-		var col = Color(0.22, 0.62, 0.3).lightened(rng.randf() * 0.15)
-		var s = Style.sphere(rng.randf_range(0.75, 1.0), col, 0.85, ol)
-		s.position = p + Vector3(cos(a) * r, 0.5, sin(a) * r)
-		add_child(s)
+	var node = MapArt.make_bush(p, theme_id, theme, rng)
+	add_child(node)
+	bush_nodes.append(node)
 	bush_list.append({"pos": p, "r": 2.4})
 
 
@@ -692,8 +618,8 @@ func buff_area(src, c: Vector3, radius: float, dur: float, heal_amt: float) -> v
 	src.heal(heal_amt)
 
 
-func bomb(src, c: Vector3, radius: float, dmg: float, delay: float) -> void:
-	var mark = Style.cylinder(radius, radius, 0.06, Color(0.6, 0.85, 1.0, 1.0), 0.0)
+func bomb(src, c: Vector3, radius: float, dmg: float, delay: float, col: Color = Color(0.6, 0.85, 1.0)) -> void:
+	var mark = Style.cylinder(radius, radius, 0.06, col.lightened(0.2), 0.0)
 	mark.position = c + Vector3(0, 0.1, 0)
 	add_child(mark)
 	var inner = Style.cylinder(radius, radius, 0.08, Color(1, 1, 1), 0.0)
@@ -722,6 +648,57 @@ func _bomb_hit(src, c: Vector3, radius: float, dmg: float, mark) -> void:
 		if off.length() < radius:
 			f.take_damage(dmg, src)
 	_hit_blocks_in(c, radius, dmg, src)
+
+
+# Sog-Strudel: nach kurzer Verzögerung Schaden und Zug zur Mitte (gleicher Kreis wie die Vorschau)
+func vortex(src, c: Vector3, radius: float, dmg: float, delay: float) -> void:
+	var col = Color(0.85, 0.5, 1.0)
+	var mark = Style.cylinder(radius, radius, 0.06, col, 0.0)
+	mark.position = c + Vector3(0, 0.1, 0)
+	add_child(mark)
+	var inner = Style.cylinder(radius, radius, 0.08, Color(1, 1, 1), 0.0)
+	inner.scale = Vector3(0.1, 1.0, 0.1)
+	mark.add_child(inner)
+	var tw = create_tween()
+	tw.tween_property(inner, "scale", Vector3(1, 1, 1), delay)
+	tw.tween_callback(func(): _vortex_hit(src, c, radius, dmg, mark))
+
+
+func _vortex_hit(src, c: Vector3, radius: float, dmg: float, mark) -> void:
+	if is_instance_valid(mark):
+		mark.queue_free()
+	add_shake(0.6)
+	Sfx.play("slam")
+	_flat_ring(c, radius, Color(0.85, 0.5, 1.0), 0.2)
+	burst(c + Vector3(0, 0.6, 0), Color(0.9, 0.65, 1.0), 14, 6.0)
+	if src == null or not is_instance_valid(src):
+		return
+	for f in fighters:
+		if not f.alive or not src.is_enemy(f):
+			continue
+		var off = c - f.global_position
+		off.y = 0.0
+		if off.length() < radius:
+			f.take_damage(dmg, src)
+			if f.alive:
+				# Geschwindigkeit so, dass der Gegner ungefähr in der Mitte landet (Abbremsung 36/s²)
+				f.knock = off.normalized() * sqrt(72.0 * off.length())
+				f.stun = maxf(f.stun, 0.3)
+	_hit_blocks_in(c, radius, dmg, src)
+
+
+func shield_area(src, c: Vector3, radius: float, dur: float, reduce: float) -> void:
+	_flat_ring(c, radius, Color(0.45, 0.9, 1.0), 0.3)
+	burst(c + Vector3(0, 0.6, 0), Color(0.6, 0.95, 1.0), 12, 6.0)
+	Sfx.play("pickup", -2.0)
+	for f in fighters:
+		if not f.alive or f.team != src.team:
+			continue
+		var off = f.global_position - c
+		off.y = 0.0
+		if off.length() < radius:
+			f.shield_t = maxf(f.shield_t, dur)
+			f.shield_reduce = reduce
 
 
 func hit_block(b, dmg: float, src) -> void:
@@ -1274,12 +1251,22 @@ func _process(delta: float) -> void:
 		if nf != null:
 			follow = nf
 	var tgt = follow.global_position if follow != null else Vector3.ZERO
-	cam_pos = cam_pos.lerp(tgt, clampf(delta * 9.0, 0.0, 1.0))
-	var lim = half - 3.0
-	var cp = Vector3(clampf(cam_pos.x, -lim, lim), 0, clampf(cam_pos.z, -lim, lim))
+	cam_pos = cam_pos.lerp(tgt, clampf(delta * 7.0, 0.0, 1.0))
+	var mv = Vector3.ZERO
+	if follow != null and follow.alive:
+		mv = follow.move_dir
+		mv.y = 0.0
+	look = look.lerp(mv * CAM_LOOK, clampf(delta * 2.5, 0.0, 1.0))
+	var cp = cam_pos + look
+	cp.x = clampf(cp.x, -(half - 8.0), half - 8.0)
+	cp.z = clampf(cp.z, -(half - 7.0), half - 7.0)
+	cp += Vector3(0, 0, -CAM_AHEAD)
 	shake = maxf(0.0, shake - delta * 2.5)
 	var so = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * shake * 0.3
-	camera.position = cp + Vector3(0, 12.8, 9.0) + so
+	camera.position = cp + Vector3(0, CAM_H, CAM_H / tan(deg_to_rad(CAM_PITCH))) + so
+	for bn in bush_nodes:
+		var k = 1.0 + sin(anim_t * 1.6 + bn.position.x * 0.7) * 0.025
+		bn.scale = Vector3(k, 1.0 / k, k)
 	for c in cubes:
 		var v = c.get_meta("vis")
 		v.rotation.y += delta * 2.2
@@ -1293,4 +1280,4 @@ func _process(delta: float) -> void:
 
 # Für Selbsttests: zusätzlicher Felsblock
 func add_block_for_test(pos: Vector3, size: Vector3) -> void:
-	_add_block(pos, size, Color(0.56, 0.5, 0.66), "rock")
+	_add_block(pos, size, _rock_color(), "rock")

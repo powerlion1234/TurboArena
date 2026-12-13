@@ -15,6 +15,8 @@ func _ready() -> void:
 	kind = OS.get_environment("SHOT")
 	if OS.get_environment("GMODE") != "":
 		Game.mode = OS.get_environment("GMODE")
+	if OS.get_environment("MAP") != "":
+		Game.map_id = OS.get_environment("MAP")
 	if OS.get_environment("BRAWLER") != "":
 		Game.owned[OS.get_environment("BRAWLER")] = true
 		Game.selected = OS.get_environment("BRAWLER")
@@ -26,7 +28,7 @@ func _ready() -> void:
 	if kind == "menu":
 		lobby = Lobby.new()
 		add_child(lobby)
-	elif kind == "arena":
+	elif kind == "arena" or kind == "map":
 		arena = Arena.new()
 		add_child(arena)
 		arena.touch = true
@@ -58,6 +60,16 @@ func _process(_delta: float) -> void:
 			_snap("menu_" + order[i])
 		if frames > 20 * order.size():
 			get_tree().quit()
+	elif kind == "map" and arena.player != null:
+		if frames == 5:
+			arena.set_process(false)
+			arena.frozen = true
+			arena.camera.rotation_degrees = Vector3(-90, 0, 0)
+			arena.camera.position = Vector3(0, 70, 0)
+			arena.hud.visible = false
+		if frames == 12:
+			_snap("map_" + arena.theme_id + "_" + arena.mode)
+			get_tree().quit()
 	elif kind == "arena" and arena.player != null:
 		arena.hud.move_vec = Vector2(0.0, 0.0)
 		if frames == 30:
@@ -69,7 +81,7 @@ func _process(_delta: float) -> void:
 			arena.hud.atk_id = 0
 			arena.hud.aim_vec = Vector2(0.15, -0.9)
 		if frames == 60:
-			_snap("arena_attack_preview")
+			_snap("arena_" + arena.theme_id + "_attack")
 			arena.hud.atk_id = -1
 			arena.hud.aim_vec = Vector2.ZERO
 			arena.player.charge = 100.0
@@ -78,7 +90,7 @@ func _process(_delta: float) -> void:
 			arena.hud.sup_id = 1
 			arena.hud.sup_vec = Vector2(0.1, -0.7)
 		if frames == 90:
-			_snap("arena_super_preview")
+			_snap("arena_" + arena.theme_id + "_super")
 			arena.hud.sup_live = false
 			arena.hud.sup_id = -1
 			arena.player.take_damage(1500.0, null)

@@ -12,7 +12,7 @@ void vertex() {
 
 void fragment() {
 	float d = length(wpos.xz);
-	if (d < radius) {
+	if (d < radius || max(abs(wpos.x), abs(wpos.z)) > 25.2) {
 		discard;
 	}
 	float edge = smoothstep(radius, radius + 2.0, d);

@@ -38,6 +38,9 @@ var mode_name = null
 var mode_desc = null
 var mode_goal = null
 var sel_info = null
+var map_thumb = null
+var map_name = null
+var map_desc = null
 var play_btn = null
 
 var grid = null
@@ -245,6 +248,8 @@ func _build_ui() -> void:
 		nav_btns[p] = b
 
 	settings_panel = SettingsPanel.new()
+	settings_panel.dev_code = true
+	settings_panel.redeemed.connect(_on_code_redeemed)
 	settings_panel.visible = false
 	layer.add_child(settings_panel)
 
@@ -320,6 +325,11 @@ func _coin(sz: float) -> Control:
 	return c
 
 
+func _on_code_redeemed() -> void:
+	_refresh_all()
+	_toast("Alle Brawler freigeschaltet!")
+
+
 func _open_settings() -> void:
 	Sfx.play("click")
 	settings_panel.refresh()
@@ -341,10 +351,24 @@ func _build_play(pg) -> void:
 	left.add_child(lv)
 	lv.add_child(_label("MODUS", 30, Color(1.0, 0.85, 0.2), 8))
 	for id in ["solo", "duo", "gems", "heist"]:
-		var b = Style.button(Game.MODES[id]["name"], BLUE, 26, Vector2(290, 76))
+		var b = Style.button(Game.MODES[id]["name"], BLUE, 26, Vector2(290, 62))
 		b.pressed.connect(_set_mode.bind(id))
 		lv.add_child(b)
 		mode_btns[id] = b
+	lv.add_child(_label("ARENA", 20, Color(0.75, 0.85, 1.0), 5))
+	var mh = HBoxContainer.new()
+	mh.add_theme_constant_override("separation", 6)
+	mh.alignment = BoxContainer.ALIGNMENT_CENTER
+	lv.add_child(mh)
+	var bl = Style.button("<", BLUE, 26, Vector2(56, 84))
+	bl.pressed.connect(_cycle_map.bind(-1))
+	mh.add_child(bl)
+	map_thumb = MapThumb.new()
+	map_thumb.custom_minimum_size = Vector2(96, 96)
+	mh.add_child(map_thumb)
+	var br = Style.button(">", BLUE, 26, Vector2(56, 84))
+	br.pressed.connect(_cycle_map.bind(1))
+	mh.add_child(br)
 
 	var sp = Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -364,8 +388,14 @@ func _build_play(pg) -> void:
 	rv.add_child(mode_goal)
 	mode_desc = _label("", 19, Color(0.9, 0.92, 1.0), 4)
 	mode_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mode_desc.custom_minimum_size = Vector2(340, 150)
+	mode_desc.custom_minimum_size = Vector2(340, 96)
 	rv.add_child(mode_desc)
+	map_name = _label("", 22, Color(1.0, 0.85, 0.2), 6)
+	rv.add_child(map_name)
+	map_desc = _label("", 15, Color(0.9, 0.92, 1.0), 3)
+	map_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	map_desc.custom_minimum_size = Vector2(340, 44)
+	rv.add_child(map_desc)
 	rv.add_child(_label("BOT-SCHWIERIGKEIT", 20, Color(0.75, 0.85, 1.0), 5))
 	var dh = HBoxContainer.new()
 	dh.add_theme_constant_override("separation", 6)
@@ -376,6 +406,7 @@ func _build_play(pg) -> void:
 		dh.add_child(b2)
 		diff_btns[id] = b2
 	sel_info = _label("", 20, Color(0.9, 0.92, 1.0), 5)
+	sel_info.visible = false
 	rv.add_child(sel_info)
 
 	var cb = CenterContainer.new()
@@ -398,6 +429,17 @@ func _set_mode(id: String) -> void:
 	_refresh_play()
 
 
+func _cycle_map(dir: int) -> void:
+	var ids = ["random"] + MapDefs.IDS
+	var i = ids.find(Game.map_id)
+	if i < 0:
+		i = 0
+	Game.map_id = ids[(i + dir + ids.size()) % ids.size()]
+	Game.save_data()
+	Sfx.play("click")
+	_refresh_play()
+
+
 func _set_diff(id: String) -> void:
 	Game.difficulty = id
 	Game.save_data()
@@ -414,6 +456,13 @@ func _refresh_play() -> void:
 	mode_name.text = m["name"]
 	mode_goal.text = "Ziel: " + String(m["goal"])
 	mode_desc.text = m["desc"]
+	map_thumb.setup(Game.map_id, Game.mode)
+	if Game.map_id == "random":
+		map_name.text = "Zufällige Arena"
+		map_desc.text = "Eine der fünf Welten wird zufällig gewählt."
+	else:
+		map_name.text = String(MapDefs.theme(Game.map_id)["name"])
+		map_desc.text = String(MapDefs.theme(Game.map_id)["desc"])
 	var d = Game.BRAWLERS[Game.selected]
 	sel_info.text = "Dein Brawler: %s  (%d Pokale)" % [d["name"], int(Game.trophies.get(Game.selected, 0))]
 
@@ -536,6 +585,10 @@ func _super_info(id: String) -> String:
 			return "Sprint %.1f Felder, Breite %.1f" % [float(s["range"]), float(s["width"])]
 		"bomb":
 			return "Zielkreis Radius %.1f, Wurfweite %.0f" % [float(s["radius"]), float(s["range"])]
+		"pull":
+			return "Sog-Zielkreis Radius %.1f, Wurfweite %.0f" % [float(s["radius"]), float(s["range"])]
+		"shield":
+			return "Kreis um dich, Radius %.1f, %.1f s, %d%% weniger Schaden" % [float(s["radius"]), float(s["dur"]), int(float(s["reduce"]) * 100.0)]
 	return ""
 
 
