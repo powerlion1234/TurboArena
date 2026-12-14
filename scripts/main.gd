@@ -20,6 +20,7 @@ func _swap(n) -> void:
 func show_lobby() -> void:
 	var l = Lobby.new()
 	l.play_pressed.connect(start_match)
+	l.train_pressed.connect(start_training)
 	_swap(l)
 	Sfx.start_music(-10.0)
 
@@ -31,7 +32,19 @@ func start_match() -> void:
 	Sfx.start_music(-18.0)
 
 
+func start_training(id: String) -> void:
+	var a = Arena.new()
+	a.training = true
+	a.forced_ids = [id, "bolt", "bolt", "bolt", "bolt", "bolt"]
+	a.finished.connect(_on_finished)
+	_swap(a)
+	Sfx.start_music(-18.0)
+
+
 func _on_finished(res: Dictionary) -> void:
+	if res.get("training", false):
+		show_lobby()
+		return
 	var rep = Game.apply_result(res)
 	var r = ResultScreen.new()
 	r.res = res

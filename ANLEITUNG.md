@@ -67,7 +67,7 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 
 ## Testen ohne Handy
 
-`tools/autotest.tscn` ist ein Selbsttest (Umgebungsvariable `TEST`: `ui`, `save`, `geo`, `maps`, `regen`, `bots`, `touch`, `modes`, `balance`), z. B.
+`tools/autotest.tscn` ist ein Selbsttest (Umgebungsvariable `TEST`: `ui`, `save`, `geo`, `aim`, `duo`, `kits`, `skins`, `maps`, `regen`, `bots`, `touch`, `modes`, `balance`), z. B.
 `TEST=geo godot --headless --path . --fixed-fps 60 res://tools/autotest.tscn`.
 `tools/shot.tscn` macht Screenshots (siehe Kommentar in `tools/shot.gd`).
 
@@ -79,3 +79,16 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 - Tika kämpft jetzt im Nahkampf (Hieb trifft sofort, nicht durch Wände, Schlagbild statt Geschoss).
 - Menü: Seiten Spielen, Brawler (Filter nach Trio, Rolle, Rarität, Status; Detailseite mit drehbarem Modell, Favoritenstern), Trios, Shop, Quests, Profil. Favoriten und Meisterschaft werden gespeichert.
 - Tests: `TEST=geo`, `aim`, `duo`, `ui` prüfen Vorschau = Wirkung für alle neuen Fähigkeiten, Trios, Filter und Speicherung.
+
+## Stufe 2 (12 neue Brawler, Skins)
+
+- 30 Brawler in 10 Trios. Neue Trios: Schrottplatz-Crew (Rivet, Pogo, Torque), Nebelzirkus (Morrow, Klink, Velvet), Wolkenbahn (Skiff, Mica, Rumble), Tiefsee-Expedition (Nori, Brine, Astra). Jeder hat einen eigenen Super (30 verschiedene Typen) und eigene Geschossform.
+- Neue Angriffsarten: Nahkampf-Kombo (Klink), Wurf mit Fallen/Minen/Ladungen (Rivet, Pogo, Brine), Bumerang (Morrow), Abpraller (Rumble), Aufladen (Mica), Spurzone (Velvet), Heilen/Markieren von Verbündeten (Torque, Astra). Gegnerische Geschosse haben eine Stachelkrone, freundliche einen glatten Ring.
+- Skins (nur Optik, ändern nie Werte, Trefferfläche oder Sichtbarkeit), 4 pro Brawler: Basis, Ungewöhnlich (Farbvariante, 3 Matches), Episch (Serien-Set mit Kopfbedeckung/Ausrüstung, 1600 Münzen), Legendär (Gold mit Krone, Umhang, Aura, goldenem Geschoss, 3500 Münzen und 10 Matches). Kein Echtgeld, keine doppelten Freischaltungen. Im Brawler-Menü über den Knopf "Skins". TURBOALL schaltet alle frei.
+- Code: `scripts/skins.gd`, `scripts/deploy.gd`, Tests `TEST=skins`, `TEST=kits`.
+- Ausprobieren: Knopf auf der Brawler-Seite startet das Trainingsgelände (Übungspuppen heilen sich, unendlich Munition und Super, kein Gas; Pause beendet). Funktioniert auch für noch gesperrte Brawler.
+- Statussymbole über den Kämpfern (verlangsamt, markiert, unsichtbar, festgesetzt, verbunden, verstärkt) und Statistik nach dem Match (Schaden, Eingesteckt, Supers).
+- Test: `TEST=training`.
+- Noch nicht umgesetzt: Match-Intro, Tutorials, erweiterte Einstellungen, Skin-Quests/Events, Bots greifen Attrappen nicht an, kein neues Bot-Teamspiel, zerstörbare Schwachwände für Rivet.
+
+- Animationen: Atmen und Umschauen im Stand, Laufzyklus, Nahkampf-Schwung, Super-Pose (Arme hoch), Trefferreaktion, Betäubt-Wackeln, Tod (nach hinten kippen), Spawn-Pop, Sieg-/Niederlagenpose.

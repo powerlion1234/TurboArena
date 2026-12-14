@@ -4,6 +4,7 @@ extends Node
 # 3D-Bühne mit dem gewählten Brawler in der Mitte, Profilleiste oben, Navigation unten.
 
 signal play_pressed
+signal train_pressed(id)
 
 const PAGES = ["play", "brawler", "collection", "shop", "quests", "profile"]
 const PAGE_NAMES = {"play": "Spielen", "brawler": "Brawler", "collection": "Trios", "shop": "Shop", "quests": "Quests", "profile": "Profil"}
@@ -52,6 +53,10 @@ var shop_box = null
 var quest_box = null
 var coll_box = null
 var cam_node = null
+var skin_preview = {}
+var skin_preview_id = ""
+var skin_panel = null
+var portrait_vps = {}
 var prof_box = null
 var filt = {"trio": "", "role": "", "rar": "", "state": "Alle"}
 var filt_btns = {}
@@ -154,8 +159,10 @@ func _make_portraits() -> void:
 		var m = BrawlerModel.new()
 		sv.add_child(m)
 		m.build(id)
+		m.set_skin(Game.skin_for(id))
 		m.rotation.y = PI - 0.3
 		portraits[id] = sv.get_texture()
+		portrait_vps[id] = sv
 
 
 func _model_scale() -> float:
@@ -173,6 +180,7 @@ func _show_model(id: String) -> void:
 	model.set_meta("id", id)
 	pivot.add_child(model)
 	model.build(id)
+	model.set_skin(skin_preview if skin_preview_id == id and not skin_preview.is_empty() else Game.skin_for(id))
 	model.rotation.y = PI
 	model.scale = Vector3(0.2, 0.2, 0.2)
 	sel_tween = create_tween()
@@ -268,6 +276,11 @@ func _build_ui() -> void:
 	settings_panel.redeemed.connect(_on_code_redeemed)
 	settings_panel.visible = false
 	layer.add_child(settings_panel)
+
+	skin_panel = Control.new()
+	skin_panel.visible = false
+	layer.add_child(skin_panel)
+	skin_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	toast = _panel(Color(0.1, 0.4, 0.2, 0.96), 18)
 	toast.visible = false
@@ -760,12 +773,23 @@ func _refresh_detail() -> void:
 	row.add_theme_constant_override("separation", 8)
 	detail.add_child(row)
 	var ab = _action_button(id)
-	ab.custom_minimum_size = Vector2(286, 56)
+	ab.custom_minimum_size = Vector2(196, 56)
 	row.add_child(ab)
+	var skb = Style.button("Skins", Color(0.7, 0.35, 0.95), 24, Vector2(100, 56))
+	skb.pressed.connect(_open_skins.bind(id))
+	row.add_child(skb)
 	var fav = Game.favorites.has(id)
 	var fb = Style.button("★" if fav else "☆", Color(1.0, 0.72, 0.1) if fav else Color(0.3, 0.35, 0.75), 30, Vector2(56, 56))
 	fb.pressed.connect(_toggle_fav.bind(id))
 	row.add_child(fb)
+	var tb = Style.button("Ausprobieren", Color(0.2, 0.6, 0.85), 20, Vector2(340, 38))
+	tb.pressed.connect(_on_train.bind(id))
+	detail.add_child(tb)
+
+
+func _on_train(id: String) -> void:
+	Sfx.play("click")
+	train_pressed.emit(id)
 
 
 func _unlock_text(id: String) -> String:
@@ -781,7 +805,7 @@ func _toggle_fav(id: String) -> void:
 
 
 func _action_button(id: String) -> Button:
-	var sz = Vector2(286, 56)
+	var sz = Vector2(196, 56)
 	if Game.is_owned(id):
 		if Game.selected == id:
 			return _disabled_btn("Ausgewählt", 26, sz)
@@ -1173,3 +1197,139 @@ func _input(event) -> void:
 			dragging = false
 	elif (event is InputEventScreenDrag or (event is InputEventMouseMotion and dragging)) and dragging:
 		spin += event.relative.x * 0.012
+
+
+# ---------------- Skins ----------------
+
+func _open_skins(id: String) -> void:
+	Sfx.play("click")
+	skin_preview_id = id
+	skin_preview = {}
+	_fill_skins(id)
+	skin_panel.visible = true
+
+
+func _close_skins() -> void:
+	Sfx.play("click")
+	skin_panel.visible = false
+	skin_preview = {}
+	skin_preview_id = ""
+	_reload_model()
+
+
+func _reload_model() -> void:
+	if model != null:
+		model.set_meta("id", "")
+	_show_model(view_id)
+	if model != null:
+		model.scale = Vector3.ONE * _model_scale()
+
+
+func _fill_skins(id: String) -> void:
+	_clear(skin_panel)
+	var dim = ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.18)
+	skin_panel.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var p = _panel(Color(0.1, 0.09, 0.35, 0.97), 24)
+	skin_panel.add_child(p)
+	p.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	p.custom_minimum_size = Vector2(500, 0)
+	p.position = Vector2(24, 118)
+	var v = _vbox(8)
+	p.add_child(v)
+	var hb = HBoxContainer.new()
+	v.add_child(hb)
+	hb.add_child(_label("Skins: " + String(Game.BRAWLERS[id]["name"]), 28, Color(1.0, 0.85, 0.2), 8))
+	var sp = Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(sp)
+	hb.add_child(_label("%d Münzen" % Game.coins, 20, Color(1.0, 0.9, 0.5), 5))
+	var cb = Style.button("X", Color(0.85, 0.3, 0.35), 20, Vector2(44, 40))
+	cb.pressed.connect(_close_skins)
+	hb.add_child(cb)
+	var tl = _label("Skins ändern nur das Aussehen, nie Werte oder Sichtbarkeit.", 13, Color(0.85, 0.9, 1.0), 3)
+	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tl.custom_minimum_size = Vector2(460, 0)
+	v.add_child(tl)
+	var equipped = String(Game.skin_for(id)["id"])
+	for sk in Skins.list(id):
+		var sid = String(sk["id"])
+		var owned = Game.skin_owned(id, sid)
+		var r = _panel(Color(0.18, 0.16, 0.5, 0.95), 14)
+		v.add_child(r)
+		var rh = HBoxContainer.new()
+		rh.add_theme_constant_override("separation", 10)
+		r.add_child(rh)
+		var info = _vbox(0)
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rh.add_child(info)
+		info.add_child(_label(String(sk["name"]) + "  -  " + String(sk["rarity"]), 17, Skins.rarity_color(String(sk["rarity"])), 5))
+		var st = ""
+		if sid == equipped:
+			st = "Ausgerüstet"
+		elif owned:
+			st = "Freigeschaltet"
+		else:
+			st = "Gesperrt: " + String(sk["path"])
+			var why = Game.skin_block_reason(id, sid)
+			if why != "":
+				st += " (" + why + ")"
+		var sl = _label(st, 14, Color(0.8, 0.95, 0.8) if owned else Color(1.0, 0.85, 0.55), 3)
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sl.custom_minimum_size = Vector2(240, 0)
+		info.add_child(sl)
+		var pb = Style.button("Ansehen", Color(0.3, 0.5, 0.95), 16, Vector2(88, 44))
+		pb.pressed.connect(_preview_skin.bind(id, sid))
+		rh.add_child(pb)
+		if owned:
+			var eb = Style.button("✓" if sid == equipped else "Wählen", Color(0.2, 0.7, 0.3), 16, Vector2(88, 44))
+			eb.disabled = sid == equipped
+			eb.pressed.connect(_equip_skin.bind(id, sid))
+			rh.add_child(eb)
+		else:
+			var ub = Style.button("Kaufen", Color(1.0, 0.65, 0.1), 16, Vector2(88, 44))
+			ub.disabled = Game.skin_block_reason(id, sid) != ""
+			ub.pressed.connect(_unlock_skin.bind(id, sid))
+			rh.add_child(ub)
+
+
+func _preview_skin(id: String, sid: String) -> void:
+	Sfx.play("click")
+	skin_preview_id = id
+	skin_preview = Skins.get_skin(id, sid)
+	_reload_model()
+
+
+func _equip_skin(id: String, sid: String) -> void:
+	if Game.equip_skin(id, sid):
+		Sfx.play("click")
+		skin_preview = {}
+		_refresh_portrait(id)
+		_reload_model()
+		_fill_skins(id)
+		_refresh_grid()
+		_toast("Skin ausgerüstet")
+
+
+func _unlock_skin(id: String, sid: String) -> void:
+	if Game.unlock_skin(id, sid):
+		Sfx.play("coin")
+		_toast("Skin freigeschaltet!")
+		_refresh_all()
+		_fill_skins(id)
+
+
+func _refresh_portrait(id: String) -> void:
+	if not portrait_vps.has(id):
+		return
+	var sv = portrait_vps[id]
+	for c in sv.get_children():
+		if c is BrawlerModel:
+			c.queue_free()
+	var m = BrawlerModel.new()
+	sv.add_child(m)
+	m.build(id)
+	m.set_skin(Game.skin_for(id))
+	m.rotation.y = PI - 0.3
+	sv.render_target_update_mode = SubViewport.UPDATE_ONCE

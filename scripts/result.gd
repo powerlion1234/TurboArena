@@ -125,6 +125,9 @@ func _build_ui() -> void:
 	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cv.add_child(kl)
 
+	var st = Style.label("Schaden %d  |  Eingesteckt %d  |  Supers %d" % [int(rep.get("damage", res.get("damage", 0))), int(res.get("taken", 0)), int(res.get("supers", 0))], 20, Color(0.85, 0.9, 1.0), 5)
+	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cv.add_child(st)
 	var xl = Style.label("+%d XP   +%d Münzen" % [int(rep.get("xp", 0)), int(rep.get("coins", 0))], 26, Color(0.6, 0.9, 1.0), 8)
 	xl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cv.add_child(xl)

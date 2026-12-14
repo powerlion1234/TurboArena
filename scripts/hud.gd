@@ -277,6 +277,7 @@ func _draw_fighter_bars(pl) -> void:
 			_text(Vector2(r.end.x + 14.0, r.position.y + 14.0), "+", 24, Color(0.5, 1.0, 0.6))
 		var ncol = Color(1, 1, 1) if f == pl else Color(col.r, col.g, col.b).lightened(0.55)
 		_text(Vector2(sp.x, sp.y - 8.0), f.display_name, 20, ncol)
+		_draw_status_icons(f, Vector2(sp.x, sp.y - 38.0))
 		if f == pl:
 			_text(Vector2(sp.x, sp.y + 13.0), str(int(f.hp)), 15)
 			if f.hp < f.max_hp and not f.regen_active and f.since_hit < Fighter.REGEN_DELAY:
@@ -298,6 +299,33 @@ func _draw_fighter_bars(pl) -> void:
 			draw_rect(br.grow(2.0), Style.OUTLINE)
 			draw_rect(br, Color(0.2, 0.15, 0.3))
 			draw_rect(Rect2(br.position, Vector2(br.size.x * fr, br.size.y)), Color(1.0, 0.7, 0.15))
+
+
+func status_list(f) -> Array:
+	var out = []
+	if f.slow_t > 0.0:
+		out.append(["swirl", Color(0.35, 0.65, 1.0)])
+	if f.mark_t > 0.0:
+		out.append(["target", Color(0.95, 0.3, 0.3)])
+	if f.cloak_t > 0.0:
+		out.append(["cloud", Color(0.6, 0.6, 0.75)])
+	if f.root_t > 0.0:
+		out.append(["brick", Color(0.65, 0.45, 0.25)])
+	if f.link_t > 0.0:
+		out.append(["heart", Color(1.0, 0.5, 0.75)])
+	if f.buff_t > 0.0:
+		out.append(["dmg", Color(1.0, 0.65, 0.15)])
+	return out
+
+
+func _draw_status_icons(f, c: Vector2) -> void:
+	var lst = status_list(f)
+	var x0 = c.x - (lst.size() - 1) * 15.0
+	for i in lst.size():
+		var p = Vector2(x0 + i * 30.0, c.y)
+		draw_circle(p, 14.0, Style.OUTLINE)
+		draw_circle(p, 11.5, lst[i][1])
+		Glyph.paint(self, String(lst[i][0]), p, 16.0)
 
 
 func _draw_safe_bars() -> void:
@@ -370,6 +398,9 @@ func _draw_topbar(s: Vector2, pl) -> void:
 	var shown = arena.match_time if tl <= 0.0 else maxf(0.0, tl - arena.match_time)
 	var m = int(shown) / 60
 	var sec = int(shown) % 60
+	if arena.training:
+		_text(Vector2(s.x * 0.5, 44.0), "TRAINING", 34, Color(0.6, 0.9, 1.0))
+		return
 	_text(Vector2(s.x * 0.5, 44.0), "%d:%02d" % [m, sec], 34)
 	_text(Vector2(s.x * 0.5, 74.0 if (mode == "solo" or mode == "duo") else 102.0), Game.MODES[mode]["goal"], 18, Color(1, 1, 1, 0.8))
 	match mode:

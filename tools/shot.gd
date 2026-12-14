@@ -28,10 +28,32 @@ func _ready() -> void:
 	if kind == "menu":
 		lobby = Lobby.new()
 		add_child(lobby)
-	elif kind == "arena" or kind == "map":
+	elif kind == "arena" or kind == "map" or kind == "training":
 		arena = Arena.new()
+		if kind == "training":
+			arena.training = true
+			arena.forced_ids = [OS.get_environment("BRAWLER") if OS.get_environment("BRAWLER") != "" else "klink", "bolt", "bolt", "bolt", "bolt", "bolt"]
 		add_child(arena)
 		arena.touch = true
+	elif kind == "lineup":
+		RenderingServer.set_default_clear_color(Color(0.55, 0.7, 0.95))
+		var ids = OS.get_environment("IDS").split(",")
+		var per = 6
+		var cam = Camera3D.new()
+		add_child(cam)
+		cam.fov = 30.0
+		var rows = int(ceil(float(ids.size()) / float(per)))
+		cam.position = Vector3(0, 1.6 + float(rows - 1) * 1.6, -15.5)
+		cam.look_at(Vector3(0, 1.4 + float(rows - 1) * 1.6, 0), Vector3.UP)
+		for i in ids.size():
+			var m = BrawlerModel.new()
+			add_child(m)
+			m.build(ids[i])
+			var r = i / per
+			var c = i % per
+			m.position = Vector3((float(c) - float(per - 1) * 0.5) * -2.5, float(rows - 1 - r) * 3.2, 0)
+			m.rotation.y = 0.35
+			m.name = "M%d" % i
 	elif kind == "result":
 		var res = {"mode": "solo", "won": true, "draw": false, "place": 1, "kills": 3, "damage": 5200, "collected": 4, "brawler": Game.selected, "difficulty": "normal"}
 		var rep = Game.apply_result(res)
@@ -53,7 +75,17 @@ func _process(_delta: float) -> void:
 		var order = ["brawler", "collection", "profile", "play"]
 		var i = frames / 20
 		if frames % 20 == 1 and i < order.size():
-			lobby._goto(order[i], false)
+			if order[i] == "skins":
+				var bid = OS.get_environment("BRAWLER") if OS.get_environment("BRAWLER") != "" else "flare"
+				Game.mastery[bid] = 4
+				Game.coins = 2000
+				Game.skins_owned[bid] = ["farbe"]
+				Game.skin_sel[bid] = "farbe"
+				lobby._goto("brawler", false)
+				lobby._pick(bid)
+				lobby._open_skins(bid)
+			else:
+				lobby._goto(order[i], false)
 			if order[i] == "brawler":
 				lobby._pick(OS.get_environment("BRAWLER") if OS.get_environment("BRAWLER") != "" else "flare")
 		if frames % 20 == 19 and i < order.size():
@@ -98,6 +130,42 @@ func _process(_delta: float) -> void:
 			arena.player.since_hit = 3.5
 		if frames == 130:
 			_snap("arena_regen")
+			get_tree().quit()
+	elif kind == "training" and arena.player != null:
+		if frames == 20:
+			var ds = []
+			for f in arena.fighters:
+				if f.has_meta("dummy"):
+					ds.append(f)
+			ds[0].slow_t = 5.0
+			ds[0].mark_t = 5.0
+			ds[1].cloak_t = 5.0
+			ds[1].root_t = 5.0
+			arena.player.buff_t = 5.0
+			arena.player.link_t = 5.0
+		if frames == 60:
+			arena.hud.atk_id = 0
+			arena.hud.aim_vec = Vector2(0.0, -0.9)
+		if frames == 75:
+			_snap("training")
+			get_tree().quit()
+	elif kind == "lineup":
+		if OS.get_environment("POSES") == "1":
+			var ms = []
+			for ch in get_children():
+				if ch is BrawlerModel:
+					ms.append(ch)
+			if frames == 5:
+				ms[1].swing = 0.5
+				ms[2].cast = 0.55
+				ms[3].react = 0.8
+				ms[4].stunned = true
+				ms[5].dead = true
+			if frames == 5 or frames == 6:
+				for k in [1, 2, 3]:
+					pass
+		if frames == 12:
+			_snap("lineup_" + OS.get_environment("NAME"))
 			get_tree().quit()
 	elif kind == "result":
 		if frames == 40:

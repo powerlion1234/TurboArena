@@ -27,6 +27,12 @@ func _ready() -> void:
 		await t_duo()
 	if which in ["all", "aim"]:
 		await t_aim()
+	if which in ["all", "training"]:
+		await t_training()
+	if which in ["all", "skins"]:
+		await t_skins()
+	if which in ["all", "kits"]:
+		await t_kits()
 	if which in ["all", "touch"]:
 		await t_touch()
 	if which in ["all", "modes"]:
@@ -152,7 +158,7 @@ func t_ui() -> void:
 	for id in Game.order:
 		if lobby.passes_filter(id):
 			cnt += 1
-	ok(cnt == 3, "Rollen-Filter Tank zeigt 3 Brawler (%d)" % cnt)
+	ok(cnt == 5, "Rollen-Filter Tank zeigt 5 Brawler (%d)" % cnt)
 	lobby.filt["role"] = ""
 	Game.favorites = []
 	Game.toggle_fav("kaz")
@@ -246,8 +252,18 @@ func t_geometry() -> void:
 		var dir = Vector3(0.3, 0, -1).normalized()
 		var lanes = s.attack_lanes(dir)
 		var ps_skip = false
-		if bool(d.get("melee", false)):
-			_check_melee(a, s, id, lanes)
+		if String(d.get("atk", "proj")) == "lob":
+			await _check_lob(a, s, id, dir)
+			s.ammo = 3.0
+			clear_projs(a)
+			ps_skip = true
+		elif String(d.get("atk", "proj")) == "boom":
+			await _check_boom(a, s, id, dir)
+			s.ammo = 3.0
+			clear_projs(a)
+			ps_skip = true
+		elif s.is_melee():
+			await _check_melee(a, s, id, lanes)
 			s.ammo = 3.0
 			clear_projs(a)
 			ps_skip = true
@@ -255,7 +271,7 @@ func t_geometry() -> void:
 			s.shoot(dir)
 		var ps = projs(a)
 		if ps_skip:
-			ok(ps.size() == 0, "%s: Nahkampf erzeugt kein Geschoss" % id)
+			ok(ps.size() == 0, "%s: Nahkampf/Wurf/Bumerang: Geschoss-Zählung übersprungen" % id)
 			ps = []
 			lanes = []
 		else:
@@ -355,6 +371,8 @@ func t_geometry() -> void:
 				rm(a, far2)
 			"salvo":
 				await _check_salvo(a, s, id, dir)
+			"cover", "pad", "swap", "watch", "relocate", "wind", "line", "jet", "split", "parry", "linkally", "silence":
+				await _check_new_super(a, s, id, String(sp["type"]), dir)
 			"dash":
 				var lane = spec["lanes"][0]
 				s.position = Vector3.ZERO
@@ -470,6 +488,288 @@ func _check_shield(a: Arena, id: String) -> void:
 	rm(a, ally_out)
 	rm(a, foe)
 	rm(a, sc)
+
+
+func _check_lob(a: Arena, s: Fighter, id: String, dir: Vector3) -> void:
+	var lb = s.data["lob"]
+	s.position = Vector3.ZERO
+	var lanes = s.attack_lanes(dir)
+	ok(absf(float(lanes[0]["len"]) - s.lob_range()) < 0.01, "%s: Wurf-Vorschau = Reichweite" % id)
+	var circ = s.attack_circle(dir)
+	ok(circ != null and absf(float(circ["r"]) - float(lb["r"])) < 0.01, "%s: Landekreis = Wirkradius" % id)
+	var c = Vector3(circ["c"])
+	ok(absf(c.length() - s.lob_range()) < 0.05, "%s: Landepunkt am Ende der Bahn" % id)
+	var kind = String(lb["kind"])
+	var din = dummy(a, 1, c + Vector3(float(lb["r"]) * 0.4, 0, 0))
+	var dout = dummy(a, 1, c + Vector3(0, 0, float(lb["r"]) + 1.6))
+	s.ammo = 3.0
+	s.shoot(dir)
+	await get_tree().create_timer(0.8).timeout
+	var found = false
+	for dp in a.deploys:
+		if dp.kind == kind and dp.global_position.distance_to(c) < 0.1:
+			found = true
+	if kind == "charge":
+		ok(found, "%s: Ladung liegt am Landepunkt" % id)
+		await get_tree().create_timer(float(lb["fuse"]) + 0.3).timeout
+		ok(din.hp < 1.0e9 - 1.0, "%s: Ladung trifft innen" % id)
+		ok(dout.hp > 1.0e9 - 1.0, "%s: Ladung verfehlt außen" % id)
+	else:
+		ok(found or din.hp < 1.0e9 - 1.0, "%s: Falle liegt am Landepunkt" % id)
+		await get_tree().create_timer(0.6).timeout
+		ok(din.hp < 1.0e9 - 1.0, "%s: Falle löst bei Gegner im Radius aus" % id)
+		if kind == "trap":
+			ok(din.slow_t > 0.0, "%s: Falle verlangsamt" % id)
+		else:
+			ok(din.root_t > 0.0, "%s: Muschel hält fest" % id)
+		ok(dout.hp > 1.0e9 - 1.0 and dout.slow_t <= 0.0 and dout.root_t <= 0.0, "%s: Falle ignoriert Gegner außerhalb" % id)
+		# Verbündete lösen nicht aus
+		var ally = dummy(a, 0, c)
+		s.ammo = 3.0
+		s.shoot(dir)
+		await get_tree().create_timer(1.8).timeout
+		ok(ally.hp > 1.0e9 - 1.0, "%s: Falle schont Verbündete" % id)
+		rm(a, ally)
+	rm(a, din)
+	rm(a, dout)
+	for dp in a.deploys.duplicate():
+		dp.done = true
+		dp._remove()
+
+
+func _check_boom(a: Arena, s: Fighter, id: String, dir: Vector3) -> void:
+	s.position = Vector3.ZERO
+	var lanes = s.attack_lanes(dir)
+	ok(lanes.size() == 2, "%s: Vorschau zeigt Hin- und Rückweg" % id)
+	var out_c = Vector3(lanes[0]["o"]) + Vector3(lanes[0]["d"]) * float(lanes[0]["len"]) * 0.5
+	var back_c = Vector3(lanes[1]["o"]) + Vector3(lanes[1]["d"]) * float(lanes[1]["len"]) * 0.5
+	ok(out_c.distance_to(back_c) > 1.0, "%s: Rückweg ist seitlich versetzt (%.2f)" % [id, out_c.distance_to(back_c)])
+	var d_out = dummy(a, 1, out_c)
+	var d_back = dummy(a, 1, back_c + Vector3(lanes[1]["d"]) * 1.0)
+	var d_off = dummy(a, 1, back_c + Vector3(-dir.z, 0, dir.x) * 3.2)
+	s.ammo = 3.0
+	s.shoot(dir)
+	var ps = projs(a)
+	ok(ps.size() == 1, "%s: genau ein Bumerang" % id)
+	await get_tree().create_timer(2.2).timeout
+	ok(d_out.hp < 1.0e9 - 1.0, "%s: trifft auf dem Hinweg" % id)
+	ok(d_back.hp < 1.0e9 - 1.0, "%s: trifft auf dem Rückweg" % id)
+	ok(d_off.hp > 1.0e9 - 1.0, "%s: verfehlt abseits beider Bahnen" % id)
+	rm(a, d_out)
+	rm(a, d_back)
+	rm(a, d_off)
+
+
+
+func _new_pos_reset(s: Fighter) -> void:
+	s.position = Vector3.ZERO
+	s.charge = 100.0
+	s.dash = null
+
+
+func _check_new_super(a: Arena, s: Fighter, id: String, ty: String, dir: Vector3) -> void:
+	var sp = s.sup()
+	_new_pos_reset(s)
+	match ty:
+		"cover":
+			var spec = s.make_super_spec(dir, 5.0)
+			var before = a.blocks.size()
+			var old_life = sp["life"]
+			sp["life"] = 0.7
+			s.fire_super(spec)
+			var cnt = 0
+			for b in a.blocks:
+				if String(b["kind"]) == "cover":
+					cnt += 1
+			ok(cnt >= 2, "%s: Deckung baut %d Wände" % [id, cnt])
+			var c = Vector3(spec["circle"]["c"])
+			var hit_b = a.block_at(c)
+			ok(hit_b != null, "%s: Deckung steht am Zielpunkt" % id)
+			var front = dummy(a, 1, c + dir * 3.0)
+			a.hit_block(hit_b, 99999.0, front)
+			ok(a.block_at(c) == null, "%s: Deckung ist zerstörbar" % id)
+			await get_tree().create_timer(1.0).timeout
+			var left = 0
+			for b in a.blocks:
+				if String(b["kind"]) == "cover":
+					left += 1
+			ok(left == 0, "%s: Deckung verschwindet nach Ablauf" % id)
+			sp["life"] = old_life
+			rm(a, front)
+		"pad":
+			var spec2 = s.make_super_spec(dir, 3.0)
+			var c2 = Vector3(spec2["circle"]["c"])
+			var ally = dummy(a, 0, c2 + Vector3(0.3, 0, 0))
+			var foe = dummy(a, 1, c2 - Vector3(0.3, 0, 0))
+			s.fire_super(spec2)
+			await get_tree().create_timer(0.7).timeout
+			var moved = ally.global_position.distance_to(c2 + Vector3(0.3, 0, 0))
+			ok(absf(moved - float(sp["dist"])) < 1.2, "%s: Verbündeter wird %.1f Felder katapultiert" % [id, moved])
+			ok(foe.global_position.distance_to(c2 - Vector3(0.3, 0, 0)) < 0.5, "%s: Gegner wird nicht katapultiert" % id)
+			rm(a, ally)
+			rm(a, foe)
+		"swap":
+			var spec3 = s.make_super_spec(dir, 6.0)
+			var c3 = Vector3(spec3["circle"]["c"])
+			s.fire_super(spec3)
+			ok(s.global_position.distance_to(c3) < 0.05, "%s: Tausch landet im Vorschaukreis" % id)
+			var dec = null
+			for dp in a.deploys:
+				if dp.kind == "decoy":
+					dec = dp
+			ok(dec != null and dec.global_position.length() < 0.1, "%s: Köder bleibt am Startpunkt" % id)
+			if dec != null:
+				var hp0 = dec.hp
+				dec.hit_decoy(100.0)
+				ok(dec.hp < hp0, "%s: Köder nimmt Schaden" % id)
+				dec.done = true
+				dec._remove()
+		"watch":
+			var spec4 = s.make_super_spec(dir, 6.0)
+			var c4 = Vector3(spec4["circle"]["c"])
+			var din = dummy(a, 1, c4 + Vector3(float(sp["radius"]) - 0.6, 0, 0))
+			var dout = dummy(a, 1, c4 + Vector3(float(sp["radius"]) + 1.0, 0, 0))
+			s.fire_super(spec4)
+			await get_tree().create_timer(0.3).timeout
+			ok(din.is_revealed() and din.mark_t > 0.0, "%s: Gegner im Kreis aufgedeckt und markiert" % id)
+			ok(not dout.is_revealed() and dout.mark_t <= 0.0, "%s: Gegner außerhalb nicht betroffen" % id)
+			var h0 = din.hp
+			din.take_damage(1000.0, null)
+			ok(absf((h0 - din.hp) - 1250.0) < 1.0, "%s: Markierung erhöht Schaden um 25%%" % id)
+			rm(a, din)
+			rm(a, dout)
+		"relocate":
+			var c5 = Vector3(5, 0, 0)
+			a.add_deploy("shell", s, Vector3(-6, 0, 3), 1.6, 10.0, {"col": Color.WHITE, "dmg": 1.0, "root": 1.0, "arm": 0.8, "max": 3})
+			a.add_deploy("shell", s, Vector3(-3, 0, -4), 1.6, 10.0, {"col": Color.WHITE, "dmg": 1.0, "root": 1.0, "arm": 0.8, "max": 3})
+			s.fire_super({"type": "relocate", "lanes": [], "circle": {"c": c5, "r": float(sp["radius"])}, "ring": null, "dir": dir})
+			var okc = true
+			for dp in a.deploys:
+				if dp.kind == "shell":
+					okc = okc and dp.global_position.distance_to(c5) <= float(sp["radius"]) + 0.1
+			ok(okc and a.deploys.size() >= 2, "%s: Fallen wandern zum Zielpunkt" % id)
+			for dp in a.deploys.duplicate():
+				dp.done = true
+				dp._remove()
+		"wind":
+			var spec6 = s.make_super_spec(Vector3(1, 0, 0), 6.0)
+			var ln = spec6["lanes"][0]
+			var mid = Vector3(ln["o"]) + Vector3(ln["d"]) * float(ln["len"]) * 0.5
+			var din2 = dummy(a, 1, mid)
+			var dout2 = dummy(a, 1, mid + Vector3(0, 0, float(ln["w"]) * 0.5 + 1.0))
+			var s0 = din2.global_position
+			s.fire_super(spec6)
+			await get_tree().create_timer(0.8).timeout
+			ok(din2.global_position.x - s0.x > 1.0, "%s: Wind schiebt Gegner in Richtung (%.1f)" % [id, din2.global_position.x - s0.x])
+			ok(absf(dout2.global_position.x - (mid.x)) < 0.3, "%s: Gegner neben dem Kanal bleibt" % id)
+			rm(a, din2)
+			rm(a, dout2)
+		"line":
+			var spec7 = s.make_super_spec(Vector3(1, 0, 0))
+			var l7 = spec7["lanes"][0]
+			var mid7 = Vector3(l7["o"]) + Vector3(l7["d"]) * float(l7["len"]) * 0.5
+			var on = dummy(a, 1, mid7)
+			var off = dummy(a, 1, mid7 + Vector3(0, 0, float(sp["w"]) + 1.6))
+			s.fire_super(spec7)
+			await get_tree().create_timer(float(sp["delay"]) * 0.5).timeout
+			ok(on.hp > 1.0e9 - 1.0, "%s: Vor der Warnzeit kein Schaden" % id)
+			await get_tree().create_timer(float(sp["delay"]) + 0.8).timeout
+			ok(on.hp < 1.0e9 - 1.0, "%s: Linie verletzt Gegner auf der Linie" % id)
+			ok(off.hp > 1.0e9 - 1.0, "%s: Gegner abseits der Linie unverletzt" % id)
+			rm(a, on)
+			rm(a, off)
+			for dp in a.deploys.duplicate():
+				dp.done = true
+				dp._remove()
+		"jet":
+			var spec8 = s.make_super_spec(Vector3(1, 0, 0))
+			var l8 = spec8["lanes"][0]
+			var din3 = dummy(a, 1, Vector3(4, 0, 0))
+			var dside = dummy(a, 1, Vector3(4, 0, float(sp["w"]) * 0.5 + 1.4))
+			var dfar = dummy(a, 1, Vector3(float(l8["len"]) + 2.5, 0, 0))
+			s.fire_super(spec8)
+			await get_tree().create_timer(0.6).timeout
+			ok(din3.hp < 1.0e9 - 1.0 and din3.global_position.x > 6.0, "%s: Strahl trifft und schiebt (x=%.1f)" % [id, din3.global_position.x])
+			ok(dside.hp > 1.0e9 - 1.0, "%s: Strahl verfehlt seitlich" % id)
+			ok(dfar.hp > 1.0e9 - 1.0, "%s: Strahl verfehlt hinter Reichweite" % id)
+			a.add_block_for_test(Vector3(2.0, 0, 0), Vector3(0.6, 3, 4))
+			var behind = dummy(a, 1, Vector3(3.5, 0, 0))
+			s.charge = 100.0
+			s.position = Vector3.ZERO
+			s.fire_super(s.make_super_spec(Vector3(1, 0, 0)))
+			ok(behind.hp > 1.0e9 - 1.0, "%s: Strahl trifft nicht durch Wände" % id)
+			clean_arena(a)
+			rm(a, din3)
+			rm(a, dside)
+			rm(a, dfar)
+			rm(a, behind)
+		"split":
+			var spec9 = s.make_super_spec(dir)
+			s.fire_super(spec9)
+			var ps = projs(a)
+			ok(ps.size() == int(sp["n"]) and ps.size() == spec9["lanes"].size(), "%s: %d Teilkugeln = Vorschau-Bahnen" % [id, ps.size()])
+			var allb = true
+			for pr in ps:
+				allb = allb and pr.bounces == int(sp["bounce"]) and pr.shape == "ball"
+			ok(allb, "%s: Teilkugeln prallen ab" % id)
+			clear_projs(a)
+		"parry":
+			var foe2 = dummy(a, 1, Vector3(2.0, 0, 0))
+			var far2 = dummy(a, 1, Vector3(float(sp["radius"]) + 1.5, 0, 0))
+			s.fire_super(s.make_super_spec(dir))
+			var h1 = s.hp
+			s.take_damage(900.0, foe2)
+			ok(absf(s.hp - h1) < 0.1, "%s: Parade verhindert Schaden" % id)
+			ok(foe2.hp < 1.0e9 - 1.0 and foe2.stun > 0.0, "%s: Gegenschlag trifft und betäubt" % id)
+			ok(far2.hp > 1.0e9 - 1.0, "%s: Gegenschlag trifft nicht außerhalb" % id)
+			s.take_damage(900.0, foe2)
+			ok(s.hp < h1, "%s: Parade nur einmal" % id)
+			s.hp = s.max_hp
+			rm(a, foe2)
+			rm(a, far2)
+		"linkally":
+			var ally2 = dummy(a, 0, Vector3(4, 0, 0))
+			var foe3 = dummy(a, 1, Vector3(-4, 0, 0))
+			s.hp = s.max_hp
+			var ah = ally2.hp
+			s.fire_super(s.make_super_spec(dir))
+			ok(s.link_t > 0.0 and s.link_partner == ally2 and ally2.link_partner == s, "%s: Verbindung steht" % id)
+			var h2 = s.hp
+			s.take_damage(1000.0, foe3)
+			ok(absf((h2 - s.hp) - 500.0) < 1.0 and absf((ah - ally2.hp) - 500.0) < 1.0, "%s: Schaden wird geteilt" % id)
+			s.link_t = 0.0
+			s.link_partner = null
+			ally2.link_t = 0.0
+			ally2.link_partner = null
+			rm(a, ally2)
+			s.charge = 100.0
+			s.hp = s.max_hp
+			s.fire_super(s.make_super_spec(dir))
+			ok(s.link_t <= 0.0 and s.shield_t > 0.0, "%s: ohne Verbündeten nur kleiner Schutz" % id)
+			s.shield_t = 0.0
+			rm(a, foe3)
+		"silence":
+			var foe4 = dummy(a, 1, Vector3(2.5, 0, 0))
+			var far4 = dummy(a, 1, Vector3(float(sp["radius"]) + 2.0, 0, 0))
+			a.add_deploy("trap", foe4, Vector3(-3, 0, 0), 1.7, 20.0, {"col": Color.WHITE, "dmg": 1.0, "slow": 0.5, "slow_t": 1.0, "arm": 0.5, "max": 3})
+			a.add_deploy("trap", foe4, Vector3(float(sp["radius"]) + 3.0, 0, 5), 1.7, 20.0, {"col": Color.WHITE, "dmg": 1.0, "slow": 0.5, "slow_t": 1.0, "arm": 0.5, "max": 3})
+			s.fire_super(s.make_super_spec(dir))
+			var left2 = 0
+			for dp in a.deploys:
+				if dp.kind == "trap" and not dp.done:
+					left2 += 1
+			ok(left2 == 1, "%s: Gegnerische Fallen im Kreis zerstört, außerhalb nicht (%d)" % [id, left2])
+			ok(foe4.slow_t > 0.0 and foe4.hp < 1.0e9 - 1.0, "%s: Gegner verlangsamt und verletzt" % id)
+			ok(far4.hp > 1.0e9 - 1.0, "%s: Gegner außerhalb unberührt" % id)
+			for dp in a.deploys.duplicate():
+				dp.done = true
+				dp._remove()
+			rm(a, foe4)
+			rm(a, far4)
+	s.position = Vector3.ZERO
+	s.dash = null
+	s.cloak_t = 0.0
+
 
 
 func _check_melee(a: Arena, s: Fighter, id: String, lanes: Array) -> void:
@@ -965,6 +1265,353 @@ func t_duo() -> void:
 	ok(absf(m2.max_hp - hp2 * 1.3) < 1.0, "Bonus des gefallenen Partners bleibt konsistent")
 	a.queue_free()
 	await get_tree().process_frame
+
+
+func _count_meshes(n: Node) -> int:
+	var c = 0
+	for ch in n.get_children():
+		if ch is MeshInstance3D:
+			c += 1
+		c += _count_meshes(ch)
+	return c
+
+
+func _albedo_sum(n: Node) -> float:
+	var t = 0.0
+	for ch in n.get_children():
+		if ch is MeshInstance3D and ch.material_override is ShaderMaterial:
+			var col = ch.material_override.get_shader_parameter("albedo")
+			if col is Color:
+				t += col.h * 3.0 + col.s + col.v * 0.5
+		t += _albedo_sum(ch)
+	return t
+
+
+func t_training() -> void:
+	print("== Training, Statusicons, Statistik ==")
+	Game.mode = "solo"
+	var a = Arena.new()
+	a.training = true
+	a.forced_ids = ["gus", "bolt", "bolt", "bolt", "bolt", "bolt"]
+	add_child(a)
+	await get_tree().physics_frame
+	ok(a.player.id == "gus", "Training: gewählter Brawler (auch ungekauft)")
+	var dummies = []
+	for f in a.fighters:
+		if f.has_meta("dummy"):
+			dummies.append(f)
+	ok(dummies.size() == 5 and dummies[0].brain == null, "Training: Übungspuppen ohne Gehirn")
+	var d0 = dummies[0]
+	var dist = a.player.position.distance_to(d0.position)
+	ok(dist > 4.0 and dist < 8.0, "Training: Puppe in Schussweite (%.1f)" % dist)
+	d0.take_damage(2000.0, a.player)
+	a.player.charge = 0.0
+	a.player.ammo = 0.0
+	for i in 5:
+		await get_tree().physics_frame
+	ok(d0.hp >= d0.max_hp - 1.0 and d0.alive, "Training: Puppe heilt sich")
+	ok(a.player.charge >= 100.0 and a.player.ammo >= 3.0, "Training: unendlich Munition und Super")
+	ok(a.player.damage_done >= 2000.0 - 1.0, "Statistik: Schaden gezählt")
+	for i in 120:
+		await get_tree().physics_frame
+	ok(not a.ended and a.end_timer < 0.0, "Training endet nie von selbst")
+	ok(not a.gas_active, "Training: kein Gas")
+	# Statistik
+	d0.take_damage(100.0, a.player)
+	a.player.take_damage(300.0, d0)
+	var taken = a.player.damage_taken
+	ok(taken >= 300.0, "Statistik: eingesteckter Schaden (%d)" % int(taken))
+	a.player.charge = 100.0
+	a.player.do_super(Vector3(0, 0, 1), 6.0)
+	ok(a.player.supers_used == 1, "Statistik: Supers gezählt")
+	# Statusicons
+	var f = a.player
+	ok(a.hud.status_list(f).size() == 0, "Icons: ohne Status keine")
+	f.slow_t = 2.0
+	f.mark_t = 2.0
+	f.cloak_t = 2.0
+	f.root_t = 2.0
+	ok(a.hud.status_list(f).size() == 4, "Icons: Verlangsamt, Markiert, Unsichtbar, Festgesetzt")
+	f.link_t = 1.0
+	f.buff_t = 1.0
+	ok(a.hud.status_list(f).size() == 6, "Icons: Band und Verstärkung")
+	# Animationen
+	var mdl = f.model
+	mdl.play_swing()
+	mdl.play_cast()
+	f.take_damage(50.0, d0)
+	ok(mdl.swing > 0.9 and mdl.cast > 0.9 and mdl.react > 0.9, "Animation: Schwung, Super-Pose, Trefferreaktion starten")
+	for i in 10:
+		await get_tree().physics_frame
+	ok(mdl.swing < 1.0 and mdl.rig.scale.y != 1.0, "Animation: laeuft (Skalierung veraendert)")
+	d0.model.dead = true
+	for i in 30:
+		await get_tree().physics_frame
+	ok(d0.model.rig.rotation.x < -1.0, "Animation: Tod kippt nach hinten (%.2f)" % d0.model.rig.rotation.x)
+	d0.model.dead = false
+	for i in 40:
+		await get_tree().physics_frame
+	ok(absf(d0.model.rig.rotation.x) < 0.1, "Animation: Wiederbeleben richtet auf")
+	f.stun = 1.0
+	await get_tree().physics_frame
+	ok(f.model.stunned, "Animation: Betaeubt-Wackeln")
+	f.stun = 0.0
+	# Beenden gibt Trainings-Signal
+	var got = []
+	a.finished.connect(func(r): got.append(r))
+	a._on_quit()
+	ok(got.size() == 1 and got[0].get("training", false), "Training beenden führt ins Menü ohne Ergebnis")
+	var r = a._result(true, false, 1)
+	ok(r.has("taken") and r.has("supers"), "Ergebnis enthält Statistik")
+	a.queue_free()
+	await get_tree().process_frame
+
+
+func t_skins() -> void:
+	print("== Skins ==")
+	var before = JSON.stringify(Game.BRAWLERS.keys())
+	var stat_snap = {}
+	for id in Game.order:
+		var d = Game.BRAWLERS[id]
+		stat_snap[id] = [d["hp"], d["speed"], d["range"], d["psize"], d["damage"], d["reload"]]
+	var rar_seen = {}
+	for id in Game.order:
+		var lst = Skins.list(id)
+		ok(lst.size() == 4, "%s: 4 Skins (Basis, Ungewöhnlich, Episch, Legendär)" % id)
+		var ids = {}
+		for sk in lst:
+			ok(not ids.has(sk["id"]), "%s: Skin-ID %s einmalig" % [id, sk["id"]])
+			ids[sk["id"]] = true
+			rar_seen[sk["rarity"]] = true
+		ok(lst[0]["rarity"] == "Basis" and lst[1]["rarity"] == "Ungewöhnlich" and lst[2]["rarity"] == "Episch" and lst[3]["rarity"] == "Legendär", "%s: Seltenheiten in Reihenfolge" % id)
+		var base = BrawlerModel.new()
+		add_child(base)
+		base.build(id)
+		var bm = _count_meshes(base)
+		var ba = _albedo_sum(base)
+		for sk in lst:
+			var m = BrawlerModel.new()
+			add_child(m)
+			m.build(id)
+			m.set_skin(sk)
+			var dm = _count_meshes(m) - bm
+			var da = absf(_albedo_sum(m) - ba)
+			match String(sk["rarity"]):
+				"Basis":
+					ok(dm == 0 and da < 0.001, "%s Basis: unverändert" % id)
+				"Ungewöhnlich":
+					ok(da > 0.5, "%s %s: Farben sichtbar anders (%.1f)" % [id, sk["id"], da])
+				"Episch":
+					ok(dm >= 2, "%s %s: neue Kopfbedeckung/Ausrüstung (%d Teile)" % [id, sk["id"], dm])
+				"Legendär":
+					ok(dm >= 5 and da > 0.5, "%s %s: Krone, Umhang, Aura, Gold (%d Teile)" % [id, sk["id"], dm])
+			m.queue_free()
+		base.queue_free()
+	ok(rar_seen.size() == 4, "alle vier Seltenheiten vorhanden")
+	# Keine Wertaenderung
+	var same = true
+	for id in Game.order:
+		var d = Game.BRAWLERS[id]
+		same = same and stat_snap[id] == [d["hp"], d["speed"], d["range"], d["psize"], d["damage"], d["reload"]]
+	ok(same, "Skins ändern keine Werte")
+	# Kein Einfluss auf Kaempfer: Trefferflaeche, Tempo, Reichweite gleich
+	var res_ok = true
+	for id in ["gus", "tika", "mica"]:
+		Game.owned[id] = true
+		Game.skins_owned[id] = ["farbe", "serie", "gold"]
+		var vals = []
+		for sid in ["basis", "gold"]:
+			Game.skin_sel[id] = sid
+			var a = new_arena("solo", "normal", [id, "bolt", "bolt", "bolt", "bolt", "bolt"])
+			await get_tree().physics_frame
+			var pl = a.player
+			var rad = -1.0
+			for c in pl.get_children():
+				if c is CollisionShape3D:
+					rad = c.shape.radius
+			vals.append([rad, pl.max_hp, pl.cur_range(), pl.data["psize"], pl.data["speed"], pl.is_cloaked(), pl.proj_col() != Color(0, 0, 0, 0), pl.model.skin.get("id", "basis")])
+			if sid == "gold":
+				ok(pl.proj_col() != pl.data["proj_color"], "%s: Legendär-Geschoss hat eigene Farbe" % id)
+			else:
+				ok(pl.proj_col() == pl.data["proj_color"], "%s: Basis-Geschossfarbe" % id)
+			a.queue_free()
+			await get_tree().process_frame
+		res_ok = res_ok and vals[0].slice(0, 7) == vals[1].slice(0, 7) and vals[0][7] == "basis" and vals[1][7] == "gold"
+	ok(res_ok, "Skin im Match: gleiche Trefferfläche, HP, Reichweite, Tempo; Skin sichtbar angewendet")
+	# Freischalten, Duplikate, Voraussetzungen, Speichern
+	Game.owned = {"bolt": true}
+	Game.skins_owned = {}
+	Game.skin_sel = {}
+	Game.mastery = {}
+	Game.coins = 5000
+	ok(Game.skin_block_reason("bolt", "farbe") != "", "Ungewöhnlich gesperrt ohne Matches")
+	ok(not Game.unlock_skin("bolt", "farbe"), "Freischalten ohne Voraussetzung schlägt fehl")
+	Game.mastery["bolt"] = 3
+	ok(Game.unlock_skin("bolt", "farbe") and Game.coins == 5000, "Ungewöhnlich per Spielfortschritt (kostenlos)")
+	ok(not Game.unlock_skin("bolt", "farbe") and Game.coins == 5000, "Kein doppeltes Freischalten")
+	ok(Game.unlock_skin("bolt", "serie") and Game.coins == 3400, "Episch kostet 1600 Münzen")
+	ok(Game.skin_block_reason("bolt", "gold") != "", "Legendär braucht 10 Matches")
+	Game.mastery["bolt"] = 10
+	ok(not Game.unlock_skin("bolt", "gold"), "Legendär: zu wenig Münzen (3400)")
+	Game.coins = 3500
+	ok(Game.unlock_skin("bolt", "gold") and Game.coins == 0, "Legendär kostet 3500 Münzen")
+	Game.coins = 100
+	ok(not Game.unlock_skin("rocko", "serie"), "Skin eines gesperrten Brawlers nicht kaufbar")
+	Game.owned["rocko"] = true
+	ok(not Game.unlock_skin("rocko", "serie") and Game.coins == 100, "Zu wenig Münzen: kein Kauf")
+	ok(Game.equip_skin("bolt", "serie"), "Ausrüsten freigeschalteter Skins")
+	ok(not Game.equip_skin("rocko", "gold"), "Nicht freigeschalteter Skin nicht ausrüstbar")
+	Game.save_data()
+	Game.skins_owned = {}
+	Game.skin_sel = {}
+	Game.load_data()
+	ok(Game.skin_owned("bolt", "serie") and Game.skin_owned("bolt", "farbe"), "Freigeschaltete Skins bleiben gespeichert")
+	ok(String(Game.skin_for("bolt")["id"]) == "serie", "Ausgerüsteter Skin bleibt gespeichert")
+	Game.skin_sel["bolt"] = "gold"
+	ok(String(Game.skin_for("bolt")["id"]) != "gold" or Game.skin_owned("bolt", "gold"), "Nie ein nicht besessener Skin aktiv")
+	# TURBOALL schaltet auch Skins frei
+	ok(Game.redeem_code("TURBOALL"), "TURBOALL")
+	var all_sk = true
+	for id in Game.order:
+		for sk in Skins.list(id):
+			all_sk = all_sk and Game.skin_owned(id, sk["id"])
+	ok(all_sk, "TURBOALL schaltet alle Skins frei")
+	ok(JSON.stringify(Game.BRAWLERS.keys()) == before, "Brawler-Liste unverändert")
+
+
+
+func t_kits() -> void:
+	print("== Besondere Angriffe (Abpraller, Aufladen, Spur, Heilen, Markieren) ==")
+	var a = new_arena("solo")
+	clean_arena(a)
+	# Rumble: Abpraller an Wand
+	var r = shooter(a, "rumble")
+	r.position = Vector3.ZERO
+	a.add_block_for_test(Vector3(6, 0, 0), Vector3(1, 3, 6))
+	r.ammo = 3.0
+	r.shoot(Vector3(1, 0, 0))
+	await get_tree().create_timer(0.55).timeout
+	var prs = projs(a)
+	ok(prs.size() == 1 and prs[0].dir.x < -0.9, "rumble: Kugel prallt an der Wand ab (Richtung kehrt um) und lebt weiter")
+	clean_arena(a)
+	clear_projs(a)
+	rm(a, r)
+	# Mica: Aufladen
+	var m = shooter(a, "mica")
+	m.is_player = true
+	m.position = Vector3.ZERO
+	var dm = dummy(a, 1, Vector3(8, 0, 0))
+	m.ammo = 3.0
+	m.hold_t = 0.0
+	m.shoot(Vector3(1, 0, 0))
+	await get_tree().create_timer(0.6).timeout
+	var low = 1.0e9 - dm.hp
+	dm.hp = 1.0e9
+	clear_projs(a)
+	m.ammo = 3.0
+	m.hold_t = 1.0
+	m.shoot(Vector3(1, 0, 0))
+	await get_tree().create_timer(0.6).timeout
+	var high = 1.0e9 - dm.hp
+	ok(high > low * 2.0, "mica: voll aufgeladen (%.0f) mehr als doppelt so stark wie angetippt (%.0f)" % [high, low])
+	m.aiming = true
+	m.move_dir = Vector3(1, 0, 0)
+	var x0 = m.position.x
+	await get_tree().create_timer(0.5).timeout
+	var slow_d = m.position.x - x0
+	m.aiming = false
+	x0 = m.position.x
+	await get_tree().create_timer(0.5).timeout
+	ok(slow_d < (m.position.x - x0) * 0.8, "mica: beim Zielen langsamer (%.2f gegen %.2f)" % [slow_d, m.position.x - x0])
+	m.move_dir = Vector3.ZERO
+	rm(a, dm)
+	rm(a, m)
+	clear_projs(a)
+	# Torque: heilt Verbuendete, verletzt Gegner, durchschlaegt
+	var t = shooter(a, "torque")
+	t.position = Vector3.ZERO
+	var ally = dummy(a, 0, Vector3(4, 0, 0))
+	ally.max_hp = 5000.0
+	ally.hp = 1000.0
+	var foe = dummy(a, 1, Vector3(7, 0, 0))
+	t.ammo = 3.0
+	t.shoot(Vector3(1, 0, 0))
+	await get_tree().create_timer(0.8).timeout
+	ok(ally.hp > 1000.0 and foe.hp < 1.0e9 - 1.0, "torque: Schraube heilt Verbündete und trifft Gegner dahinter")
+	rm(a, ally)
+	rm(a, foe)
+	rm(a, t)
+	clear_projs(a)
+	# Astra: markiert Verbuendete
+	var st = shooter(a, "astra")
+	st.position = Vector3.ZERO
+	var al2 = dummy(a, 0, Vector3(5, 0, 0))
+	st.ammo = 3.0
+	st.shoot(Vector3(1, 0, 0))
+	await get_tree().create_timer(0.8).timeout
+	ok(al2.buff_t > 0.0 and absf(al2.damage_mult() - 1.2) < 0.001, "astra: Verbündeter erhält +20% Schaden")
+	var foe2 = dummy(a, 1, Vector3(-5, 0, 0))
+	st.ammo = 3.0
+	st.shoot(Vector3(-1, 0, 0))
+	await get_tree().create_timer(0.8).timeout
+	ok(foe2.hp < 1.0e9 - 1.0 and foe2.buff_t <= 0.0, "astra: Gegner nimmt Schaden und wird nicht gestärkt")
+	rm(a, al2)
+	rm(a, foe2)
+	rm(a, st)
+	clear_projs(a)
+	# Velvet: Spur deckt auf
+	var v = shooter(a, "velvet")
+	v.position = Vector3.ZERO
+	var tf = dummy(a, 1, Vector3(3.2, 0, 1.3))
+	v.ammo = 3.0
+	v.shoot(Vector3(1, 0, 0))
+	await get_tree().create_timer(0.5).timeout
+	var zones = 0
+	for dp in a.deploys:
+		if dp.kind == "trail":
+			zones += 1
+	ok(zones >= 2, "velvet: Flugbahn hinterlässt %d Spur-Zonen" % zones)
+	ok(tf.is_revealed(), "velvet: Gegner in der Spur wird aufgedeckt")
+	rm(a, tf)
+	rm(a, v)
+	# Klink: Kombo (2 schmale Hiebe, dann breiter Finisher mit Rueckstoss)
+	var k = shooter(a, "klink")
+	k.position = Vector3.ZERO
+	var side = dummy(a, 1, Vector3(2.4, 0, 1.6))
+	var front = dummy(a, 1, Vector3(2.6, 0, 0))
+	for i in 2:
+		k.ammo = 3.0
+		k.shoot(Vector3(1, 0, 0))
+	ok(side.hp > 1.0e9 - 1.0 and front.hp < 1.0e9 - 1.0, "klink: erste zwei Hiebe nur geradeaus")
+	ok(k.attack_lanes(Vector3(1, 0, 0)).size() == 3, "klink: dritter Hieb zeigt breiten Finisher in der Vorschau")
+	k.ammo = 3.0
+	var fh = front.hp
+	k.shoot(Vector3(1, 0, 0))
+	ok(side.hp < 1.0e9 - 1.0, "klink: Finisher trifft auch seitlich")
+	ok((fh - front.hp) > 800.0, "klink: Finisher macht mehr Schaden (%.0f)" % (fh - front.hp))
+	k.combo_t = 0.0
+	await get_tree().physics_frame
+	ok(k.combo_n == 0, "klink: Kombo setzt nach Pause zurück")
+	rm(a, side)
+	rm(a, front)
+	rm(a, k)
+	# Enemy-Geschosse haben anderen Zackenkranz (Form, nicht nur Farbe)
+	var pe = shooter(a, "bolt")
+	pe.team = 1
+	pe.position = Vector3.ZERO
+	pe.ammo = 3.0
+	pe.shoot(Vector3(1, 0, 0))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var enemy_marks = 0
+	for pr in projs(a):
+		var tm = pr.find_child("TeamMark", true, false)
+		if tm != null and tm.get_child_count() >= 4:
+			enemy_marks += 1
+	ok(enemy_marks >= 1, "Feind-Geschoss trägt Zackenkranz")
+	rm(a, pe)
+	clear_projs(a)
+
 
 
 func t_aim() -> void:

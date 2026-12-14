@@ -59,6 +59,7 @@ var countdown = 0.0
 
 # Zielzustand (Touch kommt vom HUD, Maus/Tastatur von hier)
 var atk_active = false
+var deploys = []
 var atk_dir = Vector3(0, 0, -1)
 var sup_active = false
 var sup_dir = Vector3(0, 0, -1)
@@ -67,6 +68,7 @@ var sup_cancel = false
 var mouse_atk = false
 var mouse_sup = false
 var autoplay = false
+var training = false
 var forced_ids = []
 var elim_order = []
 var theme_id = "dust"
@@ -79,18 +81,22 @@ var map_layout = {}
 func _ready() -> void:
 	rng.randomize()
 	mode = Game.mode
+	if training:
+		mode = "solo"
 	theme_id = Game.map_id
 	if theme_id == "random" or not MapDefs.THEMES.has(theme_id):
 		theme_id = MapDefs.IDS[rng.randi() % MapDefs.IDS.size()]
 	Game.cur_map = theme_id
 	theme = MapDefs.theme(theme_id)
 	map_layout = MapDefs.layout(theme_id, mode)
-	gas_active = (mode == "solo" or mode == "duo")
+	gas_active = (mode == "solo" or mode == "duo") and not training
 	touch = DisplayServer.is_touchscreen_available()
 	_build_world()
 	_build_obstacles()
 	_spawn_fighters()
 	_build_hud()
+	if training:
+		_place_dummies()
 	cam_pos = player.global_position
 	follow = player
 	if mode == "gems":
@@ -322,9 +328,39 @@ func _spawn_fighters() -> void:
 		f.hrole = "def" if (i % 3) == 2 else "att"
 		if is_p:
 			player = f
+		elif training:
+			f.brain = null
+			f.set_meta("dummy", true)
 		else:
 			f.brain.goal = Vector3.ZERO
 		fighters.append(f)
+
+
+func _place_dummies() -> void:
+	var fwd = player.face_dir
+	var side = Vector3(-fwd.z, 0, fwd.x)
+	var k = 0
+	for f in fighters:
+		if f == player:
+			continue
+		if k < 3:
+			f.position = player.position + fwd * (5.0 + 3.5 * k) + side * (2.2 if k % 2 == 0 else -2.2)
+		else:
+			f.position = Vector3(90 + k * 4, 0, 90)
+		f.set_meta("spawn", f.position)
+		k += 1
+
+
+func _update_training() -> void:
+	for f in fighters:
+		if f.has_meta("dummy"):
+			if not f.alive:
+				continue
+			f.hp = f.max_hp
+		elif f == player:
+			f.hp = f.max_hp
+			f.charge = 100.0
+			f.ammo = 3.0
 
 
 func _build_hud() -> void:
@@ -338,7 +374,11 @@ func _build_hud() -> void:
 	hud.attack_released.connect(_on_attack)
 	hud.super_released.connect(_on_super_released)
 	hud.quit_match.connect(_on_quit)
-	hud.show_banner(String(Game.MODES[mode]["name"]).to_upper() if respawn_mode() else "LOS GEHT'S!")
+	if training:
+		hud.show_banner("TRAININGSGELÄNDE")
+		hud.show_hint("Unendlich Munition und Super. Pause = Beenden")
+	else:
+		hud.show_banner(String(Game.MODES[mode]["name"]).to_upper() if respawn_mode() else "LOS GEHT'S!")
 
 
 # ---------------- Abfragen ----------------
@@ -530,10 +570,10 @@ func spawn_projectile(src, pos: Vector3, dir: Vector3, spd: float, dm: float, di
 
 
 # Nahkampf-Schlagbild: Bogen aus kurzen Streifen, gleiche Reichweite und Öffnung wie die Trefferbahnen
-func slash_fx(pos: Vector3, dir: Vector3, reach: float, spread_deg: float, col: Color) -> void:
-	var half = deg_to_rad(spread_deg * 0.5 + 8.0)
-	for i in 5:
-		var a = lerpf(-half, half, float(i) / 4.0)
+func slash_fx(pos: Vector3, dir: Vector3, reach: float, spread_deg: float, col: Color, n: int = 5) -> void:
+	var half = deg_to_rad(spread_deg * 0.5 + (8.0 if n > 1 else 0.0))
+	for i in n:
+		var a = lerpf(-half, half, float(i) / float(maxi(n - 1, 1)))
 		var d = dir.rotated(Vector3.UP, a)
 		var m = Style.box(Vector3(0.12, 0.05, reach * 0.8), col.lightened(0.4), 0.0)
 		m.position = pos + d * (reach * 0.5 + 0.4) + Vector3(0, 1.1, 0)
@@ -768,6 +808,12 @@ func hit_block(b, dmg: float, src) -> void:
 			Sfx.play("crate")
 			_end_team_match(int(src.team), "TRESOR GEKNACKT!")
 		return
+	if kind == "cover":
+		b["hp"] -= dmg
+		burst(b["pos"] + Vector3(0, 0.8, 0), Color(0.8, 0.7, 0.55), 4, 3.0)
+		if b["hp"] <= 0.0:
+			_drop_cover(b)
+		return
 	if kind != "crate":
 		return
 	b["hp"] -= dmg
@@ -795,6 +841,156 @@ func _destroy_crate(b) -> void:
 	spawn_cube(b["pos"])
 	if rng.randf() < 0.3:
 		spawn_cube(b["pos"])
+
+
+# ---------------- Aufgestellte Dinge ----------------
+
+func add_deploy(kind: String, owner_f, pos: Vector3, r: float, life: float, params: Dictionary):
+	var mx = int(params.get("max", 3))
+	var mine = []
+	for d in deploys:
+		if d.kind == kind and d.owner_f == owner_f and not d.done:
+			mine.append(d)
+	while mine.size() >= mx:
+		var old = mine.pop_front()
+		old.done = true
+		old._remove()
+	var d2 = Deployable.new()
+	d2.setup(self, kind, owner_f, pos, r, life, params)
+	add_child(d2)
+	deploys.append(d2)
+	return d2
+
+
+func add_zone(kind: String, owner_f, pos: Vector3, r: float, life: float, params: Dictionary):
+	params["max"] = 40
+	return add_deploy(kind, owner_f, pos, r, life, params)
+
+
+# Wurf: Bogenflug zum Zielpunkt, danach Callback (z. B. Falle aufstellen)
+func lob(src, from: Vector3, to: Vector3, shape: String, col: Color, on_land: Callable) -> void:
+	var m = Node3D.new()
+	m.add_child(Style.sphere(0.28, col, 1.0, 0.04))
+	add_child(m)
+	m.position = from
+	var dur = clampf(from.distance_to(to) / 16.0, 0.25, 0.8)
+	var tw = create_tween()
+	tw.tween_method(_lob_step.bind(m, from, to), 0.0, 1.0, dur)
+	tw.tween_callback(_lob_end.bind(m, on_land))
+
+
+func _lob_step(t: float, m: Node3D, from: Vector3, to: Vector3) -> void:
+	if not is_instance_valid(m):
+		return
+	var p = from.lerp(Vector3(to.x, 0.4, to.z), t)
+	p.y += sin(t * PI) * 2.2
+	m.position = p
+	m.rotation.y += 0.4
+
+
+func _lob_end(m: Node3D, on_land: Callable) -> void:
+	if is_instance_valid(m):
+		m.queue_free()
+	on_land.call()
+
+
+func make_cover(src, c: Vector3, dir: Vector3, life: float, hp: float) -> void:
+	var side = Vector3(-dir.z, 0, dir.x)
+	for i in [-1, 0, 1]:
+		var pos = c + side * float(i) * 1.7
+		pos.y = 0.0
+		if block_at(pos) != null or block_at(pos + side * 0.8) != null or block_at(pos - side * 0.8) != null:
+			continue
+		var blocked = false
+		for f in fighters:
+			if f.alive and f.global_position.distance_to(pos) < 1.3:
+				blocked = true
+		if blocked or absf(pos.x) > half - 1.5 or absf(pos.z) > half - 1.5:
+			continue
+		var size = Vector3(1.7, 1.5, 0.9) if absf(dir.x) < absf(dir.z) else Vector3(0.9, 1.5, 1.7)
+		var b = _add_block(pos, size, Color(0.62, 0.55, 0.5), "cover", hp)
+		b["node"].scale = Vector3(1, 0.1, 1)
+		var tw = create_tween()
+		tw.tween_property(b["node"], "scale", Vector3.ONE, 0.18)
+		var bb = b
+		get_tree().create_timer(life).timeout.connect(func(): _drop_cover(bb))
+	burst(c + Vector3(0, 0.6, 0), Color(0.8, 0.7, 0.55), 10, 4.0)
+	sfx_at(c, "crate")
+
+
+func _drop_cover(b) -> void:
+	if not blocks.has(b):
+		return
+	blocks.erase(b)
+	if is_instance_valid(b["node"]):
+		burst(b["pos"] + Vector3(0, 0.7, 0), Color(0.8, 0.7, 0.55), 8, 4.0)
+		b["node"].queue_free()
+
+
+func relocate_deploys(src, c: Vector3, r: float) -> void:
+	var mine = []
+	for d in deploys:
+		if d.owner_f == src and (d.kind == "shell" or d.kind == "trap") and not d.done:
+			mine.append(d)
+	var n = mine.size()
+	for i in n:
+		var a = TAU * float(i) / float(maxi(n, 1)) + 0.5
+		var p = c + Vector3(cos(a), 0, sin(a)) * (r * 0.5 if n > 1 else 0.0)
+		if block_at(p) != null:
+			p = c
+		burst(mine[i].global_position + Vector3(0, 0.5, 0), Color(0.6, 0.9, 1.0), 8, 4.0)
+		mine[i].global_position = Vector3(p.x, 0, p.z)
+		mine[i].age = 0.0
+		mine[i].armed = 0.8
+		burst(p + Vector3(0, 0.5, 0), Color(0.6, 0.9, 1.0), 8, 4.0)
+	_flat_ring(c, r, Color(0.6, 0.9, 1.0), 0.4)
+
+
+# Warnlinie, danach Callback
+func warn_line(a: Vector3, b: Vector3, delay: float, col: Color, cb: Callable) -> void:
+	var seg = b - a
+	var bar = Style.box(Vector3(0.35, 0.05, seg.length()), col, 0.0)
+	bar.material_override.set_shader_parameter("flash", 0.7)
+	add_child(bar)
+	bar.position = (a + b) * 0.5 + Vector3(0, 0.1, 0)
+	bar.rotation.y = atan2(-seg.x, -seg.z)
+	var tw = create_tween()
+	tw.tween_property(bar, "scale", Vector3(3.0, 1.0, 1.0), delay)
+	tw.tween_callback(func():
+		bar.queue_free()
+		cb.call())
+
+
+func jet_fx(pos: Vector3, dir: Vector3, len: float, w: float) -> void:
+	add_shake(0.6)
+	Sfx.play("slam")
+	for i in 7:
+		var m = Style.sphere(0.5, Color(0.6, 0.9, 1.0), 0.8, 0.0)
+		m.material_override.set_shader_parameter("flash", 0.5)
+		add_child(m)
+		m.position = pos + dir * 1.0 + Vector3(0, 1.0, 0)
+		var tw = create_tween()
+		tw.tween_property(m, "position", pos + dir * (1.0 + len * float(i + 1) / 7.0) + Vector3(0, 0.9, 0), 0.25)
+		tw.tween_property(m, "scale", Vector3.ZERO, 0.15)
+		tw.tween_callback(m.queue_free)
+
+
+# Stoersender: zerstoert gegnerische aufgestellte Dinge, verlangsamt und schadet
+func silence_area(src, c: Vector3, r: float, dmg: float, slow: float, slow_t: float) -> void:
+	add_shake(0.5)
+	Sfx.play("slam")
+	_flat_ring(c, r, Color(0.9, 0.75, 0.4), 0.35)
+	burst(c + Vector3(0, 0.8, 0), Color(1.0, 0.9, 0.5), 14, 5.0)
+	for d in deploys.duplicate():
+		if d.owner_f != null and is_instance_valid(d.owner_f) and d.owner_f.team != src.team and not d.done:
+			if d.global_position.distance_to(c) < r + 0.5:
+				d.done = true
+				burst(d.global_position + Vector3(0, 0.5, 0), Color(1.0, 0.9, 0.5), 10, 4.0)
+				d._remove()
+	for f in fighters:
+		if f.alive and src.is_enemy(f) and f.global_position.distance_to(c) < r:
+			f.take_damage(dmg, src)
+			f.apply_slow(slow_t, slow)
 
 
 func add_team_cube(f) -> void:
@@ -1029,6 +1225,9 @@ func _on_quit() -> void:
 	if ended:
 		return
 	ended = true
+	if training:
+		finished.emit({"training": true})
+		return
 	var place = alive_count() if mode == "solo" else 6
 	finished.emit(_result(false, false, place, true))
 
@@ -1037,7 +1236,7 @@ func _result(won: bool, draw: bool, place: int, left: bool = false) -> Dictionar
 	var coll = collected
 	return {"mode": mode, "won": won, "draw": draw, "place": place, "kills": player.kills,
 		"damage": int(player.damage_done), "collected": coll, "difficulty": Game.difficulty,
-		"brawler": player.id, "left": left}
+		"brawler": player.id, "left": left, "taken": int(player.damage_taken), "supers": player.supers_used}
 
 
 # ---------------- Zielzustand und Vorschau ----------------
@@ -1067,6 +1266,7 @@ func _update_aim() -> void:
 			var a2 = _mouse_super_aim()
 			sup_dir = a2[0]
 			sup_dist = a2[1]
+	player.aiming = atk_active
 
 
 func _update_preview() -> void:
@@ -1090,7 +1290,13 @@ func _update_preview() -> void:
 		preview.show_shapes(lanes, circles, rings, player.super_color(), 0.26)
 	else:
 		for l in player.attack_lanes(atk_dir):
-			lanes.append(clip_lane(l))
+			if player.atk_kind() == "lob":
+				lanes.append(l)
+			else:
+				lanes.append(clip_lane(l))
+		var ac = player.attack_circle(atk_dir)
+		if ac != null:
+			circles.append(ac)
 		preview.show_shapes(lanes, circles, rings, Color(player.data["proj_color"]).lerp(Color.WHITE, 0.35), 0.26)
 
 
@@ -1248,6 +1454,8 @@ func _collect_gems() -> void:
 func _physics_process(delta: float) -> void:
 	if ended:
 		return
+	if training:
+		_update_training()
 	if not frozen:
 		match_time += delta
 		if gas_active:
@@ -1283,6 +1491,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _check_end(delta: float) -> void:
+	if training:
+		return
 	if end_timer < 0.0:
 		if autoplay and not respawn_mode():
 			if teams_alive_except(-1) <= 1:

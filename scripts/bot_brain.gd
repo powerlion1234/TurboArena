@@ -326,7 +326,7 @@ func _try_shoot_target(_dist: float) -> void:
 	dir.y = 0.0
 	if dir.length() < 0.1:
 		return
-	f.shoot(dir.normalized().rotated(Vector3.UP, aim_err))
+	f.shoot(dir.normalized().rotated(Vector3.UP, aim_err), da)
 	shoot_cd = 0.35 + randf() * 0.4 + (0.25 if Game.difficulty == "easy" else 0.0)
 
 
@@ -388,6 +388,50 @@ func _try_super() -> void:
 				if e.global_position.distance_to(pos) < float(f.data["range"]) * 1.3:
 					close = true
 			if close and (f.ammo < 2.0 or f.hp < f.max_hp * 0.75):
+				spec = f.make_super_spec(f.face_dir)
+		"cover", "pad", "swap", "watch", "relocate", "wind":
+			if target != null and enemies.has(target):
+				var tp2 = target.pos_ago(float(d["lag"]))
+				var dd2 = pos.distance_to(tp2)
+				var dir2 = (tp2 - pos)
+				dir2.y = 0.0
+				if dir2.length() > 0.1:
+					dir2 = dir2.normalized()
+					var ty = String(s["type"])
+					if ty == "cover" and dd2 < 8.0 and (low_hp or dd2 < 6.0):
+						spec = f.make_super_spec(dir2, minf(3.2, dd2 - 1.0))
+					elif ty == "pad" and dd2 > 7.0 and dd2 < 13.0:
+						spec = f.make_super_spec(dir2, 1.5)
+					elif ty == "swap" and dd2 < float(s["range"]) + 3.0:
+						if low_hp:
+							spec = f.make_super_spec(-dir2, float(s["range"]))
+						else:
+							spec = f.make_super_spec(dir2, minf(dd2 - 1.5, float(s["range"])))
+					elif (ty == "watch" or ty == "relocate") and dd2 < float(s["range"]) + float(s["radius"]) * 0.5:
+						spec = f.make_super_spec(dir2, minf(dd2, float(s["range"])))
+					elif ty == "wind" and dd2 < float(s["range"]) + 3.0:
+						spec = f.make_super_spec(dir2, clampf(dd2, 3.0, float(s["range"])))
+		"parry":
+			for e in enemies:
+				if e.global_position.distance_to(pos) < 3.6:
+					spec = f.make_super_spec(f.face_dir)
+					break
+		"linkally":
+			var has_ally = false
+			for a2 in arena.fighters:
+				if a2 != f and a2.alive and a2.team == f.team and a2.global_position.distance_to(pos) < float(s["radius"]):
+					has_ally = true
+			if (has_ally and enemies.size() > 0) or (low_hp and enemies.size() > 0):
+				spec = f.make_super_spec(f.face_dir)
+		"silence":
+			var near_dep = false
+			for dp in arena.deploys:
+				if dp.owner_f != null and dp.owner_f.team != f.team and dp.global_position.distance_to(pos) < float(s["radius"]):
+					near_dep = true
+			for e in enemies:
+				if e.global_position.distance_to(pos) < float(s["radius"]) * 0.9:
+					near_dep = true
+			if near_dep:
 				spec = f.make_super_spec(f.face_dir)
 		"cloak":
 			if low_hp or (target != null and enemies.has(target) and pos.distance_to(target.global_position) > 5.0):

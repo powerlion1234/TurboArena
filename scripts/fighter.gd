@@ -24,6 +24,8 @@ var gems = 0
 var charge = 0.0
 var kills = 0
 var damage_done = 0.0
+var damage_taken = 0.0
+var supers_used = 0
 var model = null
 var move_dir = Vector3.ZERO
 var face_dir = Vector3(0, 0, -1)
@@ -43,6 +45,18 @@ var hist = []
 var hist_t = 0.0
 var die_tween = null
 var hrole = "att"
+var root_t = 0.0
+var mark_t = 0.0
+var parry_t = 0.0
+var parry_info = {}
+var link_t = 0.0
+var link_partner = null
+var buff_t = 0.0
+var hold_t = 0.0
+var idle_t = 0.0
+var aiming = false
+var combo_n = 0
+var combo_t = 0.0
 var cloak_t = 0.0
 var focus_t = 0.0
 var swarm_t = 0.0
@@ -76,13 +90,26 @@ func setup(p_arena, p_id: String, p_player: bool, p_name: String, p_team: int = 
 	model = BrawlerModel.new()
 	add_child(model)
 	model.build(id)
+	if p_player:
+		model.set_skin(Game.skin_for(id))
 	model.spawn_pop()
 	if not p_player:
 		brain = BotBrain.new(self, arena, Game.DIFFS[Game.difficulty])
 
 
 func damage_mult() -> float:
-	return 1.0 + 0.1 * float(power)
+	var m = 1.0 + 0.1 * float(power)
+	if buff_t > 0.0:
+		m *= 1.2
+	return m
+
+
+func atk_kind() -> String:
+	return String(data.get("atk", "proj"))
+
+
+func is_shape(sh: String) -> String:
+	return String(data.get("shape", "orb")) if sh == "" else sh
 
 
 func sup() -> Dictionary:
@@ -123,6 +150,19 @@ func attack_lanes(dir: Vector3) -> Array:
 	dir = _norm_dir(dir)
 	var o = global_position
 	o.y = 0.0
+	var kind = atk_kind()
+	if kind == "lob":
+		return [{"o": o, "d": dir, "len": lob_range(), "w": 0.9}]
+	if kind == "boom":
+		var L = cur_range()
+		var side = Vector3(-dir.z, 0, dir.x) * float(data["boom_lat"])
+		var w = lane_width(float(data["psize"]))
+		return [{"o": o, "d": dir, "len": L, "w": w}, {"o": o + side + dir * L, "d": -dir, "len": L, "w": w}]
+	if kind == "combo":
+		var w2 = lane_width(float(data["psize"]))
+		if combo_n >= 2:
+			return fan_lanes(o, dir, 3, float(data["spread3"]), cur_range(), w2, false)
+		return fan_lanes(o, dir, 1, 0.0, cur_range(), w2, false)
 	return fan_lanes(o, dir, int(data["count"]), float(data["spread"]), cur_range(), lane_width(float(data["psize"])), false)
 
 
@@ -134,7 +174,34 @@ func cur_range() -> float:
 
 
 func is_melee() -> bool:
-	return bool(data.get("melee", false))
+	return bool(data.get("melee", false)) or atk_kind() == "combo"
+
+
+func lob_range() -> float:
+	return cur_range()
+
+
+# Landepunkt eines Wurfs: gewuenschte Entfernung (oder volle Reichweite), nicht in Waenden
+func lob_land(dir: Vector3, dist: float) -> Vector3:
+	var d = clampf(dist if dist > 0.0 else lob_range(), 1.5, lob_range())
+	var o = global_position
+	o.y = 0.0
+	var c = o + _norm_dir(dir) * d
+	var guard = 0
+	while arena.block_at(c) != null and guard < 30:
+		d -= 0.4
+		c = o + _norm_dir(dir) * maxf(d, 0.6)
+		guard += 1
+	var lim = arena.half - 1.0
+	c.x = clampf(c.x, -lim, lim)
+	c.z = clampf(c.z, -lim, lim)
+	return c
+
+
+func attack_circle(dir: Vector3):
+	if atk_kind() == "lob":
+		return {"c": lob_land(dir, 0.0), "r": float(data["lob"]["r"])}
+	return null
 
 
 func is_cloaked() -> bool:
@@ -165,6 +232,30 @@ func make_super_spec(dir: Vector3, dist: float = 0.0) -> Dictionary:
 		"salvo":
 			var ln = float(s["start"]) + float(int(s["n"]) - 1) * float(s["spacing"]) + float(s["radius"])
 			spec["lanes"] = [{"o": pos, "d": dir, "len": ln, "w": float(s["radius"]) * 2.0}]
+		"cover", "pad", "swap", "watch", "relocate":
+			var ddc = clampf(dist, 1.5, float(s["range"]))
+			if arena != null:
+				var clc = arena.clip_lane({"o": pos, "d": dir, "len": ddc, "w": 1.0})
+				if float(clc["len"]) < ddc - 0.01:
+					ddc = maxf(0.0, float(clc["len"]) - 0.7)
+			spec["circle"] = {"c": pos + dir * ddc, "r": float(s["radius"])}
+			spec["ring"] = {"c": pos, "r": float(s["range"])}
+			spec["dist"] = ddc
+		"wind":
+			var ddw = clampf(dist, 3.0, float(s["range"]))
+			var cw = pos + dir * ddw
+			spec["lanes"] = [{"o": cw - dir * float(s["len"]) * 0.5, "d": dir, "len": float(s["len"]), "w": float(s["w"])}]
+			spec["ring"] = {"c": pos, "r": float(s["range"])}
+			spec["dist"] = ddw
+		"line":
+			var la = pos + dir * float(s["start"])
+			spec["lanes"] = [{"o": la, "d": dir, "len": float(s["len"]), "w": float(s["w"])}]
+		"jet":
+			spec["lanes"] = [{"o": pos, "d": dir, "len": float(s["range"]), "w": float(s["w"])}]
+		"split":
+			spec["lanes"] = fan_lanes(pos, dir, int(s["n"]), float(s["angle"]), float(s["range"]), lane_width(float(s["psize"])), false)
+		"linkally", "silence":
+			spec["circle"] = {"c": pos, "r": float(s["radius"])}
 		"leap", "tele":
 			var dd2 = clampf(dist, 1.0, float(s["range"]))
 			if arena != null:
@@ -184,11 +275,11 @@ func make_super_spec(dir: Vector3, dist: float = 0.0) -> Dictionary:
 
 
 func super_needs_aim_point() -> bool:
-	return ["bomb", "pull", "leap", "tele"].has(String(sup()["type"]))
+	return ["bomb", "pull", "leap", "tele", "cover", "pad", "swap", "watch", "relocate", "wind"].has(String(sup()["type"]))
 
 
 func super_is_self_area() -> bool:
-	return ["slam", "heal", "boost", "shield", "swarm", "fog", "cloak", "focus"].has(String(sup()["type"]))
+	return ["slam", "heal", "boost", "shield", "swarm", "fog", "cloak", "focus", "parry", "linkally", "silence"].has(String(sup()["type"]))
 
 
 func super_color() -> Color:
@@ -199,8 +290,14 @@ func super_color() -> Color:
 			return Color(0.45, 0.9, 1.0)
 		"pull":
 			return Color(0.85, 0.5, 1.0)
-		"fog":
+		"fog", "jet", "wind":
 			return Color(0.5, 0.85, 1.0)
+		"cover", "silence", "relocate":
+			return Color(0.9, 0.75, 0.4)
+		"parry", "linkally", "swap", "watch", "pad":
+			return Color(0.85, 0.7, 1.0)
+		"line", "split":
+			return Color(1.0, 0.6, 0.85)
 		"swarm":
 			return Color(1.0, 0.95, 0.4)
 		"leap", "tele":
@@ -218,6 +315,7 @@ func _physics_process(delta: float) -> void:
 	if not alive or arena == null:
 		return
 	stun = maxf(0.0, stun - delta)
+	model.stunned = stun > 0.0 and alive
 	boost_t = maxf(0.0, boost_t - delta)
 	if shield_t > 0.0:
 		shield_t = maxf(0.0, shield_t - delta)
@@ -246,8 +344,10 @@ func _physics_process(delta: float) -> void:
 	if slow_t > 0.0:
 		spd *= (1.0 - slow_f)
 	var dir = move_dir
-	if stun > 0.0 or arena.frozen:
+	if stun > 0.0 or arena.frozen or root_t > 0.0:
 		dir = Vector3.ZERO
+	if aiming and data.has("charge") and dash == null:
+		dir *= 0.55
 	if dash != null:
 		_dash_step(delta)
 	else:
@@ -281,6 +381,24 @@ func _update_status(delta: float) -> void:
 	focus_t = maxf(0.0, focus_t - delta)
 	slow_t = maxf(0.0, slow_t - delta)
 	reveal_t = maxf(0.0, reveal_t - delta)
+	root_t = maxf(0.0, root_t - delta)
+	mark_t = maxf(0.0, mark_t - delta)
+	buff_t = maxf(0.0, buff_t - delta)
+	link_t = maxf(0.0, link_t - delta)
+	if link_t <= 0.0:
+		link_partner = null
+	if parry_t > 0.0:
+		parry_t -= delta
+	combo_t = maxf(0.0, combo_t - delta)
+	if combo_t <= 0.0:
+		combo_n = 0
+	if aiming and data.has("charge"):
+		hold_t += delta
+		idle_t = 0.0
+	else:
+		idle_t += delta
+		if idle_t > 0.25:
+			hold_t = 0.0
 	if swarm_t > 0.0:
 		swarm_t -= delta
 		swarm_tick -= delta
@@ -397,7 +515,7 @@ func _dash_step(_delta: float) -> void:
 
 # ---------------- Aktionen ----------------
 
-func shoot(dir: Vector3) -> bool:
+func shoot(dir: Vector3, dist: float = 0.0) -> bool:
 	if not alive or stun > 0.0 or ammo < 1.0 or dash != null:
 		return false
 	dir = _norm_dir(dir)
@@ -409,18 +527,63 @@ func shoot(dir: Vector3) -> bool:
 	if cloak_t > 0.0:
 		cloak_t = 0.0
 		arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.7, 0.5, 1.0), 8, 3.0)
+	if data.has("charge"):
+		var h = hold_t if is_player else 0.85
+		mult *= 1.0 + clampf(h, 0.0, 1.0) * float(data["charge"])
+		hold_t = 0.0
 	if is_melee():
 		_melee(dir, mult)
 		model.kick = 1.0
+		model.play_swing()
 		arena.sfx_at(global_position, "shoot", -5.0)
 		return true
-	for lane in attack_lanes(dir):
-		var pr = arena.spawn_projectile(self, lane["o"] + Vector3(0, 1.1, 0), lane["d"], float(data["pspeed"]), float(data["damage"]) * mult, float(lane["len"]), bool(data["pierce"]), data["proj_color"], float(data["psize"]))
+	if atk_kind() == "lob":
+		_lob(dir, dist, mult)
+		model.kick = 1.0
+		arena.sfx_at(global_position, "shoot", -5.0)
+		return true
+	var lanes = attack_lanes(dir)
+	if atk_kind() == "boom":
+		lanes = [lanes[0]]
+	for lane in lanes:
+		var pr = arena.spawn_projectile(self, lane["o"] + Vector3(0, 1.1, 0), lane["d"], float(data["pspeed"]), float(data["damage"]) * mult, float(lane["len"]), bool(data["pierce"]), proj_col(), float(data["psize"]))
+		_style_proj(pr, data)
 		if data.has("pull"):
 			pr.pull = float(data["pull"])
+		if atk_kind() == "boom":
+			pr.boom_lat = float(data["boom_lat"])
 	model.kick = 1.0
 	arena.sfx_at(global_position, "shoot", -5.0)
 	return true
+
+
+func proj_col() -> Color:
+	return Skins.proj_color(model.skin, data["proj_color"]) if model != null else data["proj_color"]
+
+
+func _style_proj(pr, d: Dictionary) -> void:
+	pr.shape = String(d.get("shape", "orb"))
+	pr.bounces = int(d.get("bounce", 0))
+	pr.ally_fx = String(d.get("ally_fx", ""))
+	pr.trail_zone = bool(d.get("trail_zone", false))
+
+
+func _lob(dir: Vector3, dist: float, mult: float) -> void:
+	var lb = data["lob"]
+	var land = lob_land(dir, dist)
+	var params = {"col": data["proj_color"], "dir": _norm_dir(dir), "max": int(lb.get("max", 3))}
+	for k in lb:
+		if k != "kind" and k != "r" and k != "life":
+			params[k] = lb[k]
+	for k in ["dmg"]:
+		if params.has(k):
+			params[k] = float(params[k]) * mult
+	var kind = String(lb["kind"])
+	var r = float(lb["r"])
+	var life = float(lb["life"])
+	var me = self
+	arena.lob(self, global_position + Vector3(0, 1.4, 0), land, String(data.get("shape", "orb")), data["proj_color"],
+		func(): arena.add_deploy(kind, me, land, r, life, params))
 
 
 # Nahkampf: trifft sofort alle Gegner in den Vorschau-Bahnen, nicht durch Wände
@@ -440,11 +603,19 @@ func _melee(dir: Vector3, mult: float) -> void:
 			var lat = (v - Vector3(cl["d"]) * t).length()
 			if lat <= float(cl["w"]) * 0.5:
 				hit.append(f)
+	var finisher = atk_kind() == "combo" and combo_n >= 2
+	var dm = float(data["damage"]) * mult * (float(data.get("dmg3", 1.0)) if finisher else 1.0)
 	for f in hit:
-		f.take_damage(float(data["damage"]) * mult, self)
+		f.take_damage(dm, self)
+		if finisher and f.alive:
+			f.knock = dir * 9.0
 		arena.burst(f.global_position + Vector3(0, 1.1, 0), Color(1.0, 0.95, 0.9), 6, 3.5)
 		arena.sfx_at(f.global_position, "hit")
-	arena.slash_fx(global_position, dir, float(data["range"]), float(data["spread"]), Color(data["proj_color"]))
+	var spr = float(data["spread3"]) if finisher else float(data["spread"])
+	arena.slash_fx(global_position, dir, float(data["range"]), spr, Color(data["proj_color"]), 9 if finisher else 5)
+	if atk_kind() == "combo":
+		combo_n = (combo_n + 1) % 3
+		combo_t = 1.6
 
 
 func do_super(dir: Vector3, dist: float = 0.0) -> bool:
@@ -459,6 +630,7 @@ func fire_super(spec: Dictionary) -> bool:
 	var dir = Vector3(spec["dir"])
 	face_dir = dir
 	charge = 0.0
+	supers_used += 1
 	var mult = damage_mult()
 	match String(spec["type"]):
 		"ring", "cone", "beam":
@@ -466,7 +638,10 @@ func fire_super(spec: Dictionary) -> bool:
 			if String(spec["type"]) != "beam":
 				pcol = data["proj_color"]
 			for lane in spec["lanes"]:
-				arena.spawn_projectile(self, lane["o"] + Vector3(0, 1.1, 0), lane["d"], float(s["speed"]), float(s["dmg"]) * mult, float(lane["len"]), String(spec["type"]) == "beam", pcol, float(s["psize"]))
+				var spr = arena.spawn_projectile(self, lane["o"] + Vector3(0, 1.1, 0), lane["d"], float(s["speed"]), float(s["dmg"]) * mult, float(lane["len"]), String(spec["type"]) == "beam", pcol, float(s["psize"]))
+				_style_proj(spr, data)
+				if s.has("shape"):
+					spr.shape = String(s["shape"])
 		"slam":
 			arena.slam(self, spec["circle"]["c"], float(spec["circle"]["r"]), float(s["dmg"]) * mult, float(s["stun"]))
 		"heal":
@@ -502,6 +677,73 @@ func fire_super(spec: Dictionary) -> bool:
 			arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.95, 0.25, 0.35), 12, 5.0)
 			boost_t = maxf(boost_t, float(s["boost"]))
 			hist.clear()
+		"cover":
+			arena.make_cover(self, spec["circle"]["c"], dir, float(s["life"]), float(s["hp"]))
+		"pad":
+			arena.add_deploy("pad", self, spec["circle"]["c"], float(s["radius"]), float(s["life"]),
+				{"col": Color(0.5, 1.0, 0.7), "dir": dir, "dist": float(s["dist"]), "max": 1})
+		"swap":
+			var old = global_position
+			arena.add_deploy("decoy", self, old, 1.0, float(s["life"]), {"id": id, "hp": float(s["hp"]), "yaw": model.rotation.y, "max": 1})
+			arena.burst(old + Vector3(0, 1.0, 0), Color(0.8, 0.6, 1.0), 12, 5.0)
+			global_position = Vector3(spec["circle"]["c"].x, 0.0, spec["circle"]["c"].z)
+			arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.8, 0.6, 1.0), 12, 5.0)
+			hist.clear()
+		"watch":
+			arena.add_deploy("watch", self, spec["circle"]["c"], float(s["radius"]), float(s["life"]), {"col": Color(1.0, 0.8, 0.3), "max": 1})
+		"relocate":
+			arena.relocate_deploys(self, spec["circle"]["c"], float(s["radius"]))
+		"wind":
+			var lw = spec["lanes"][0]
+			var cw2 = Vector3(lw["o"]) + Vector3(lw["d"]) * float(lw["len"]) * 0.5
+			arena.add_deploy("wind", self, cw2, float(lw["w"]) * 0.5, float(s["life"]), {"col": Color(0.8, 0.95, 1.0), "dir": dir, "len": float(lw["len"]), "w": float(lw["w"]), "max": 1})
+		"line":
+			var ll = spec["lanes"][0]
+			var pa = Vector3(ll["o"])
+			var pb = pa + Vector3(ll["d"]) * float(ll["len"])
+			var mine = self
+			arena.warn_line(pa, pb, float(s["delay"]), Color(1.0, 0.4, 0.8), func():
+				arena.add_deploy("line", mine, (pa + pb) * 0.5, 1.0, float(s["life"]), {"col": Color(1.0, 0.4, 0.8), "a": pa, "b": pb, "w": float(s["w"]), "dmg": float(s["dmg"]) * mult, "max": 1}))
+		"jet":
+			var jl = spec["lanes"][0]
+			arena.jet_fx(global_position, dir, float(jl["len"]), float(jl["w"]))
+			for f in arena.fighters:
+				if f.alive and is_enemy(f):
+					var v = f.global_position - global_position
+					v.y = 0.0
+					var along = v.dot(dir)
+					if along > -0.4 and along < float(jl["len"]) and (v - dir * along).length() < float(jl["w"]) * 0.5 + 0.3 and arena.line_clear(global_position, f.global_position):
+						f.take_damage(float(s["dmg"]) * mult, self)
+						f.knock = dir * sqrt(72.0 * float(s["push"]))
+		"split":
+			for lane in spec["lanes"]:
+				var sp = arena.spawn_projectile(self, lane["o"] + Vector3(0, 1.1, 0), lane["d"], float(s["speed"]), float(s["dmg"]) * mult, float(lane["len"]), false, data["proj_color"], float(s["psize"]))
+				sp.shape = "ball"
+				sp.bounces = int(s["bounce"])
+		"parry":
+			parry_t = float(s["dur"])
+			parry_info = {"r": float(s["radius"]), "dmg": float(s["dmg"]) * mult, "stun": float(s["stun"])}
+			arena.burst(global_position + Vector3(0, 1.2, 0), Color(1.0, 0.9, 0.4), 10, 4.0)
+		"linkally":
+			var best = null
+			var bd = float(s["radius"])
+			for f in arena.fighters:
+				if f != self and f.alive and f.team == team and f.global_position.distance_to(global_position) < bd:
+					bd = f.global_position.distance_to(global_position)
+					best = f
+			if best != null:
+				link_t = float(s["dur"])
+				link_partner = best
+				best.link_t = float(s["dur"])
+				best.link_partner = self
+				arena.burst(best.global_position + Vector3(0, 1.0, 0), Color(0.7, 0.8, 1.0), 12, 4.0)
+				arena.floating_text(global_position + Vector3(0, 3.0, 0), "Verbunden", Color(0.7, 0.8, 1.0))
+			else:
+				shield_t = float(s["dur"])
+				shield_reduce = 0.3
+			arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.7, 0.8, 1.0), 12, 4.0)
+		"silence":
+			arena.silence_area(self, global_position, float(s["radius"]), float(s["dmg"]) * mult, float(s["slow"]), float(s["slow_t"]))
 		"cloak":
 			cloak_t = float(s["dur"])
 			arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.6, 0.4, 1.0), 14, 4.0)
@@ -520,6 +762,7 @@ func fire_super(spec: Dictionary) -> bool:
 					break
 				arena.bomb(self, c, float(s["radius"]), float(s["dmg"]) * mult, float(s["delay"]) + float(i) * float(s["step"]), data["proj_color"])
 	model.kick = 1.5
+	model.play_cast()
 	arena.sfx_at(global_position, "super", -2.0)
 	return true
 
@@ -558,9 +801,22 @@ func take_damage(amount: float, source) -> void:
 		return
 	if source != null and source != self and source.team == team:
 		return
+	if parry_t > 0.0:
+		parry_t = 0.0
+		var pi = parry_info
+		arena.floating_text(global_position + Vector3(0, 3.0, 0), "Gekontert!", Color(1.0, 0.9, 0.3), true)
+		arena.slam(self, global_position, float(pi["r"]), float(pi["dmg"]), float(pi["stun"]))
+		return
 	if shield_t > 0.0:
 		amount *= (1.0 - shield_reduce)
+	if mark_t > 0.0:
+		amount *= 1.25
+	if link_t > 0.0 and link_partner != null and is_instance_valid(link_partner) and link_partner.alive:
+		var share = amount * 0.5
+		amount -= share
+		link_partner.link_hit(share, source)
 	hp -= amount
+	damage_taken += amount
 	since_hit = 0.0
 	regen_active = false
 	if source != null and source != self:
@@ -578,6 +834,27 @@ func take_damage(amount: float, source) -> void:
 		die(source if source != null else last_hit_by)
 
 
+func link_hit(amount: float, source) -> void:
+	if not alive:
+		return
+	hp -= amount
+	since_hit = 0.0
+	model.hit_flash()
+	arena.floating_text(global_position + Vector3(0, 2.4, 0), str(int(amount)), Color(0.7, 0.8, 1.0))
+	if hp <= 0.0:
+		die(source if source != null else last_hit_by)
+
+
+func apply_ally_fx(fx: String, dmg: float, src) -> void:
+	if fx == "heal":
+		heal(dmg * 0.9)
+		return
+	if fx == "mark":
+		buff_t = 4.0
+		heal(350.0)
+		arena.floating_text(global_position + Vector3(0, 3.0, 0), "Stern +20%", Color(1.0, 0.9, 0.4))
+
+
 func die(killer) -> void:
 	alive = false
 	hp = 0.0
@@ -587,11 +864,11 @@ func die(killer) -> void:
 	_clear_swarm()
 	collision_layer = 0
 	move_dir = Vector3.ZERO
+	model.dead = true
 	arena.on_fighter_died(self, killer)
 	die_tween = create_tween()
 	die_tween.set_parallel(true)
-	die_tween.tween_property(model, "scale", Vector3(1.3, 0.05, 1.3), 0.35)
-	die_tween.tween_property(model, "rotation:y", model.rotation.y + 3.0, 0.35)
+	die_tween.tween_property(model, "scale", Vector3(1.2, 0.05, 1.2), 0.3).set_delay(0.35)
 	die_tween.chain().tween_callback(func(): visible = false)
 
 
@@ -599,6 +876,7 @@ func respawn(pos: Vector3, look: Vector3) -> void:
 	if die_tween != null and die_tween.is_valid():
 		die_tween.kill()
 	alive = true
+	model.dead = false
 	hp = max_hp
 	ammo = 3.0
 	stun = 0.0
@@ -613,6 +891,13 @@ func respawn(pos: Vector3, look: Vector3) -> void:
 	focus_t = 0.0
 	slow_t = 0.0
 	reveal_t = 0.0
+	root_t = 0.0
+	mark_t = 0.0
+	parry_t = 0.0
+	link_t = 0.0
+	link_partner = null
+	buff_t = 0.0
+	combo_n = 0
 	_clear_swarm()
 	model.spawn_pop()
 	position = pos

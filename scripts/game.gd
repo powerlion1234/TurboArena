@@ -3,7 +3,7 @@ extends Node
 
 const SAVE_PATH = "user://turbo_arena.cfg"
 
-var order = ["bolt", "rocko", "mira", "dorn", "flare", "brutus", "vex", "moss", "riko", "nyx", "pip", "tika", "bruno", "gus", "lumi", "kaz", "marlo", "sumi"]
+var order = ["bolt", "rocko", "mira", "dorn", "flare", "brutus", "vex", "moss", "riko", "nyx", "pip", "tika", "bruno", "gus", "lumi", "kaz", "marlo", "sumi", "rivet", "pogo", "torque", "morrow", "klink", "velvet", "skiff", "mica", "rumble", "nori", "brine", "astra"]
 var selected = "bolt"
 var trophies = {}
 var owned = {}
@@ -79,6 +79,14 @@ const TRIOS = {
 		"story": "Funkenflug ist eine Truppe von Feuerkünstlern, die jede Schlacht in ein Spektakel verwandelt."},
 	"hafenbande": {"name": "Hafenbande", "emblem": "anchor", "color": Color(0.2, 0.65, 0.8), "members": ["gus", "bruno", "marlo"],
 		"story": "Die Hafenbande hält den alten Hafen zusammen: Kanonen, Muskeln und Enterhaken."},
+	"schrott": {"name": "Schrottplatz-Crew", "emblem": "gearwheel", "color": Color(0.95, 0.6, 0.2), "members": ["rivet", "pogo", "torque"],
+		"story": "Die Schrottplatz-Crew baut aus Altmetall Waffen, Fallen und Helfer, und lässt jede Mauer wackeln."},
+	"nebel": {"name": "Nebelzirkus", "emblem": "mask", "color": Color(0.75, 0.4, 0.9), "members": ["morrow", "klink", "velvet"],
+		"story": "Der Nebelzirkus zieht durch die Arenen: Wo er auftritt, ist nichts so, wie es scheint."},
+	"wolken": {"name": "Wolkenbahn", "emblem": "cloud", "color": Color(0.5, 0.78, 1.0), "members": ["skiff", "mica", "rumble"],
+		"story": "Die Wolkenbahn-Besatzung fährt hoch über der Arena und lässt von dort Bumerangs, Kugeln und Blicke fallen."},
+	"tiefsee": {"name": "Tiefsee-Expedition", "emblem": "wave", "color": Color(0.2, 0.55, 0.85), "members": ["nori", "brine", "astra"],
+		"story": "Die Tiefsee-Expedition ist aus dem Meer aufgetaucht und kämpft mit Scheren, Muscheln und Sternenlicht."},
 	"schattenpfad": {"name": "Schattenpfad", "emblem": "shuriken", "color": Color(0.85, 0.3, 0.55), "members": ["tika", "kaz", "sumi"],
 		"story": "Der Schattenpfad ist ein Orden lautloser Jäger, die nur im Verborgenen kämpfen."}
 }
@@ -89,10 +97,60 @@ const ROLE_OF = {
 	"flare": "Schadensverursacher", "brutus": "Wandbrecher", "vex": "Assassine", "moss": "Unterstützer",
 	"riko": "Assassine", "nyx": "Artillerie", "pip": "Schadensverursacher", "tika": "Assassine",
 	"bruno": "Tank", "gus": "Artillerie", "lumi": "Kontrolleur", "kaz": "Scharfschütze",
-	"marlo": "Kontrolleur", "sumi": "Schadensverursacher"
+	"marlo": "Kontrolleur", "sumi": "Schadensverursacher",
+	"rivet": "Wandbrecher", "pogo": "Kontrolleur", "torque": "Unterstützer", "morrow": "Assassine", "klink": "Tank", "velvet": "Kontrolleur",
+	"skiff": "Schadensverursacher", "mica": "Scharfschütze", "rumble": "Tank", "nori": "Assassine", "brine": "Kontrolleur", "astra": "Unterstützer"
 }
 var favorites = []
 var mastery = {}
+var skins_owned = {}
+var skin_sel = {}
+
+
+# ---- Skins (nur Optik) ----
+func skin_owned(bid: String, sid: String) -> bool:
+	return sid == "basis" or (skins_owned.has(bid) and skins_owned[bid].has(sid))
+
+
+func skin_for(bid: String) -> Dictionary:
+	var sid = String(skin_sel.get(bid, "basis"))
+	if not skin_owned(bid, sid):
+		sid = "basis"
+	return Skins.get_skin(bid, sid)
+
+
+# Gibt "" zurück, wenn freischaltbar, sonst den Grund
+func skin_block_reason(bid: String, sid: String) -> String:
+	var sk = Skins.get_skin(bid, sid)
+	if skin_owned(bid, sid):
+		return "Bereits freigeschaltet"
+	if not is_owned(bid):
+		return "Zuerst den Brawler freischalten"
+	var matches = int(mastery.get(bid, 0))
+	if matches < int(sk["need_matches"]):
+		return "Noch %d Matches mit diesem Brawler" % (int(sk["need_matches"]) - matches)
+	if coins < int(sk["cost"]):
+		return "Es fehlen %d Münzen" % (int(sk["cost"]) - coins)
+	return ""
+
+
+func unlock_skin(bid: String, sid: String) -> bool:
+	if skin_block_reason(bid, sid) != "":
+		return false
+	coins -= int(Skins.get_skin(bid, sid)["cost"])
+	if not skins_owned.has(bid):
+		skins_owned[bid] = []
+	skins_owned[bid].append(sid)
+	save_data()
+	return true
+
+
+func equip_skin(bid: String, sid: String) -> bool:
+	if not skin_owned(bid, sid):
+		return false
+	skin_sel[bid] = sid
+	save_data()
+	return true
 
 const ROLE_GLYPH = {"Tank": "shield", "Assassine": "shuriken", "Schadensverursacher": "dmg", "Scharfschütze": "target",
 	"Artillerie": "bomb", "Unterstützer": "heart", "Kontrolleur": "swirl", "Wandbrecher": "brick"}
@@ -123,7 +181,7 @@ var BRAWLERS = {
 		"hp": 3400.0, "speed": 5.4, "damage": 820.0, "count": 1, "spread": 0.0,
 		"range": 11.5, "pspeed": 24.0, "psize": 0.32, "pierce": false, "reload": 1.25,
 		"color": Color(0.27, 0.56, 0.96), "accent": Color(1.0, 0.82, 0.2), "proj_color": Color(0.4, 0.9, 1.0),
-		"sup": {"type": "ring", "name": "Strom-Salve", "desc": "Feuert zwölf Blitze in alle Richtungen.",
+		"shape": "bolt", "sup": {"type": "ring", "name": "Strom-Salve", "desc": "Feuert zwölf Blitze in alle Richtungen.",
 			"n": 12, "range": 10.0, "speed": 17.0, "psize": 0.34, "dmg": 900.0}
 	},
 	"rocko": {
@@ -132,7 +190,7 @@ var BRAWLERS = {
 		"hp": 4500.0, "speed": 4.3, "damage": 420.0, "count": 5, "spread": 34.0,
 		"range": 7.0, "pspeed": 17.0, "psize": 0.28, "pierce": false, "reload": 1.55,
 		"color": Color(0.64, 0.52, 0.42), "accent": Color(0.45, 0.78, 0.3), "proj_color": Color(0.85, 0.7, 0.45),
-		"sup": {"type": "slam", "name": "Erdbeben", "desc": "Schlägt auf den Boden und schleudert Gegner weg.",
+		"shape": "rock", "sup": {"type": "slam", "name": "Erdbeben", "desc": "Schlägt auf den Boden und schleudert Gegner weg.",
 			"radius": 5.2, "dmg": 2000.0, "stun": 0.35}
 	},
 	"mira": {
@@ -141,7 +199,7 @@ var BRAWLERS = {
 		"hp": 2800.0, "speed": 4.9, "damage": 1250.0, "count": 1, "spread": 0.0,
 		"range": 14.5, "pspeed": 15.0, "psize": 0.38, "pierce": true, "reload": 1.7,
 		"color": Color(0.58, 0.32, 0.85), "accent": Color(1.0, 0.8, 0.25), "proj_color": Color(0.9, 0.5, 1.0),
-		"sup": {"type": "beam", "name": "Sternenstrahl", "desc": "Ein riesiger Strahl, der alle Gegner auf der Linie trifft.",
+		"shape": "shard", "sup": {"type": "beam", "name": "Sternenstrahl", "desc": "Ein riesiger Strahl, der alle Gegner auf der Linie trifft.",
 			"range": 22.0, "speed": 34.0, "psize": 0.7, "dmg": 2300.0}
 	},
 	"dorn": {
@@ -150,7 +208,7 @@ var BRAWLERS = {
 		"hp": 3500.0, "speed": 5.7, "damage": 380.0, "count": 3, "spread": 14.0,
 		"range": 8.5, "pspeed": 21.0, "psize": 0.24, "pierce": false, "reload": 0.9,
 		"color": Color(0.3, 0.7, 0.34), "accent": Color(1.0, 0.45, 0.65), "proj_color": Color(1.0, 0.95, 0.75),
-		"sup": {"type": "boost", "name": "Turbo-Blüte", "desc": "Du und Teamkollegen in der Nähe werden schneller, laden schneller nach, du heilst dich.",
+		"shape": "arrow", "sup": {"type": "boost", "name": "Turbo-Blüte", "desc": "Du und Teamkollegen in der Nähe werden schneller, laden schneller nach, du heilst dich.",
 			"radius": 3.5, "dur": 4.5, "heal": 900.0}
 	},
 	"flare": {
@@ -159,7 +217,7 @@ var BRAWLERS = {
 		"hp": 3600.0, "speed": 5.1, "damage": 700.0, "count": 2, "spread": 9.0,
 		"range": 10.5, "pspeed": 22.0, "psize": 0.30, "pierce": false, "reload": 1.35,
 		"color": Color(0.95, 0.38, 0.16), "accent": Color(1.0, 0.65, 0.2), "proj_color": Color(1.0, 0.7, 0.4),
-		"sup": {"type": "cone", "name": "Feuerfächer", "desc": "Schleudert einen breiten Fächer aus neun Feuerbällen.",
+		"shape": "rocket", "sup": {"type": "cone", "name": "Feuerfächer", "desc": "Schleudert einen breiten Fächer aus neun Feuerbällen.",
 			"n": 9, "angle": 70.0, "range": 9.0, "speed": 21.0, "psize": 0.28, "dmg": 380.0}
 	},
 	"brutus": {
@@ -168,7 +226,7 @@ var BRAWLERS = {
 		"hp": 6200.0, "speed": 3.9, "damage": 520.0, "count": 3, "spread": 22.0,
 		"range": 6.8, "pspeed": 16.0, "psize": 0.34, "pierce": false, "reload": 1.65,
 		"color": Color(0.42, 0.5, 0.64), "accent": Color(1.0, 0.85, 0.2), "proj_color": Color(0.95, 0.92, 0.6),
-		"sup": {"type": "ram", "name": "Rammbock", "desc": "Rammt vorwärts, schiebt Gegner vor sich her, zerstört Kisten und betäubt kurz.",
+		"shape": "gear", "sup": {"type": "ram", "name": "Rammbock", "desc": "Rammt vorwärts, schiebt Gegner vor sich her, zerstört Kisten und betäubt kurz.",
 			"range": 7.5, "speed": 20.0, "width": 2.6, "dmg": 1200.0, "stun": 0.5}
 	},
 	"vex": {
@@ -177,7 +235,7 @@ var BRAWLERS = {
 		"hp": 2800.0, "speed": 5.5, "damage": 900.0, "count": 1, "spread": 0.0,
 		"range": 13.2, "pspeed": 27.0, "psize": 0.25, "pierce": false, "reload": 1.55,
 		"color": Color(0.38, 0.2, 0.6), "accent": Color(0.3, 0.95, 1.0), "proj_color": Color(0.65, 0.4, 1.0),
-		"sup": {"type": "cloak", "name": "Tarnmantel", "desc": "Du wirst für Gegner unsichtbar (außer sehr nah). Dein nächster Angriff beendet die Tarnung.",
+		"shape": "sickle", "sup": {"type": "cloak", "name": "Tarnmantel", "desc": "Du wirst für Gegner unsichtbar (außer sehr nah). Dein nächster Angriff beendet die Tarnung.",
 			"dur": 3.5, "reveal": 3.0}
 	},
 	"moss": {
@@ -186,7 +244,7 @@ var BRAWLERS = {
 		"hp": 3900.0, "speed": 4.7, "damage": 460.0, "count": 3, "spread": 18.0,
 		"range": 9.0, "pspeed": 19.0, "psize": 0.29, "pierce": false, "reload": 1.4,
 		"color": Color(0.22, 0.62, 0.34), "accent": Color(0.3, 0.95, 0.8), "proj_color": Color(0.4, 0.9, 0.7),
-		"sup": {"type": "heal", "name": "Heilquelle", "desc": "Heilt dich und Teamkollegen im Kreis.",
+		"shape": "bubble", "sup": {"type": "heal", "name": "Heilquelle", "desc": "Heilt dich und Teamkollegen im Kreis.",
 			"radius": 5.0, "heal": 2600.0}
 	},
 	"riko": {
@@ -195,7 +253,7 @@ var BRAWLERS = {
 		"hp": 3300.0, "speed": 6.0, "damage": 380.0, "count": 4, "spread": 30.0,
 		"range": 7.2, "pspeed": 20.0, "psize": 0.23, "pierce": false, "reload": 1.15,
 		"color": Color(0.96, 0.96, 0.98), "accent": Color(0.9, 0.15, 0.2), "proj_color": Color(1.0, 0.35, 0.35),
-		"sup": {"type": "dash", "name": "Turbosprint", "desc": "Sprintet in gerader Linie los und rammt Gegner auf dem Weg.",
+		"shape": "star", "sup": {"type": "dash", "name": "Turbosprint", "desc": "Sprintet in gerader Linie los und rammt Gegner auf dem Weg.",
 			"range": 9.0, "speed": 30.0, "width": 3.0, "dmg": 1700.0, "stun": 0.5}
 	},
 	"nyx": {
@@ -204,7 +262,7 @@ var BRAWLERS = {
 		"hp": 2500.0, "speed": 4.6, "damage": 1350.0, "count": 1, "spread": 0.0,
 		"range": 15.0, "pspeed": 18.0, "psize": 0.36, "pierce": true, "reload": 1.9,
 		"color": Color(0.12, 0.2, 0.5), "accent": Color(0.75, 0.82, 0.95), "proj_color": Color(0.6, 0.85, 1.0),
-		"sup": {"type": "bomb", "name": "Sternenfall", "desc": "Ruft nach kurzer Verzögerung einen Sternenschlag auf ein Zielgebiet herab.",
+		"shape": "wave", "sup": {"type": "bomb", "name": "Sternenfall", "desc": "Ruft nach kurzer Verzögerung einen Sternenschlag auf ein Zielgebiet herab.",
 			"range": 12.0, "radius": 3.2, "delay": 0.7, "dmg": 3300.0}
 	}	,
 	"pip": {
@@ -213,16 +271,16 @@ var BRAWLERS = {
 		"hp": 3700.0, "speed": 5.3, "damage": 380.0, "count": 1, "spread": 0.0,
 		"range": 9.5, "pspeed": 26.0, "psize": 0.22, "pierce": false, "reload": 0.55,
 		"color": Color(0.9, 0.25, 0.3), "accent": Color(1.0, 0.93, 0.7), "proj_color": Color(1.0, 0.7, 0.75),
-		"sup": {"type": "pull", "name": "Sporen-Strudel", "desc": "Wirft einen Strudel, der Gegner zur Mitte zieht und verletzt.",
+		"shape": "spore", "sup": {"type": "pull", "name": "Sporen-Strudel", "desc": "Wirft einen Strudel, der Gegner zur Mitte zieht und verletzt.",
 			"range": 10.0, "radius": 3.0, "delay": 0.5, "dmg": 900.0}
 	},
 	"tika": {
 		"name": "Tika", "role": "Nahkampf-Jägerin", "rarity": "Episch", "cost": 900, "min_level": 7, "ai": "assassin",
 		"desc": "Flinke Katze mit echten Krallenhieben im Nahkampf. Der Hieb trifft sofort, aber nur aus nächster Nähe.",
-		"hp": 3600.0, "speed": 6.1, "damage": 760.0, "count": 3, "spread": 64.0, "melee": true,
+		"hp": 3600.0, "speed": 6.1, "damage": 860.0, "count": 3, "spread": 64.0, "melee": true,
 		"range": 3.7, "pspeed": 19.0, "psize": 0.3, "pierce": false, "reload": 0.8,
 		"color": Color(0.55, 0.85, 0.9), "accent": Color(1.0, 0.55, 0.7), "proj_color": Color(1.0, 0.95, 0.9),
-		"sup": {"type": "leap", "name": "Beutesprung", "desc": "Springt zum Zielpunkt und landet mit Wucht. Der Landekreis wird vorher angezeigt.",
+		"shape": "star", "sup": {"type": "leap", "name": "Beutesprung", "desc": "Springt zum Zielpunkt und landet mit Wucht. Der Landekreis wird vorher angezeigt.",
 			"range": 8.0, "radius": 2.7, "speed": 26.0, "dmg": 1100.0, "stun": 0.4}
 	},
 	"bruno": {
@@ -231,7 +289,7 @@ var BRAWLERS = {
 		"hp": 4400.0, "speed": 4.6, "damage": 620.0, "count": 2, "spread": 12.0,
 		"range": 8.5, "pspeed": 19.0, "psize": 0.3, "pierce": false, "reload": 1.45,
 		"color": Color(0.58, 0.38, 0.24), "accent": Color(0.3, 0.8, 0.85), "proj_color": Color(0.5, 0.95, 1.0),
-		"sup": {"type": "shield", "name": "Schutzkuppel", "desc": "Du und Teamkollegen im Kreis nehmen kurz deutlich weniger Schaden.",
+		"shape": "ball", "sup": {"type": "shield", "name": "Schutzkuppel", "desc": "Du und Teamkollegen im Kreis nehmen kurz deutlich weniger Schaden.",
 			"radius": 4.2, "dur": 4.0, "reduce": 0.55}
 	},
 	"gus": {
@@ -240,7 +298,7 @@ var BRAWLERS = {
 		"hp": 3700.0, "speed": 4.8, "damage": 1100.0, "count": 1, "spread": 0.0,
 		"range": 10.0, "pspeed": 12.0, "psize": 0.6, "pierce": false, "reload": 1.9,
 		"color": Color(0.15, 0.5, 0.55), "accent": Color(1.0, 0.85, 0.3), "proj_color": Color(0.35, 0.38, 0.45),
-		"sup": {"type": "salvo", "name": "Breitseite", "desc": "Fünf Einschläge nacheinander in einer geraden Linie.",
+		"shape": "cannon", "sup": {"type": "salvo", "name": "Breitseite", "desc": "Fünf Einschläge nacheinander in einer geraden Linie.",
 			"n": 5, "spacing": 2.4, "start": 2.2, "radius": 1.9, "delay": 0.8, "step": 0.22, "dmg": 1000.0}
 	},
 	"lumi": {
@@ -249,7 +307,7 @@ var BRAWLERS = {
 		"hp": 3300.0, "speed": 5.6, "damage": 640.0, "count": 2, "spread": 6.0,
 		"range": 11.0, "pspeed": 22.0, "psize": 0.24, "pierce": false, "reload": 1.3,
 		"color": Color(0.92, 0.93, 0.35), "accent": Color(1.0, 0.95, 0.5), "proj_color": Color(1.0, 1.0, 0.6),
-		"sup": {"type": "swarm", "name": "Leuchtschwarm", "desc": "Vier Leuchtkäfer kreisen 4,5 s um dich und verletzen Gegner in der Nähe.",
+		"shape": "orb", "sup": {"type": "swarm", "name": "Leuchtschwarm", "desc": "Vier Leuchtkäfer kreisen 4,5 s um dich und verletzen Gegner in der Nähe.",
 			"radius": 2.3, "dur": 4.5, "tick": 0.45, "dmg": 200.0}
 	},
 	"marlo": {
@@ -258,7 +316,7 @@ var BRAWLERS = {
 		"hp": 4300.0, "speed": 5.1, "damage": 780.0, "count": 1, "spread": 0.0, "pull": 3.5,
 		"range": 9.5, "pspeed": 18.0, "psize": 0.32, "pierce": false, "reload": 1.45,
 		"color": Color(0.9, 0.62, 0.15), "accent": Color(0.2, 0.55, 0.85), "proj_color": Color(0.85, 0.85, 0.9),
-		"sup": {"type": "fog", "name": "Nebelhorn", "desc": "Ein Hornsignal: Gegner im Kreis werden 3 s langsamer (45%) und sind sichtbar, auch im Busch.",
+		"shape": "hook", "sup": {"type": "fog", "name": "Nebelhorn", "desc": "Ein Hornsignal: Gegner im Kreis werden 3 s langsamer (45%) und sind sichtbar, auch im Busch.",
 			"radius": 5.0, "dur": 3.0, "slow": 0.45, "dmg": 350.0}
 	},
 	"sumi": {
@@ -267,8 +325,128 @@ var BRAWLERS = {
 		"hp": 2900.0, "speed": 5.8, "damage": 460.0, "count": 3, "spread": 10.0,
 		"range": 9.5, "pspeed": 25.0, "psize": 0.2, "pierce": false, "reload": 1.25,
 		"color": Color(0.22, 0.24, 0.32), "accent": Color(0.95, 0.25, 0.35), "proj_color": Color(1.0, 0.35, 0.45),
-		"sup": {"type": "tele", "name": "Schattensprung", "desc": "Verschwindet und taucht am Zielpunkt wieder auf (max. 8 Felder, nicht durch Wände). Danach 2 s schneller.",
+		"shape": "kunai", "sup": {"type": "tele", "name": "Schattensprung", "desc": "Verschwindet und taucht am Zielpunkt wieder auf (max. 8 Felder, nicht durch Wände). Danach 2 s schneller.",
 			"range": 8.0, "radius": 1.3, "boost": 2.0}
+	},
+	"rivet": {
+		"name": "Rivet", "role": "Wandbrecher", "rarity": "Selten", "cost": 600, "min_level": 5, "ai": "tank",
+		"desc": "Schrottplatz-Sprengmeister. Wirft Ladungen, die nach kurzer Zeit zünden und Kisten sprengen.",
+		"hp": 4200.0, "speed": 4.9, "damage": 1000.0, "count": 1, "spread": 0.0,
+		"range": 7.5, "pspeed": 16.0, "psize": 0.40, "pierce": false, "reload": 2.20,
+		"color": Color(0.9, 0.5, 0.2), "accent": Color(1.0, 0.85, 0.2), "proj_color": Color(1.0, 0.45, 0.2),
+		"atk": "lob", "shape": "cannon", "lob": {"kind": "charge", "r": 2.3, "life": 4.0, "fuse": 1.0, "dmg": 1400.0, "block_mult": 4.0, "max": 2},
+		"sup": {"type": "cover", "name": "Schrottdeckung", "desc": "Baut drei Schrottwände am Zielpunkt, die 6 s Schüsse blocken. Gegner können sie zerschießen.",
+			"range": 7.0, "radius": 2.7, "life": 6.0, "hp": 2500.0}
+	},
+	"pogo": {
+		"name": "Pogo", "role": "Kontrolleur", "rarity": "Selten", "cost": 600, "min_level": 5, "ai": "ranged",
+		"desc": "Federbeiniger Frosch. Legt Sprungfedern-Fallen, die Gegner stark bremsen.",
+		"hp": 3300.0, "speed": 5.5, "damage": 500.0, "count": 1, "spread": 0.0,
+		"range": 6.5, "pspeed": 16.0, "psize": 0.40, "pierce": false, "reload": 2.00,
+		"color": Color(0.4, 0.85, 0.35), "accent": Color(1.0, 0.8, 0.2), "proj_color": Color(0.6, 1.0, 0.5),
+		"atk": "lob", "shape": "orb", "lob": {"kind": "trap", "r": 1.7, "life": 9.0, "dmg": 700.0, "slow": 0.5, "slow_t": 2.5, "arm": 0.5, "max": 3},
+		"sup": {"type": "pad", "name": "Sprungfeld", "desc": "Stellt ein Sprungfeld auf: Verbündete (und du) werden 7 Felder in Pfeilrichtung katapultiert.",
+			"range": 7.0, "radius": 1.6, "life": 6.0, "dist": 7.0}
+	},
+	"torque": {
+		"name": "Torque", "role": "Unterstützer", "rarity": "Episch", "cost": 900, "min_level": 6, "ai": "support",
+		"desc": "Kleiner Reparaturroboter. Seine Schraube verletzt Gegner und repariert Verbündete im Flug.",
+		"hp": 3400.0, "speed": 5.2, "damage": 650.0, "count": 1, "spread": 0.0,
+		"range": 9.0, "pspeed": 17.0, "psize": 0.35, "pierce": true, "reload": 1.30,
+		"color": Color(0.6, 0.65, 0.75), "accent": Color(0.3, 0.9, 0.85), "proj_color": Color(0.85, 0.87, 0.95),
+		"shape": "wrench", "ally_fx": "heal",
+		"sup": {"type": "silence", "name": "Störsender", "desc": "Zerstört gegnerische Fallen, Köder und Zonen im Kreis, verlangsamt und verletzt Gegner.",
+			"radius": 5.5, "dmg": 300.0, "slow": 0.3, "slow_t": 2.0}
+	},
+	"morrow": {
+		"name": "Morrow", "role": "Assassine", "rarity": "Episch", "cost": 1000, "min_level": 7, "ai": "assassin",
+		"desc": "Maskierter Zauberer. Wirft Karten und tauscht mit einem Köder den Platz.",
+		"hp": 3300.0, "speed": 5.9, "damage": 640.0, "count": 2, "spread": 18.0,
+		"range": 6.5, "pspeed": 24.0, "psize": 0.28, "pierce": false, "reload": 1.10,
+		"color": Color(0.5, 0.3, 0.75), "accent": Color(0.95, 0.85, 0.3), "proj_color": Color(1.0, 0.4, 0.4),
+		"shape": "card",
+		"sup": {"type": "swap", "name": "Tausch", "desc": "Lässt einen Köder zurück und springt zum Zielpunkt (max. 7 Felder, nicht durch Wände).",
+			"range": 7.0, "radius": 1.3, "life": 5.0, "hp": 1500.0}
+	},
+	"klink": {
+		"name": "Klink", "role": "Tank", "rarity": "Episch", "cost": 1000, "min_level": 7, "ai": "tank",
+		"desc": "Fechter mit Rapier. Zwei schnelle Stiche, dann ein breiter Finisher mit Rückstoß.",
+		"hp": 4200.0, "speed": 5.2, "damage": 700.0, "count": 1, "spread": 0.0,
+		"range": 3.4, "pspeed": 19.0, "psize": 0.45, "pierce": false, "reload": 0.65,
+		"color": Color(0.95, 0.95, 1.0), "accent": Color(0.9, 0.2, 0.3), "proj_color": Color(1.0, 1.0, 1.0),
+		"atk": "combo", "spread3": 100.0, "dmg3": 1.9,
+		"sup": {"type": "parry", "name": "Parade", "desc": "1,3 s lang pariert der nächste Treffer: kein Schaden, dafür Gegenschlag mit Betäubung.",
+			"dur": 1.3, "radius": 3.2, "dmg": 1200.0, "stun": 0.7}
+	},
+	"velvet": {
+		"name": "Velvet", "role": "Kontrolleur", "rarity": "Mythisch", "cost": 1400, "min_level": 9, "ai": "ranged",
+		"desc": "Zirkus-Tänzerin. Ihr Band hinterlässt eine Spur, in der Gegner sichtbar werden.",
+		"hp": 3100.0, "speed": 5.4, "damage": 620.0, "count": 1, "spread": 0.0,
+		"range": 9.5, "pspeed": 17.0, "psize": 0.30, "pierce": false, "reload": 1.30,
+		"color": Color(0.95, 0.4, 0.65), "accent": Color(0.4, 0.2, 0.55), "proj_color": Color(1.0, 0.5, 0.75),
+		"shape": "ribbon", "trail_zone": true,
+		"sup": {"type": "line", "name": "Gefahrenlinie", "desc": "Zwei Markierungen werden durch eine Gefahrenlinie verbunden. Nach kurzer Warnung verletzt sie Gegner, die sie kreuzen.",
+			"start": 1.5, "len": 9.0, "w": 1.3, "delay": 0.8, "life": 3.0, "dmg": 300.0}
+	},
+	"skiff": {
+		"name": "Skiff", "role": "Schadensverursacher", "rarity": "Selten", "cost": 600, "min_level": 5, "ai": "ranged",
+		"desc": "Luftschiff-Pilot. Sein Bumerang fliegt hinaus und auf versetzter Bahn zurück.",
+		"hp": 3200.0, "speed": 5.7, "damage": 520.0, "count": 1, "spread": 0.0,
+		"range": 8.5, "pspeed": 20.0, "psize": 0.34, "pierce": true, "reload": 1.20,
+		"color": Color(0.35, 0.65, 0.9), "accent": Color(0.95, 0.85, 0.5), "proj_color": Color(1.0, 0.75, 0.3),
+		"atk": "boom", "shape": "boomerang", "boom_lat": 1.6,
+		"sup": {"type": "wind", "name": "Windkanal", "desc": "Ein Windkanal schiebt Gegner 4 s lang in Richtung und beschleunigt Verbündete.",
+			"range": 8.0, "len": 9.0, "w": 3.4, "life": 4.0}
+	},
+	"mica": {
+		"name": "Mica", "role": "Scharfschütze", "rarity": "Mythisch", "cost": 1400, "min_level": 9, "ai": "sniper",
+		"desc": "Wolkenspäherin. Zielen lädt den Schuss auf, bremst sie aber.",
+		"hp": 2900.0, "speed": 4.9, "damage": 800.0, "count": 1, "spread": 0.0,
+		"range": 13.0, "pspeed": 40.0, "psize": 0.22, "pierce": false, "reload": 1.80,
+		"color": Color(0.7, 0.75, 0.85), "accent": Color(1.0, 0.8, 0.3), "proj_color": Color(0.9, 0.95, 1.0),
+		"shape": "lance", "charge": 1.5,
+		"sup": {"type": "watch", "name": "Beobachtungspunkt", "desc": "Ein Beobachtungsposten deckt Gegner im Kreis auf und markiert sie (+25% Schaden) für 5 s.",
+			"range": 9.0, "radius": 5.0, "life": 5.0}
+	},
+	"rumble": {
+		"name": "Rumble", "role": "Tank", "rarity": "Mythisch", "cost": 1400, "min_level": 9, "ai": "tank",
+		"desc": "Wolkenbahn-Kegler. Seine schwere Kugel prallt zweimal an Wänden ab.",
+		"hp": 5200.0, "speed": 4.4, "damage": 900.0, "count": 1, "spread": 0.0,
+		"range": 8.5, "pspeed": 13.0, "psize": 0.55, "pierce": false, "reload": 1.70,
+		"color": Color(0.85, 0.45, 0.3), "accent": Color(0.95, 0.9, 0.5), "proj_color": Color(0.9, 0.35, 0.3),
+		"shape": "ball", "bounce": 2,
+		"sup": {"type": "split", "name": "Zerplatzen", "desc": "Die Kugel zerplatzt in 5 kleine, abprallende Kugeln.",
+			"n": 5, "angle": 90.0, "range": 8.0, "speed": 16.0, "psize": 0.3, "dmg": 420.0, "bounce": 1}
+	},
+	"nori": {
+		"name": "Nori", "role": "Assassine", "rarity": "Selten", "cost": 600, "min_level": 5, "ai": "assassin",
+		"desc": "Krabbe der Tiefsee. Ihre Schere trifft sofort, aber nur ganz nah.",
+		"hp": 3900.0, "speed": 5.9, "damage": 1000.0, "count": 1, "spread": 0.0,
+		"range": 3.2, "pspeed": 19.0, "psize": 0.55, "pierce": false, "reload": 0.85,
+		"color": Color(0.95, 0.35, 0.3), "accent": Color(1.0, 0.85, 0.6), "proj_color": Color(1.0, 0.7, 0.6),
+		"melee": true,
+		"sup": {"type": "jet", "name": "Wasserstrahl", "desc": "Ein Wasserstrahl schleudert Gegner 9 Felder zurück (nicht durch Wände).",
+			"range": 9.0, "w": 2.4, "dmg": 600.0, "push": 9.0}
+	},
+	"brine": {
+		"name": "Brine", "role": "Kontrolleur", "rarity": "Episch", "cost": 900, "min_level": 6, "ai": "ranged",
+		"desc": "Muschel-Einsiedler. Seine Muschelfallen halten Gegner kurz fest.",
+		"hp": 3400.0, "speed": 5.0, "damage": 450.0, "count": 1, "spread": 0.0,
+		"range": 6.5, "pspeed": 16.0, "psize": 0.40, "pierce": false, "reload": 2.00,
+		"color": Color(0.95, 0.7, 0.75), "accent": Color(0.35, 0.6, 0.8), "proj_color": Color(0.95, 0.8, 0.85),
+		"atk": "lob", "shape": "orb", "lob": {"kind": "shell", "r": 1.6, "life": 10.0, "dmg": 700.0, "root": 1.5, "arm": 0.5, "max": 3},
+		"sup": {"type": "relocate", "name": "Gezeitenruf", "desc": "Versetzt alle deine Fallen zum Zielpunkt und schärft sie neu.",
+			"range": 9.0, "radius": 2.5}
+	},
+	"astra": {
+		"name": "Astra", "role": "Unterstützer", "rarity": "Mythisch", "cost": 1400, "min_level": 9, "ai": "support",
+		"desc": "Sternenmagierin. Ihr Stern verletzt Gegner und markiert Verbündete für Bonusschaden.",
+		"hp": 3000.0, "speed": 5.3, "damage": 650.0, "count": 1, "spread": 0.0,
+		"range": 9.5, "pspeed": 22.0, "psize": 0.30, "pierce": false, "reload": 1.20,
+		"color": Color(0.25, 0.3, 0.6), "accent": Color(1.0, 0.85, 0.3), "proj_color": Color(1.0, 0.9, 0.4),
+		"shape": "comet", "ally_fx": "mark",
+		"sup": {"type": "linkally", "name": "Sternenband", "desc": "Verbindet dich mit einem Verbündeten in der Nähe: 5 s lang wird Schaden geteilt. Ohne Verbündeten: kleiner Schutz.",
+			"radius": 9.0, "dur": 5.0}
 	},
 	"kaz": {
 		"name": "Kaz", "role": "Armbrust-Jäger", "rarity": "Legendär", "cost": 3000, "min_level": 12, "ai": "sniper",
@@ -276,7 +454,7 @@ var BRAWLERS = {
 		"hp": 3200.0, "speed": 5.0, "damage": 980.0, "count": 1, "spread": 0.0,
 		"range": 13.0, "pspeed": 25.0, "psize": 0.28, "pierce": true, "reload": 1.5,
 		"color": Color(0.88, 0.3, 0.6), "accent": Color(1.0, 0.95, 0.75), "proj_color": Color(1.0, 0.85, 0.5),
-		"sup": {"type": "focus", "name": "Fokus", "desc": "5 s lang größere Reichweite, mehr Schaden und schnelleres Nachladen.",
+		"shape": "arrow", "sup": {"type": "focus", "name": "Fokus", "desc": "5 s lang größere Reichweite, mehr Schaden und schnelleres Nachladen.",
 			"dur": 5.0, "range_mult": 1.3, "dmg_mult": 1.3}
 	}
 }
@@ -308,6 +486,11 @@ func redeem_code(code: String) -> bool:
 	if code.strip_edges().to_upper() == "TURBOALL":
 		for id in order:
 			owned[id] = true
+			var arr = []
+			for sk in Skins.list(id):
+				if sk["id"] != "basis":
+					arr.append(sk["id"])
+			skins_owned[id] = arr
 		save_data()
 		return true
 	return false
@@ -532,6 +715,8 @@ func save_data() -> void:
 	cf.set_value("progress", "stats", JSON.stringify(stats))
 	cf.set_value("progress", "favorites", JSON.stringify(favorites))
 	cf.set_value("progress", "mastery", JSON.stringify(mastery))
+	cf.set_value("progress", "skins_owned", JSON.stringify(skins_owned))
+	cf.set_value("progress", "skin_sel", JSON.stringify(skin_sel))
 	cf.save(SAVE_PATH)
 
 
@@ -579,6 +764,23 @@ func load_data() -> void:
 	for x in fv:
 		if order.has(str(x)) and not favorites.has(str(x)):
 			favorites.append(str(x))
+	var so = _parse(cf.get_value("progress", "skins_owned", "{}"), {})
+	var ss = _parse(cf.get_value("progress", "skin_sel", "{}"), {})
+	skins_owned = {}
+	skin_sel = {}
+	for k in so:
+		if order.has(str(k)):
+			var arr = []
+			var valid = []
+			for sk in Skins.list(str(k)):
+				valid.append(sk["id"])
+			for x in so[k]:
+				if valid.has(str(x)) and str(x) != "basis" and not arr.has(str(x)):
+					arr.append(str(x))
+			skins_owned[str(k)] = arr
+	for k in ss:
+		if order.has(str(k)) and skin_owned(str(k), str(ss[k])):
+			skin_sel[str(k)] = str(ss[k])
 	var ms = _parse(cf.get_value("progress", "mastery", "{}"), {})
 	mastery = {}
 	for k in ms:

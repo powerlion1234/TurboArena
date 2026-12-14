@@ -87,6 +87,32 @@ static func paint(ci, kind: String, c: Vector2, s: float) -> void:
 				_circ(ci, Vector2(cos(a), sin(a)) * 3.7, 1.15, gc, c, u)
 			_circ(ci, Vector2.ZERO, 3.5, gc, c, u)
 			ci.draw_circle(c, 1.5 * u, Color(0.3, 0.33, 0.55))
+		"gearwheel":
+			for i in 8:
+				var an = TAU * float(i) / 8.0
+				var t = Vector2(cos(an), sin(an))
+				_poly(ci, [t * 3.3 + Vector2(-t.y, t.x) * 1.0, t * 4.8 + Vector2(-t.y, t.x) * 0.8, t * 4.8 - Vector2(-t.y, t.x) * 0.8, t * 3.3 - Vector2(-t.y, t.x) * 1.0], Color(0.9, 0.62, 0.25), c, u)
+			_circ(ci, Vector2.ZERO, 3.6, Color(0.9, 0.62, 0.25), c, u)
+			ci.draw_circle(c, 1.3 * u, Color(0.25, 0.18, 0.1))
+		"mask":
+			_poly(ci, [Vector2(-4.4, -2.6), Vector2(4.4, -2.6), Vector2(3.6, 2.2), Vector2(0, 4.4), Vector2(-3.6, 2.2)], Color(0.85, 0.55, 0.95), c, u)
+			ci.draw_circle(c + Vector2(-1.8, -0.4) * u, 0.95 * u, Color(0.12, 0.05, 0.2))
+			ci.draw_circle(c + Vector2(1.8, -0.4) * u, 0.95 * u, Color(0.12, 0.05, 0.2))
+		"cloud":
+			var cc = Color(0.85, 0.93, 1.0)
+			_circ(ci, Vector2(-2.0, 1.0), 2.4, cc, c, u)
+			_circ(ci, Vector2(0.6, -0.8), 3.0, cc, c, u)
+			_circ(ci, Vector2(2.8, 1.0), 2.2, cc, c, u)
+			_poly(ci, [Vector2(-3.6, 1.2), Vector2(4.4, 1.2), Vector2(4.4, 3.2), Vector2(-3.6, 3.2)], cc, c, u)
+		"wave":
+			var wc = Color(0.4, 0.75, 1.0)
+			var w5 = maxf(2.5, u * 0.9)
+			for k in 2:
+				var yy = -1.2 + float(k) * 2.6
+				ci.draw_arc(c + Vector2(-2.2, yy) * u, 2.2 * u, PI, TAU, 10, o, w5 + 3.0)
+				ci.draw_arc(c + Vector2(2.2, yy) * u, 2.2 * u, 0.0, PI, 10, o, w5 + 3.0)
+				ci.draw_arc(c + Vector2(-2.2, yy) * u, 2.2 * u, PI, TAU, 10, wc, w5)
+				ci.draw_arc(c + Vector2(2.2, yy) * u, 2.2 * u, 0.0, PI, 10, wc, w5)
 		"leaf":
 			var g2 = Color(0.4, 0.85, 0.35)
 			_poly(ci, [Vector2(-3.6, 3.6), Vector2(-3.8, -0.5), Vector2(-1.0, -3.8), Vector2(3.6, -4.2), Vector2(3.9, 0.2), Vector2(0.8, 3.4)], g2, c, u)
