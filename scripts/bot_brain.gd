@@ -261,6 +261,20 @@ func _act() -> void:
 				_try_super_safe(foe)
 			else:
 				desired = f.face_dir
+	elif _enemy_decoy() != null:
+		var dd = _enemy_decoy()
+		var to_d = dd.global_position - pos
+		to_d.y = 0.0
+		var ddist = to_d.length()
+		if ddist > 0.01:
+			f.face_dir = to_d / ddist
+		if ddist < rng_d * 0.9:
+			desired = Vector3(-f.face_dir.z, 0, f.face_dir.x) * strafe * 0.4
+			if shoot_cd <= 0.0 and f.ammo >= 1.0 and f.stun <= 0.0 and f.dash == null and react_t <= 0.0:
+				f.shoot(f.face_dir.rotated(Vector3.UP, aim_err * 0.5), ddist)
+				shoot_cd = 0.5 + randf() * 0.3
+		else:
+			desired = f.face_dir
 	elif crate_t != null:
 		var to_c = crate_t - pos
 		to_c.y = 0.0
@@ -285,6 +299,22 @@ func _act() -> void:
 		desired = back.normalized()
 	desired = _avoid(desired)
 	f.move_dir = desired.normalized() if desired.length() > 0.05 else Vector3.ZERO
+
+
+func _enemy_decoy():
+	var best = null
+	var bd = float(f.data["range"]) * 1.4
+	var pos = f.global_position
+	for d in arena.deploys:
+		if not is_instance_valid(d) or d.done or d.kind != "decoy":
+			continue
+		if d.owner_f == null or not is_instance_valid(d.owner_f) or d.owner_f.team == f.team:
+			continue
+		var dd = pos.distance_to(d.global_position)
+		if dd < bd and arena.line_clear(pos, d.global_position):
+			bd = dd
+			best = d
+	return best
 
 
 func _nearest_bush_toward(tpos: Vector3, pos: Vector3):

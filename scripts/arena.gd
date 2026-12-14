@@ -198,6 +198,42 @@ func _build_obstacles() -> void:
 			for gz in [-5.5, 5.5]:
 				_add_block(Vector3(gx, 0, gz), Vector3(1.3, 1.6, 4.0), _rock_color(), "rock")
 	_build_layout()
+	_add_weak_walls()
+
+
+func _add_weak_walls() -> void:
+	var cands = [Vector3(-8.5, 0, -8.5), Vector3(8.5, 0, 8.5), Vector3(-8.5, 0, 8.5), Vector3(8.5, 0, -8.5), Vector3(0, 0, -12.0), Vector3(0, 0, 12.0)]
+	cands.shuffle()
+	var placed = 0
+	for c in cands:
+		if placed >= 2:
+			break
+		var ok = true
+		for ap in avoid_pts:
+			if Vector2(ap.x - c.x, ap.z - c.z).length() < 5.0:
+				ok = false
+		for dx in [-1.8, 0.0, 1.8]:
+			for dz in [-1.8, 0.0, 1.8]:
+				if block_at(c + Vector3(dx, 0, dz)) != null:
+					ok = false
+		if not ok:
+			continue
+		var e = _add_block(c, Vector3(3.2, 1.7, 0.9), Color(0.68, 0.55, 0.45), "weak", 2000.0)
+		e["max"] = 2000.0
+		var stripe = Style.box(Vector3(3.3, 0.18, 1.0), Color(0.95, 0.5, 0.25), 0.03)
+		stripe.position = Vector3(0, 0.75, 0)
+		e["node"].add_child(stripe)
+		for k in 4:
+			var mark = Style.box(Vector3(0.28, 0.06, 1.0), Color(0.22, 0.14, 0.12), 0.0)
+			mark.position = Vector3(-1.2 + 0.8 * k, 0.9, 0)
+			mark.rotation_degrees.y = 18.0
+			e["node"].add_child(mark)
+		for k in 3:
+			var crack = Style.box(Vector3(0.08, 1.1, 0.95), Color(0.25, 0.18, 0.15), 0.0)
+			crack.position = Vector3(-0.9 + 0.9 * k, 0.0, 0)
+			crack.rotation_degrees.z = 12.0 * (k - 1)
+			e["node"].add_child(crack)
+		placed += 1
 
 
 func _team_spawns(x: float) -> void:
@@ -264,7 +300,7 @@ func _add_block(pos: Vector3, size: Vector3, color: Color, kind: String, hp: flo
 	body.add_child(Style.box(size, base_col, ol))
 	if kind != "border":
 		MapArt.block_shadow(body, size)
-	if kind != "safe":
+	if kind != "safe" and kind != "weak":
 		MapArt.dress_block(body, size, kind, theme_id, base_col, theme, rng)
 	add_child(body)
 	var entry = {"pos": pos, "half": Vector2(size.x * 0.5, size.z * 0.5), "kind": kind, "hp": hp, "node": body}
@@ -378,7 +414,12 @@ func _build_hud() -> void:
 		hud.show_banner("TRAININGSGELÄNDE")
 		hud.show_hint("Unendlich Munition und Super. Pause = Beenden")
 	else:
-		hud.show_banner(String(Game.MODES[mode]["name"]).to_upper() if respawn_mode() else "LOS GEHT'S!")
+		var foes = []
+		for f in fighters:
+			if f.team != player.team:
+				foes.append(f)
+		hud.show_intro(player, foes)
+		hud.pending_banner = String(Game.MODES[mode]["name"]).to_upper() if respawn_mode() else "LOS GEHT'S!"
 
 
 # ---------------- Abfragen ----------------
@@ -549,6 +590,8 @@ func _auto_target(src, reach: float = -1.0):
 # ---------------- Effekte ----------------
 
 func add_shake(v: float) -> void:
+	if not Game.screen_shake:
+		return
 	shake = maxf(shake, v)
 
 
@@ -622,6 +665,77 @@ func burst(pos: Vector3, color: Color, count: int = 6, spd: float = 3.0) -> void
 		tw.finished.connect(s.queue_free)
 
 
+const IMPACT_GROUP = {
+	"gear": "heavy", "wrench": "heavy", "cannon": "heavy", "rocket": "heavy", "rock": "heavy", "ball": "heavy",
+	"card": "slice", "shard": "slice", "kunai": "slice", "arrow": "slice", "lance": "slice", "sickle": "slice", "hook": "slice",
+	"bubble": "splash", "wave": "splash", "ribbon": "splash", "boomerang": "splash",
+	"spore": "puff",
+}
+
+
+func impact_group(shape: String) -> String:
+	return String(IMPACT_GROUP.get(shape, "spark"))
+
+
+func _impact_ring(pos: Vector3, col: Color, r: float, t: float) -> void:
+	var m = Style.box(Vector3(1.0, 0.05, 1.0), col.lightened(0.3), 0.0)
+	m.position = Vector3(pos.x, 0.15, pos.z)
+	add_child(m)
+	m.scale = Vector3(0.3, 1.0, 0.3)
+	var tw = create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(m, "scale", Vector3(r, 1.0, r), t)
+	tw.tween_property(m, "position:y", 0.05, t)
+	tw.chain().tween_callback(m.queue_free)
+
+
+func _impact_rays(pos: Vector3, dir: Vector3, col: Color, n: int, length: float, spread: float) -> void:
+	for i in n:
+		var ang = lerpf(-spread, spread, float(i) / float(maxi(n - 1, 1))) if spread < PI else TAU * float(i) / float(n)
+		var d = (dir if spread < PI else Vector3(1, 0, 0)).rotated(Vector3.UP, ang)
+		var m = Style.box(Vector3(0.1, 0.1, length), col.lightened(0.45), 0.0)
+		m.position = pos + d * length * 0.6
+		m.rotation.y = atan2(d.x, d.z)
+		add_child(m)
+		var tw = create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(m, "position", pos + d * length * 1.6, 0.22)
+		tw.tween_property(m, "scale", Vector3(0.05, 0.05, 0.2), 0.22)
+		tw.chain().tween_callback(m.queue_free)
+
+
+func impact_fx(pos: Vector3, shape: String, col: Color, dir: Vector3) -> void:
+	var p = Vector3(pos.x, maxf(pos.y, 0.9), pos.z)
+	var d = Vector3(dir.x, 0, dir.z)
+	if d.length() < 0.01:
+		d = Vector3(0, 0, 1)
+	d = d.normalized()
+	match impact_group(shape):
+		"heavy":
+			burst(p, col, 9, 4.0)
+			_impact_ring(p, col, 3.0, 0.28)
+		"slice":
+			_impact_rays(p, d, col, 5, 0.9, 0.7)
+			burst(p, col, 3, 2.0)
+		"splash":
+			_impact_ring(p, Color(0.8, 0.95, 1.0), 2.2, 0.32)
+			burst(p, Color(0.8, 0.95, 1.0), 8, 2.5)
+		"puff":
+			for i in 5:
+				var s = Style.sphere(0.3, Color(col.r, col.g, col.b, 0.6), 1.0, 0.0)
+				s.position = p
+				add_child(s)
+				var a2 = randf() * TAU
+				var tw = create_tween()
+				tw.set_parallel(true)
+				tw.tween_property(s, "position", p + Vector3(cos(a2), 0.5, sin(a2)) * 0.9, 0.4)
+				tw.tween_property(s, "scale", Vector3(2.0, 2.0, 2.0), 0.4)
+				tw.chain().tween_callback(s.queue_free)
+		_:
+			_impact_rays(p, d, col, 8, 0.7, PI * 2.0)
+			burst(p, col, 4, 2.5)
+
+
 func floating_text(pos: Vector3, text: String, color: Color, big: bool = false) -> void:
 	var l = Label3D.new()
 	l.text = text
@@ -672,7 +786,7 @@ func slam(src, pos: Vector3, radius: float, dmg: float, stun: float = 0.35) -> v
 
 func _hit_blocks_in(pos: Vector3, radius: float, dmg: float, src) -> void:
 	for b in blocks.duplicate():
-		if (b["kind"] == "crate" or b["kind"] == "safe") and Vector2(b["pos"].x - pos.x, b["pos"].z - pos.z).length() < radius:
+		if (b["kind"] == "crate" or b["kind"] == "safe" or b["kind"] == "weak") and Vector2(b["pos"].x - pos.x, b["pos"].z - pos.z).length() < radius:
 			hit_block(b, dmg, src)
 
 
@@ -807,6 +921,18 @@ func hit_block(b, dmg: float, src) -> void:
 			add_shake(1.0)
 			Sfx.play("crate")
 			_end_team_match(int(src.team), "TRESOR GEKNACKT!")
+		return
+	if kind == "weak":
+		if src == null or String(src.id) != "rivet":
+			return
+		b["hp"] -= dmg
+		burst(b["pos"] + Vector3(0, 0.8, 0), Color(0.75, 0.6, 0.5), 8, 4.0)
+		if b["hp"] <= 0.0:
+			blocks.erase(b)
+			b["node"].queue_free()
+			burst(b["pos"] + Vector3(0, 0.8, 0), Color(0.75, 0.6, 0.5), 20, 8.0)
+			add_shake(0.6)
+			sfx_at(b["pos"], "crate")
 		return
 	if kind == "cover":
 		b["hp"] -= dmg

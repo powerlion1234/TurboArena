@@ -72,10 +72,13 @@ func _snap(name: String) -> void:
 func _process(_delta: float) -> void:
 	frames += 1
 	if kind == "menu":
-		var order = ["brawler", "collection", "profile", "play"]
+		var order = ["brawler", "collection", "profile", "play", "settings"]
 		var i = frames / 20
 		if frames % 20 == 1 and i < order.size():
-			if order[i] == "skins":
+			if order[i] == "settings":
+				lobby._open_settings()
+				lobby.settings_panel._show_tab(OS.get_environment("TAB") if OS.get_environment("TAB") != "" else "Audio")
+			elif order[i] == "skins":
 				var bid = OS.get_environment("BRAWLER") if OS.get_environment("BRAWLER") != "" else "flare"
 				Game.mastery[bid] = 4
 				Game.coins = 2000
@@ -104,6 +107,9 @@ func _process(_delta: float) -> void:
 			get_tree().quit()
 	elif kind == "arena" and arena.player != null:
 		arena.hud.move_vec = Vector2(0.0, 0.0)
+		if frames == 20 and OS.get_environment("INTRO") == "1":
+			_snap("intro")
+			get_tree().quit()
 		if frames == 30:
 			arena.player.position = Vector3(0, 0, 8)
 			for f in arena.fighters:

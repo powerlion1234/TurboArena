@@ -301,7 +301,7 @@ func _physics_process(delta: float) -> void:
 		var b = arena.block_at(position)
 		if b != null:
 			arena.hit_block(b, dmg, owner_f)
-			arena.burst(position, col, 5, 2.5)
+			arena.impact_fx(position, shape, col, dir)
 			if bounces > 0:
 				bounces -= 1
 				position = prev
@@ -354,7 +354,7 @@ func _physics_process(delta: float) -> void:
 				var pd = minf(pull, maxf(0.0, to_o.length() - 1.8))
 				f.knock = to_o.normalized() * sqrt(72.0 * pd)
 			hit_list.append(f)
-			arena.burst(position, col, 7, 3.0)
+			arena.impact_fx(position, shape, col, dir)
 			arena.sfx_at(position, "hit")
 			if not pierce:
 				queue_free()

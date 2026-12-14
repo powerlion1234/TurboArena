@@ -903,7 +903,7 @@ func spawn_pop() -> void:
 
 
 func hit_flash() -> void:
-	flash = 1.0
+	flash = 0.0 if Game.reduce_flash else 1.0
 	react = 1.0
 
 

@@ -30,11 +30,27 @@ var banner = ""
 var banner_t = 0.0
 var hint = ""
 var hint_t = 0.0
+var intro_t = 0.0
+var tut_queue = []
+var tut_t = 0.0
+const ROLE_TIPS = {
+	"Tank": "Tank: viel Leben, geht nach vorn und schützt andere.",
+	"Assassine": "Assassine: schnell und tödlich, aber zerbrechlich. Nutze Büsche.",
+	"Schadensverursacher": "Schadensverursacher: stabiler Schaden auf mittlere Distanz.",
+	"Scharfschütze": "Scharfschütze: bleibt hinten und trifft auf große Distanz.",
+	"Artillerie": "Artillerie: wirft über Deckung. Zielpunkt wählen und warten.",
+	"Unterstützer": "Unterstützer: hilft Verbündeten und verändert das Gefecht.",
+	"Kontrolleur": "Kontrolleur: bremst und blockiert Gegner.",
+	"Wandbrecher": "Wandbrecher: sprengt Kisten und Schwachwände (Orange).",
+}
+var intro = {}
+var pending_banner = ""
+const INTRO_LEN = 3.2
 var pause_layer = null
 var settings = null
 var t = 0.0
 
-const TEAM_COL = [Color(0.35, 0.65, 1.0), Color(1.0, 0.4, 0.4)]
+var TEAM_COL = [Color(0.35, 0.65, 1.0), Color(1.0, 0.4, 0.4)]
 
 
 func _ready() -> void:
@@ -115,9 +131,75 @@ func add_feed(text: String, col: Color) -> void:
 		feed.pop_front()
 
 
+func show_intro(pl, foes: Array) -> void:
+	var tid = Game.trio_of(pl.id)
+	var tr = Game.TRIOS.get(tid, {"name": "", "emblem": "star", "color": Color(0.6, 0.7, 1.0)})
+	var names = []
+	for f in foes:
+		names.append(String(Game.BRAWLERS[f.id]["name"]))
+	intro = {"brawler": String(Game.BRAWLERS[pl.id]["name"]), "trio": String(tr["name"]), "emblem": String(tr["emblem"]),
+		"color": tr["color"], "role": Game.role_of(pl.id), "glyph": String(Game.ROLE_GLYPH.get(Game.role_of(pl.id), "target")), "foes": names}
+	intro_t = INTRO_LEN
+
+
+func _draw_intro(s: Vector2) -> void:
+	var u = INTRO_LEN - intro_t
+	var slide = clampf(u / 0.35, 0.0, 1.0)
+	slide = 1.0 - pow(1.0 - slide, 3.0)
+	var fade = clampf(intro_t / 0.4, 0.0, 1.0)
+	var col: Color = intro["color"]
+	var y0 = s.y * 0.1
+	var h = 226.0
+	var xo = (1.0 - slide) * -s.x
+	draw_rect(Rect2(xo, y0, s.x, h), Color(0, 0, 0, 0.62 * fade))
+	draw_rect(Rect2(xo, y0, s.x, 8.0), Color(col.r, col.g, col.b, fade))
+	draw_rect(Rect2(xo, y0 + h - 8.0, s.x, 8.0), Color(col.r, col.g, col.b, fade))
+	var cx = s.x * 0.5 + xo
+	draw_circle(Vector2(cx - 330.0, y0 + 90.0), 62.0, Style.OUTLINE)
+	draw_circle(Vector2(cx - 330.0, y0 + 90.0), 56.0, col.darkened(0.25))
+	Glyph.paint(self, String(intro["emblem"]), Vector2(cx - 330.0, y0 + 90.0), 70)
+	_text(Vector2(cx + 20.0, y0 + 60.0), String(intro["brawler"]).to_upper(), 64, Color(1, 1, 1, fade))
+	_text(Vector2(cx + 20.0, y0 + 104.0), "Trio: " + String(intro["trio"]), 30, Color(col.r, col.g, col.b, fade).lightened(0.3))
+	Glyph.paint(self, String(intro["glyph"]), Vector2(cx - 120.0, y0 + 138.0), 30)
+	_text(Vector2(cx + 40.0, y0 + 150.0), "Rolle: " + String(intro["role"]), 24, Color(0.9, 0.95, 1.0, fade))
+	if intro["foes"].size() > 0:
+		_text(Vector2(cx, y0 + h - 22.0), "Gegner: " + ", ".join(intro["foes"]), 22, Color(1.0, 0.8, 0.7, fade))
+
+
 func show_banner(text: String) -> void:
 	banner = text
 	banner_t = 2.2
+
+
+func tut(key: String, text: String) -> void:
+	if Game.tut_seen.has(key) or arena == null or arena.training:
+		return
+	Game.tut_seen[key] = true
+	Game.save_data()
+	tut_queue.append(text)
+
+
+func _update_tut(delta: float) -> void:
+	var pl = arena.player
+	if pl == null or intro_t > 0.0:
+		return
+	tut("controls", "Linke Seite: Stick zum Laufen. Rechter roter Knopf: Angriff (ziehen = zielen).")
+	tut("role_" + pl.id, ROLE_TIPS.get(Game.role_of(pl.id), ""))
+	if pl.charge >= 100.0:
+		tut("super", "Super bereit! Gelber Knopf: ziehen zum Zielen, loslassen zum Auslösen.")
+	if arena.in_bush(pl.global_position):
+		tut("bush", "Im Busch bist du für Gegner unsichtbar, bis sie nah sind oder du schießt.")
+	if pl.power > 0:
+		tut("cube", "Power-Würfel machen dich stärker. Sammle sie aus Kisten.")
+	if arena.mode != "solo":
+		tut("mode_" + arena.mode, String(Game.MODES[arena.mode]["goal"]))
+	tut_t = maxf(0.0, tut_t - delta)
+	if tut_t <= 0.0 and hint_t <= 0.0 and tut_queue.size() > 0:
+		var txt = String(tut_queue.pop_front())
+		if txt != "":
+			show_hint(txt)
+			hint_t = 4.5
+			tut_t = 5.0
 
 
 func show_hint(text: String) -> void:
@@ -147,7 +229,7 @@ func _input(event) -> void:
 					sup_cancel = false
 				else:
 					show_hint("Super lädt noch (%d%%)" % int(pl.charge if pl != null else 0.0))
-			elif mv_id == -1 and p.x < size.x * 0.5 and p.y > 100.0:
+			elif mv_id == -1 and ((p.x > size.x * 0.5) if Game.left_hand else (p.x < size.x * 0.5)) and p.y > 100.0:
 				mv_id = event.index
 				mv_origin = p
 				move_vec = Vector2.ZERO
@@ -182,17 +264,33 @@ func _process(delta: float) -> void:
 	t += delta
 	banner_t = maxf(0.0, banner_t - delta)
 	hint_t = maxf(0.0, hint_t - delta)
+	_update_tut(delta)
+	if intro_t > 0.0:
+		intro_t = maxf(0.0, intro_t - delta)
+		if intro_t <= 0.0 and pending_banner != "":
+			show_banner(pending_banner)
+			pending_banner = ""
 	for f in feed:
 		f["t"] -= delta
 	while feed.size() > 0 and feed[0]["t"] <= 0.0:
 		feed.pop_front()
-	atk_c = Vector2(size.x - 170.0, size.y - 150.0)
-	sup_c = Vector2(size.x - 345.0, size.y - 100.0)
+	TEAM_COL = [Color(0.2, 0.5, 1.0), Color(1.0, 0.78, 0.1)] if Game.colorblind else [Color(0.35, 0.65, 1.0), Color(1.0, 0.4, 0.4)]
+	atk_r = 66.0 * Game.stick_scale
+	sup_r = 50.0 * Game.stick_scale
+	mv_r = 85.0 * Game.stick_scale
+	if Game.left_hand:
+		atk_c = Vector2(170.0, size.y - 150.0)
+		sup_c = Vector2(345.0, size.y - 100.0)
+	else:
+		atk_c = Vector2(size.x - 170.0, size.y - 150.0)
+		sup_c = Vector2(size.x - 345.0, size.y - 100.0)
 	cancel_c = sup_c + Vector2(-30.0, -200.0)
 	queue_redraw()
 
 
 func _text(pos: Vector2, text: String, fsize: int, col: Color = Color.WHITE, center: bool = true) -> void:
+	if Game.big_text:
+		fsize = int(float(fsize) * 1.2)
 	var font = get_theme_default_font()
 	var w = 600.0
 	var p = Vector2(pos.x - w * 0.5, pos.y) if center else pos
@@ -235,12 +333,14 @@ func _draw() -> void:
 		var c = f["col"]
 		_text(Vector2(s.x * 0.5, y), f["text"], 22, Color(c.r, c.g, c.b, a))
 		y += 28.0
-	if banner_t > 0.0:
+	if intro_t > 0.0 and not intro.is_empty():
+		_draw_intro(s)
+	elif banner_t > 0.0:
 		var k = clampf(banner_t / 0.3, 0.0, 1.0)
 		var pop = 1.0 + (1.0 - clampf((2.2 - banner_t) / 0.25, 0.0, 1.0)) * 0.5
 		_text(Vector2(s.x * 0.5, s.y * 0.3), banner, int(70.0 * pop), Color(1.0, 0.85, 0.2, k))
 	if hint_t > 0.0:
-		_text(Vector2(s.x * 0.5, s.y - 190.0), hint, 28, Color(1, 1, 1, clampf(hint_t, 0.0, 1.0)))
+		_text(Vector2(s.x * 0.5, s.y - 190.0), hint, 26, Color(1, 1, 1, clampf(hint_t, 0.0, 1.0)))
 	if arena.respawn_mode() and not pl.alive and arena.end_timer < 0.0:
 		_text(Vector2(s.x * 0.5, s.y * 0.45), "Wiedereinstieg in %d" % int(ceil(arena.respawn_left())), 44, Color(1, 1, 1))
 

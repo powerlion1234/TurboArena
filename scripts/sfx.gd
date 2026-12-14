@@ -25,20 +25,28 @@ func _ready() -> void:
 
 
 func play(sname: String, vol: float = 0.0, pitch: float = 1.0) -> void:
-	if not Game.sound_on:
+	if not Game.sound_on or Game.sfx_vol <= 0.01:
 		return
 	if not sounds.has(sname):
 		return
 	var p = pool[pool_i]
 	pool_i = (pool_i + 1) % pool.size()
 	p.stream = sounds[sname]
-	p.volume_db = vol
+	p.volume_db = vol + linear_to_db(Game.sfx_vol)
 	p.pitch_scale = pitch
 	p.play()
 
 
+var music_base = -10.0
+
+
+func apply_music_vol() -> void:
+	music.volume_db = music_base + linear_to_db(maxf(Game.music_vol, 0.001))
+
+
 func start_music(vol: float = -10.0) -> void:
-	music.volume_db = vol
+	music_base = vol
+	music.volume_db = vol + linear_to_db(maxf(Game.music_vol, 0.001))
 	if not Game.music_on or music.stream == null:
 		music.stop()
 		return

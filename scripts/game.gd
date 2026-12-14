@@ -11,6 +11,14 @@ var sound_on = true
 var music_on = true
 var auto_aim = true
 var low_quality = false
+var sfx_vol = 1.0
+var music_vol = 1.0
+var left_hand = false
+var stick_scale = 1.0
+var colorblind = false
+var screen_shake = true
+var reduce_flash = false
+var big_text = false
 var difficulty = "normal"
 var mode = "solo"
 var map_id = "random"
@@ -101,6 +109,7 @@ const ROLE_OF = {
 	"rivet": "Wandbrecher", "pogo": "Kontrolleur", "torque": "Unterstützer", "morrow": "Assassine", "klink": "Tank", "velvet": "Kontrolleur",
 	"skiff": "Schadensverursacher", "mica": "Scharfschütze", "rumble": "Tank", "nori": "Assassine", "brine": "Kontrolleur", "astra": "Unterstützer"
 }
+var tut_seen = {}
 var favorites = []
 var mastery = {}
 var skins_owned = {}
@@ -214,7 +223,7 @@ var BRAWLERS = {
 	"flare": {
 		"name": "Flare", "role": "Mittlere Distanz", "rarity": "Selten", "cost": 400, "min_level": 2, "ai": "all",
 		"desc": "Allrounderin mit Doppelschuss, gut auf mittlere Entfernung.",
-		"hp": 3600.0, "speed": 5.1, "damage": 700.0, "count": 2, "spread": 9.0,
+		"hp": 3600.0, "speed": 5.1, "damage": 640.0, "count": 2, "spread": 9.0,
 		"range": 10.5, "pspeed": 22.0, "psize": 0.30, "pierce": false, "reload": 1.35,
 		"color": Color(0.95, 0.38, 0.16), "accent": Color(1.0, 0.65, 0.2), "proj_color": Color(1.0, 0.7, 0.4),
 		"shape": "rocket", "sup": {"type": "cone", "name": "Feuerfächer", "desc": "Schleudert einen breiten Fächer aus neun Feuerbällen.",
@@ -331,17 +340,17 @@ var BRAWLERS = {
 	"rivet": {
 		"name": "Rivet", "role": "Wandbrecher", "rarity": "Selten", "cost": 600, "min_level": 5, "ai": "tank",
 		"desc": "Schrottplatz-Sprengmeister. Wirft Ladungen, die nach kurzer Zeit zünden und Kisten sprengen.",
-		"hp": 4200.0, "speed": 4.9, "damage": 1000.0, "count": 1, "spread": 0.0,
+		"hp": 4700.0, "speed": 4.9, "damage": 1000.0, "count": 1, "spread": 0.0,
 		"range": 7.5, "pspeed": 16.0, "psize": 0.40, "pierce": false, "reload": 2.20,
 		"color": Color(0.9, 0.5, 0.2), "accent": Color(1.0, 0.85, 0.2), "proj_color": Color(1.0, 0.45, 0.2),
-		"atk": "lob", "shape": "cannon", "lob": {"kind": "charge", "r": 2.3, "life": 4.0, "fuse": 1.0, "dmg": 1400.0, "block_mult": 4.0, "max": 2},
+		"atk": "lob", "shape": "cannon", "lob": {"kind": "charge", "r": 2.6, "life": 4.0, "fuse": 1.0, "dmg": 1700.0, "block_mult": 4.0, "max": 2},
 		"sup": {"type": "cover", "name": "Schrottdeckung", "desc": "Baut drei Schrottwände am Zielpunkt, die 6 s Schüsse blocken. Gegner können sie zerschießen.",
 			"range": 7.0, "radius": 2.7, "life": 6.0, "hp": 2500.0}
 	},
 	"pogo": {
 		"name": "Pogo", "role": "Kontrolleur", "rarity": "Selten", "cost": 600, "min_level": 5, "ai": "ranged",
 		"desc": "Federbeiniger Frosch. Legt Sprungfedern-Fallen, die Gegner stark bremsen.",
-		"hp": 3300.0, "speed": 5.5, "damage": 500.0, "count": 1, "spread": 0.0,
+		"hp": 3700.0, "speed": 5.5, "damage": 600.0, "count": 1, "spread": 0.0,
 		"range": 6.5, "pspeed": 16.0, "psize": 0.40, "pierce": false, "reload": 2.00,
 		"color": Color(0.4, 0.85, 0.35), "accent": Color(1.0, 0.8, 0.2), "proj_color": Color(0.6, 1.0, 0.5),
 		"atk": "lob", "shape": "orb", "lob": {"kind": "trap", "r": 1.7, "life": 9.0, "dmg": 700.0, "slow": 0.5, "slow_t": 2.5, "arm": 0.5, "max": 3},
@@ -351,7 +360,7 @@ var BRAWLERS = {
 	"torque": {
 		"name": "Torque", "role": "Unterstützer", "rarity": "Episch", "cost": 900, "min_level": 6, "ai": "support",
 		"desc": "Kleiner Reparaturroboter. Seine Schraube verletzt Gegner und repariert Verbündete im Flug.",
-		"hp": 3400.0, "speed": 5.2, "damage": 650.0, "count": 1, "spread": 0.0,
+		"hp": 3700.0, "speed": 5.2, "damage": 780.0, "count": 1, "spread": 0.0,
 		"range": 9.0, "pspeed": 17.0, "psize": 0.35, "pierce": true, "reload": 1.30,
 		"color": Color(0.6, 0.65, 0.75), "accent": Color(0.3, 0.9, 0.85), "proj_color": Color(0.85, 0.87, 0.95),
 		"shape": "wrench", "ally_fx": "heal",
@@ -361,7 +370,7 @@ var BRAWLERS = {
 	"morrow": {
 		"name": "Morrow", "role": "Assassine", "rarity": "Episch", "cost": 1000, "min_level": 7, "ai": "assassin",
 		"desc": "Maskierter Zauberer. Wirft Karten und tauscht mit einem Köder den Platz.",
-		"hp": 3300.0, "speed": 5.9, "damage": 640.0, "count": 2, "spread": 18.0,
+		"hp": 3500.0, "speed": 5.9, "damage": 700.0, "count": 2, "spread": 18.0,
 		"range": 6.5, "pspeed": 24.0, "psize": 0.28, "pierce": false, "reload": 1.10,
 		"color": Color(0.5, 0.3, 0.75), "accent": Color(0.95, 0.85, 0.3), "proj_color": Color(1.0, 0.4, 0.4),
 		"shape": "card",
@@ -421,7 +430,7 @@ var BRAWLERS = {
 	"nori": {
 		"name": "Nori", "role": "Assassine", "rarity": "Selten", "cost": 600, "min_level": 5, "ai": "assassin",
 		"desc": "Krabbe der Tiefsee. Ihre Schere trifft sofort, aber nur ganz nah.",
-		"hp": 3900.0, "speed": 5.9, "damage": 1000.0, "count": 1, "spread": 0.0,
+		"hp": 4200.0, "speed": 5.9, "damage": 1100.0, "count": 1, "spread": 0.0,
 		"range": 3.2, "pspeed": 19.0, "psize": 0.55, "pierce": false, "reload": 0.85,
 		"color": Color(0.95, 0.35, 0.3), "accent": Color(1.0, 0.85, 0.6), "proj_color": Color(1.0, 0.7, 0.6),
 		"melee": true,
@@ -553,7 +562,14 @@ func claim_gift() -> int:
 
 func _refresh_quests() -> void:
 	var today = Time.get_date_string_from_system()
-	if quest_date == today and quests.size() == 3:
+	if quest_date == today and quests.size() >= 3:
+		var has_skin_q = false
+		for q0 in quests:
+			if str(q0.get("k", "")) == "with":
+				has_skin_q = true
+		if not has_skin_q:
+			_add_skin_quest(today)
+			save_data()
 		return
 	quest_date = today
 	var rng = RandomNumberGenerator.new()
@@ -570,7 +586,23 @@ func _refresh_quests() -> void:
 		var goal = int(q["goals"][rng.randi() % q["goals"].size()])
 		quests.append({"k": q["k"], "text": q["text"] % goal, "goal": goal, "prog": 0,
 			"coins": int(q["coins"]), "xp": int(q["xp"]), "claimed": false})
+	_add_skin_quest(today)
 	save_data()
+
+
+func _add_skin_quest(today: String) -> void:
+	var rng2 = RandomNumberGenerator.new()
+	rng2.seed = hash(today) + 7
+	var cand = []
+	for id in order:
+		if is_owned(id) and not skin_owned(id, "serie"):
+			cand.append(id)
+	if cand.is_empty():
+		return
+	var bid = String(cand[rng2.randi() % cand.size()])
+	var sk = Skins.get_skin(bid, "serie")
+	quests.append({"k": "with", "text": "Spiele 3 Matches mit %s" % String(BRAWLERS[bid]["name"]), "goal": 3, "prog": 0,
+		"coins": 0, "xp": 60, "claimed": false, "bid": bid, "skin": "serie", "skin_name": String(sk["name"])})
 
 
 func quest_done(q) -> bool:
@@ -585,6 +617,15 @@ func claim_quest(i: int) -> bool:
 		return false
 	q["claimed"] = true
 	coins += int(q["coins"])
+	if q.has("skin"):
+		var qb = str(q["bid"])
+		var qs2 = str(q["skin"])
+		if not skin_owned(qb, qs2):
+			if not skins_owned.has(qb):
+				skins_owned[qb] = []
+			skins_owned[qb].append(qs2)
+		else:
+			coins += 150
 	_add_xp(int(q["xp"]))
 	save_data()
 	return true
@@ -679,6 +720,8 @@ func apply_result(res: Dictionary) -> Dictionary:
 					q["prog"] = before + (1 if m != "solo" else 0)
 				"collect":
 					q["prog"] = before + coll
+				"with":
+					q["prog"] = before + (1 if bid == str(q.get("bid", "")) else 0)
 			q["prog"] = mini(int(q["prog"]), int(q["goal"]))
 			if int(q["prog"]) != before:
 				qrep.append({"text": q["text"], "prog": int(q["prog"]), "goal": int(q["goal"]),
@@ -702,6 +745,14 @@ func save_data() -> void:
 	cf.set_value("settings", "music_on", music_on)
 	cf.set_value("settings", "auto_aim", auto_aim)
 	cf.set_value("settings", "low_quality", low_quality)
+	cf.set_value("settings", "sfx_vol", sfx_vol)
+	cf.set_value("settings", "music_vol", music_vol)
+	cf.set_value("settings", "left_hand", left_hand)
+	cf.set_value("settings", "stick_scale", stick_scale)
+	cf.set_value("settings", "colorblind", colorblind)
+	cf.set_value("settings", "screen_shake", screen_shake)
+	cf.set_value("settings", "reduce_flash", reduce_flash)
+	cf.set_value("settings", "big_text", big_text)
 	cf.set_value("settings", "difficulty", difficulty)
 	cf.set_value("settings", "mode", mode)
 	cf.set_value("settings", "map_id", map_id)
@@ -714,6 +765,7 @@ func save_data() -> void:
 	cf.set_value("progress", "gift_date", gift_date)
 	cf.set_value("progress", "stats", JSON.stringify(stats))
 	cf.set_value("progress", "favorites", JSON.stringify(favorites))
+	cf.set_value("progress", "tut_seen", JSON.stringify(tut_seen))
 	cf.set_value("progress", "mastery", JSON.stringify(mastery))
 	cf.set_value("progress", "skins_owned", JSON.stringify(skins_owned))
 	cf.set_value("progress", "skin_sel", JSON.stringify(skin_sel))
@@ -737,6 +789,14 @@ func load_data() -> void:
 	music_on = bool(cf.get_value("settings", "music_on", true))
 	auto_aim = bool(cf.get_value("settings", "auto_aim", true))
 	low_quality = bool(cf.get_value("settings", "low_quality", false))
+	sfx_vol = clampf(float(cf.get_value("settings", "sfx_vol", 1.0)), 0.0, 1.0)
+	music_vol = clampf(float(cf.get_value("settings", "music_vol", 1.0)), 0.0, 1.0)
+	left_hand = bool(cf.get_value("settings", "left_hand", false))
+	stick_scale = clampf(float(cf.get_value("settings", "stick_scale", 1.0)), 0.8, 1.3)
+	colorblind = bool(cf.get_value("settings", "colorblind", false))
+	screen_shake = bool(cf.get_value("settings", "screen_shake", true))
+	reduce_flash = bool(cf.get_value("settings", "reduce_flash", false))
+	big_text = bool(cf.get_value("settings", "big_text", false))
 	var df = str(cf.get_value("settings", "difficulty", "normal"))
 	difficulty = df if DIFFS.has(df) else "normal"
 	var md = str(cf.get_value("settings", "mode", "solo"))
@@ -759,6 +819,15 @@ func load_data() -> void:
 			quests.append({"k": str(q.get("k", "play")), "text": str(q["text"]), "goal": int(q["goal"]),
 				"prog": int(q["prog"]), "coins": int(q.get("coins", 40)), "xp": int(q.get("xp", 40)),
 				"claimed": bool(q.get("claimed", false))})
+			if q.has("skin"):
+				quests[quests.size() - 1]["bid"] = str(q.get("bid", ""))
+				quests[quests.size() - 1]["skin"] = str(q["skin"])
+				quests[quests.size() - 1]["skin_name"] = str(q.get("skin_name", "Skin"))
+	var tsn = _parse(cf.get_value("progress", "tut_seen", "{}"), {})
+	tut_seen = {}
+	if typeof(tsn) == TYPE_DICTIONARY:
+		for k in tsn:
+			tut_seen[str(k)] = true
 	var fv = _parse(cf.get_value("progress", "favorites", "[]"), [])
 	favorites = []
 	for x in fv:

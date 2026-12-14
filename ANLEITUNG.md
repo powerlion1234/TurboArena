@@ -89,6 +89,9 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 - Ausprobieren: Knopf auf der Brawler-Seite startet das Trainingsgelände (Übungspuppen heilen sich, unendlich Munition und Super, kein Gas; Pause beendet). Funktioniert auch für noch gesperrte Brawler.
 - Statussymbole über den Kämpfern (verlangsamt, markiert, unsichtbar, festgesetzt, verbunden, verstärkt) und Statistik nach dem Match (Schaden, Eingesteckt, Supers).
 - Test: `TEST=training`.
-- Noch nicht umgesetzt: Match-Intro, Tutorials, erweiterte Einstellungen, Skin-Quests/Events, Bots greifen Attrappen nicht an, kein neues Bot-Teamspiel, zerstörbare Schwachwände für Rivet.
+- Match-Intro (Trio, Rolle, Gegner), Tipps im Spiel (einmalig, in den Einstellungen unter "Zugang" zurücksetzbar), Einstellungen mit Reitern Steuerung (Auto-Zielen, Linkshänder, Tastengröße), Audio (Regler), Grafik (niedrig, Wackeln), Zugang (Farbenblind Blau/Gelb, weniger Blitze, große Schrift).
+- Skin-Quest: täglich eine vierte Quest ("Spiele 3 Matches mit X") schaltet den Episch-Skin frei.
+- Einschlag-Effekte je Geschossart (schwer, Schnitt, Spritzer, Wolke, Funken), Schwachwände (Orange gestreift): nur Rivets Ladung zerstört sie. Bots greifen gegnerische Köder an.
+- Noch nicht umgesetzt: Events (nur Matches, Quests und Münzen), eigenes Bot-Teamspiel, komplett neues Menü-Design, Test auf echtem Gerät.
 
 - Animationen: Atmen und Umschauen im Stand, Laufzyklus, Nahkampf-Schwung, Super-Pose (Arme hoch), Trefferreaktion, Betäubt-Wackeln, Tod (nach hinten kippen), Spawn-Pop, Sieg-/Niederlagenpose.

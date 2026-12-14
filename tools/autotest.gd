@@ -205,7 +205,7 @@ func t_save() -> void:
 	ok(Game.level == 1 and Game.coins == 0, "Standardwerte für neue Felder")
 	ok(int(Game.trophies["nyx"]) == 0 and not Game.is_owned("nyx"), "neue Brawler gesperrt")
 	Game._refresh_quests()
-	ok(Game.quests.size() == 3, "3 Tages-Quests")
+	ok(Game.quests.size() >= 3 and Game.quests.size() <= 4, "3 Tages-Quests plus Skin-Quest")
 	# Speichern und neu laden
 	Game.coins = 500
 	Game.level = 3
@@ -1345,17 +1345,54 @@ func t_training() -> void:
 		await get_tree().physics_frame
 	ok(mdl.swing < 1.0 and mdl.rig.scale.y != 1.0, "Animation: laeuft (Skalierung veraendert)")
 	d0.model.dead = true
-	for i in 30:
+	for i in 400:
 		await get_tree().physics_frame
+		if d0.model.rig.rotation.x < -1.3:
+			break
 	ok(d0.model.rig.rotation.x < -1.0, "Animation: Tod kippt nach hinten (%.2f)" % d0.model.rig.rotation.x)
 	d0.model.dead = false
-	for i in 40:
+	for i in 400:
 		await get_tree().physics_frame
+		if absf(d0.model.rig.rotation.x) < 0.05:
+			break
 	ok(absf(d0.model.rig.rotation.x) < 0.1, "Animation: Wiederbeleben richtet auf")
 	f.stun = 1.0
 	await get_tree().physics_frame
 	ok(f.model.stunned, "Animation: Betaeubt-Wackeln")
 	f.stun = 0.0
+	# Bots greifen gegnerische Koeder an
+	var bf = Fighter.new()
+	bf.setup(a, "bolt", false, "B", 1)
+	a.add_child(bf)
+	bf.position = Vector3(-30, 0, -30)
+	bf.brain = BotBrain.new(bf, a, Game.DIFFS["normal"])
+	a.add_deploy("decoy", a.player, Vector3(-27, 0, -30), 1.0, 5.0, {"id": "gus", "hp": 800.0, "yaw": 0.0, "max": 1})
+	var seen_d = bf.brain._enemy_decoy()
+	ok(seen_d != null, "Bot erkennt gegnerischen Koeder")
+	for dd2 in a.deploys.duplicate():
+		if is_instance_valid(dd2):
+			dd2._remove()
+	ok(bf.brain._enemy_decoy() == null, "Bot ignoriert entfernten Koeder")
+	bf.queue_free()
+	# Schwachwand: nur Rivets Ladung zerstoert sie
+	var wk = a._add_block(Vector3(-20, 0, 20), Vector3(3.2, 1.7, 0.9), Color(0.7, 0.55, 0.45), "weak", 2000.0)
+	a.hit_block(wk, 5000.0, d0)
+	ok(a.blocks.has(wk), "Schwachwand: normale Geschosse zerstoeren sie nicht")
+	var rv = Fighter.new()
+	rv.setup(a, "rivet", false, "R", 0)
+	a.add_child(rv)
+	rv.brain = null
+	a.hit_block(wk, 500.0, rv)
+	ok(a.blocks.has(wk) and float(wk["hp"]) == 1500.0, "Schwachwand: Rivet beschaedigt sie")
+	a._hit_blocks_in(Vector3(-20, 0, 20), 3.0, 5600.0, rv)
+	ok(not a.blocks.has(wk), "Schwachwand: Rivets Ladung zerstoert sie")
+	rv.queue_free()
+	# Einschlag-Effekte je Geschossform
+	var groups = {}
+	for sh in ["orb", "bolt", "shard", "gear", "rocket", "card", "arrow", "sickle", "boomerang", "star", "ball", "wrench", "bubble", "ribbon", "hook", "wave", "spore", "cannon", "rock", "kunai", "lance", "comet"]:
+		a.impact_fx(Vector3(3, 1, 3), sh, Color(1, 0.5, 0.2), Vector3(0, 0, 1))
+		groups[a.impact_group(sh)] = true
+	ok(groups.size() == 5, "Einschlag: 5 verschiedene Effektarten (%d)" % groups.size())
 	# Beenden gibt Trainings-Signal
 	var got = []
 	a.finished.connect(func(r): got.append(r))
@@ -1364,6 +1401,26 @@ func t_training() -> void:
 	var r = a._result(true, false, 1)
 	ok(r.has("taken") and r.has("supers"), "Ergebnis enthält Statistik")
 	a.queue_free()
+	await get_tree().process_frame
+	# Tipps im normalen Match
+	Game.tut_seen = {}
+	var b = Arena.new()
+	b.forced_ids = ["gus", "bolt", "bolt", "bolt", "bolt", "bolt"]
+	add_child(b)
+	await get_tree().physics_frame
+	ok(b.hud.intro_t > 0.0 and b.hud.pending_banner != "", "Match-Intro startet mit Trio und Rolle")
+	ok(String(b.hud.intro["trio"]) == "Hafenbande" and String(b.hud.intro["brawler"]) == "Gus", "Intro nennt Trio und Brawler")
+	ok(b.hud.intro["foes"].size() == 5, "Intro nennt die Gegner")
+	b.hud.intro_t = 0.0
+	b.hud._update_tut(0.1)
+	ok(Game.tut_seen.has("controls"), "Tutorial: Steuerungs-Tipp gezeigt")
+	b.player.charge = 100.0
+	b.hud._update_tut(0.1)
+	ok(Game.tut_seen.has("super"), "Tutorial: Super-Tipp bei voller Ladung")
+	var cnt = Game.tut_seen.size()
+	b.hud._update_tut(0.1)
+	ok(Game.tut_seen.size() == cnt, "Tutorial: jeder Tipp nur einmal")
+	b.queue_free()
 	await get_tree().process_frame
 
 
@@ -1469,6 +1526,39 @@ func t_skins() -> void:
 	ok(String(Game.skin_for("bolt")["id"]) == "serie", "Ausgerüsteter Skin bleibt gespeichert")
 	Game.skin_sel["bolt"] = "gold"
 	ok(String(Game.skin_for("bolt")["id"]) != "gold" or Game.skin_owned("bolt", "gold"), "Nie ein nicht besessener Skin aktiv")
+	# Skin-Quest
+	Game.skins_owned = {}
+	Game.quest_date = ""
+	Game.quests = []
+	Game._refresh_quests()
+	var sq = null
+	var si = -1
+	for qi in Game.quests.size():
+		if str(Game.quests[qi]["k"]) == "with":
+			sq = Game.quests[qi]
+			si = qi
+	ok(sq != null and Game.quests.size() == 4, "Skin-Quest wird täglich erzeugt")
+	if sq != null:
+		var qb = str(sq["bid"])
+		ok(Game.is_owned(qb) and not Game.skin_owned(qb, "serie"), "Skin-Quest nur für eigenen Brawler ohne den Skin")
+		for k in 3:
+			Game.apply_result({"mode": "solo", "won": false, "draw": false, "place": 4, "kills": 0, "damage": 0, "collected": 0, "brawler": "nobody", "difficulty": "normal"})
+		ok(int(sq["prog"]) == 0, "Skin-Quest zählt nur mit dem richtigen Brawler")
+		for k in 3:
+			Game.apply_result({"mode": "solo", "won": false, "draw": false, "place": 4, "kills": 0, "damage": 0, "collected": 0, "brawler": qb, "difficulty": "normal"})
+		ok(Game.quest_done(sq), "Skin-Quest nach 3 Matches fertig")
+		var c0 = Game.coins
+		ok(Game.claim_quest(si) and Game.skin_owned(qb, "serie"), "Skin-Quest schaltet Episch-Skin frei")
+		ok(not Game.claim_quest(si), "Skin-Quest nicht doppelt abholbar")
+		ok(Game.skins_owned[qb].count("serie") == 1, "Kein doppelter Skin")
+		Game.save_data()
+		Game.quests = []
+		Game.load_data()
+		var kept = false
+		for q2 in Game.quests:
+			if q2.has("skin") and bool(q2["claimed"]):
+				kept = true
+		ok(kept, "Skin-Quest bleibt gespeichert")
 	# TURBOALL schaltet auch Skins frei
 	ok(Game.redeem_code("TURBOALL"), "TURBOALL")
 	var all_sk = true

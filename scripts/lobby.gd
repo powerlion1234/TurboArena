@@ -965,7 +965,10 @@ func _quest_row(i: int) -> PanelContainer:
 	var pb = Style.pbar(Color(0.45, 0.95, 0.5), 18)
 	pb.value = float(q["prog"]) / float(q["goal"])
 	v.add_child(pb)
-	v.add_child(_label("%d / %d   |   +%d Münzen, +%d XP" % [int(q["prog"]), int(q["goal"]), int(q["coins"]), int(q["xp"])], 16, Color(1.0, 0.9, 0.5), 4))
+	var rew = "+%d Münzen, +%d XP" % [int(q["coins"]), int(q["xp"])]
+	if q.has("skin"):
+		rew = "Skin: %s (Episch), +%d XP" % [String(q.get("skin_name", "Skin")), int(q["xp"])]
+	v.add_child(_label("%d / %d   |   %s" % [int(q["prog"]), int(q["goal"]), rew], 16, Color(1.0, 0.9, 0.5), 4))
 	if bool(q["claimed"]):
 		h.add_child(_disabled_btn("Erledigt", 22, Vector2(200, 60)))
 	elif Game.quest_done(q):
@@ -983,6 +986,8 @@ func _claim_quest(i: int) -> void:
 	if Game.claim_quest(i):
 		Sfx.play("win")
 		var txt = "+%d Münzen, +%d XP" % [c, x]
+		if q.has("skin"):
+			txt = "Skin freigeschaltet: %s" % String(q.get("skin_name", ""))
 		if Game.level > lv:
 			txt += "  -  LEVEL %d!" % Game.level
 		_toast(txt)

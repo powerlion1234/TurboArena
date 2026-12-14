@@ -5,6 +5,17 @@ extends ColorRect
 signal closed
 signal redeemed
 
+const TABS = ["Steuerung", "Audio", "Grafik", "Zugang"]
+const KEYS = {
+	"Steuerung": ["auto_aim", "left_hand", "stick_scale"],
+	"Audio": ["sound_on", "music_on", "sfx_vol", "music_vol"],
+	"Grafik": ["low_quality", "screen_shake"],
+	"Zugang": ["colorblind", "reduce_flash", "big_text", "tut_reset"],
+}
+var tab_btns = {}
+var tab_boxes = {}
+var labels = {}
+var sliders = {}
 var btns = {}
 var dev_code = false
 var code_edit = null
@@ -27,11 +38,40 @@ func _ready() -> void:
 	var h = Style.label("EINSTELLUNGEN", 40, Color(1.0, 0.85, 0.2), 10)
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(h)
-	for key in ["sound_on", "music_on", "auto_aim", "low_quality"]:
-		var b = Style.button("", Color(0.3, 0.35, 0.75), 28, Vector2(460, 66))
-		b.pressed.connect(_toggle.bind(key))
-		v.add_child(b)
-		btns[key] = b
+	var tabs = HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	v.add_child(tabs)
+	for tn in TABS:
+		var tb = Style.button(tn, Color(0.3, 0.35, 0.75), 20, Vector2(112, 46))
+		tb.pressed.connect(_show_tab.bind(tn))
+		tabs.add_child(tb)
+		tab_btns[tn] = tb
+	for tn in TABS:
+		var box = VBoxContainer.new()
+		box.add_theme_constant_override("separation", 8)
+		box.custom_minimum_size = Vector2(460, 300)
+		v.add_child(box)
+		tab_boxes[tn] = box
+		for key in KEYS[tn]:
+			if key == "sfx_vol" or key == "music_vol":
+				var lb = Style.label("", 22, Color.WHITE, 5)
+				box.add_child(lb)
+				labels[key] = lb
+				var sl = HSlider.new()
+				sl.min_value = 0.0
+				sl.max_value = 1.0
+				sl.step = 0.05
+				sl.custom_minimum_size = Vector2(460, 40)
+				sl.value = float(Game.get(key))
+				sl.value_changed.connect(_slide.bind(key))
+				box.add_child(sl)
+				sliders[key] = sl
+			else:
+				var bt = Style.button("", Color(0.3, 0.35, 0.75), 24, Vector2(460, 56))
+				bt.pressed.connect(_toggle.bind(key))
+				box.add_child(bt)
+				btns[key] = bt
+	_show_tab("Steuerung")
 	if dev_code:
 		var row = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
@@ -54,9 +94,42 @@ func _ready() -> void:
 	refresh()
 
 
+func _show_tab(tn: String) -> void:
+	for k in tab_boxes:
+		tab_boxes[k].visible = (k == tn)
+		tab_btns[k].modulate = Color(1, 1, 1) if k == tn else Color(0.7, 0.7, 0.8)
+	Sfx.play("click")
+
+
+func _slide(val: float, key: String) -> void:
+	Game.set(key, val)
+	Game.save_data()
+	if key == "music_vol":
+		Sfx.apply_music_vol()
+	refresh()
+
+
 func _text(key: String) -> String:
-	var on = bool(Game.get(key))
+	var on = bool(Game.get(key)) if typeof(Game.get(key)) == TYPE_BOOL else false
 	match key:
+		"tut_reset":
+			return "Tipps zurücksetzen (%d gesehen)" % Game.tut_seen.size()
+		"left_hand":
+			return "Linkshänder-Layout: " + ("AN" if on else "AUS")
+		"stick_scale":
+			return "Tastengröße: %d %%" % int(round(Game.stick_scale * 100.0))
+		"screen_shake":
+			return "Bildschirmwackeln: " + ("AN" if on else "AUS")
+		"colorblind":
+			return "Farbenblind-Modus (Blau/Gelb): " + ("AN" if on else "AUS")
+		"reduce_flash":
+			return "Weniger Blitze: " + ("AN" if on else "AUS")
+		"big_text":
+			return "Große Schrift im Spiel: " + ("AN" if on else "AUS")
+		"sfx_vol":
+			return "Effekte: %d %%" % int(round(Game.sfx_vol * 100.0))
+		"music_vol":
+			return "Musik: %d %%" % int(round(Game.music_vol * 100.0))
 		"sound_on":
 			return "Soundeffekte: " + ("AN" if on else "AUS")
 		"music_on":
@@ -71,9 +144,29 @@ func _text(key: String) -> String:
 func refresh() -> void:
 	for key in btns:
 		btns[key].text = _text(key)
+	for key in labels:
+		labels[key].text = _text(key)
+		sliders[key].set_value_no_signal(float(Game.get(key)))
 
 
 func _toggle(key: String) -> void:
+	if key == "tut_reset":
+		Game.tut_seen = {}
+		Game.save_data()
+		refresh()
+		Sfx.play("click")
+		return
+	if key == "stick_scale":
+		var steps = [0.8, 1.0, 1.15, 1.3]
+		var i = 0
+		for k in steps.size():
+			if absf(steps[k] - Game.stick_scale) < 0.03:
+				i = k
+		Game.stick_scale = steps[(i + 1) % steps.size()]
+		Game.save_data()
+		refresh()
+		Sfx.play("click")
+		return
 	Game.set(key, not bool(Game.get(key)))
 	Game.save_data()
 	if key == "music_on":
