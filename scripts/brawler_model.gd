@@ -150,6 +150,27 @@ func build(id: String) -> void:
 			_build_astra(c1, c2)
 		"sumi":
 			_build_sumi(c1, c2)
+	_trio_detail(id)
+
+
+# Trio-Erkennung: farbiger Bodenring, Schulterpolster und kleines Emblem-Juwel
+func _trio_detail(id: String) -> void:
+	var tk = Game.trio_of(id)
+	if tk == "":
+		return
+	var tc: Color = Game.TRIOS[tk]["color"]
+	var ring = Style.cylinder(0.78, 0.78, 0.04, tc, 0.03)
+	ring.position = Vector3(0, 0.02, 0)
+	add_child(ring)
+	var ring2 = Style.cylinder(0.56, 0.56, 0.05, tc.darkened(0.35), 0.0)
+	ring2.position = Vector3(0, 0.03, 0)
+	add_child(ring2)
+	for a in [arm_l, arm_r]:
+		if a != null:
+			var pad = Style.sphere(0.2, tc, 0.7, 0.035)
+			pad.position = Vector3(0, 0.02, 0)
+			pad.set_meta("trio", true)
+			a.add_child(pad)
 
 
 # leuchtende Teile: werden beim Treffer-Blitz nicht weiß

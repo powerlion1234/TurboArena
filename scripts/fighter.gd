@@ -150,13 +150,13 @@ func lane_width(psize: float) -> float:
 	return 2.0 * (BODY_R + psize)
 
 
-func attack_lanes(dir: Vector3) -> Array:
+func attack_lanes(dir: Vector3, dist: float = 0.0) -> Array:
 	dir = _norm_dir(dir)
 	var o = global_position
 	o.y = 0.0
 	var kind = atk_kind()
 	if kind == "lob":
-		return [{"o": o, "d": dir, "len": lob_range(), "w": 0.9}]
+		return [{"o": o, "d": dir, "len": clampf(dist if dist > 0.0 else lob_range(), 1.5, lob_range()), "w": 0.9}]
 	if kind == "boom":
 		var L = cur_range()
 		var side = Vector3(-dir.z, 0, dir.x) * float(data["boom_lat"])
@@ -206,9 +206,9 @@ func lob_land(dir: Vector3, dist: float) -> Vector3:
 	return c
 
 
-func attack_circle(dir: Vector3):
+func attack_circle(dir: Vector3, dist: float = 0.0):
 	if atk_kind() == "lob":
-		return {"c": lob_land(dir, 0.0), "r": float(data["lob"]["r"])}
+		return {"c": lob_land(dir, dist), "r": float(data["lob"]["r"])}
 	return null
 
 

@@ -507,6 +507,10 @@ func _check_lob(a: Arena, s: Fighter, id: String, dir: Vector3) -> void:
 	ok(circ != null and absf(float(circ["r"]) - float(lb["r"])) < 0.01, "%s: Landekreis = Wirkradius" % id)
 	var c = Vector3(circ["c"])
 	ok(absf(c.length() - s.lob_range()) < 0.05, "%s: Landepunkt am Ende der Bahn" % id)
+	var half = s.lob_range() * 0.5
+	var l2 = s.attack_lanes(dir, half)
+	var c2 = Vector3(s.attack_circle(dir, half)["c"])
+	ok(absf(float(l2[0]["len"]) - half) < 0.01 and absf(c2.length() - half) < 0.3, "%s: Wurfweite frei wählbar (Vorschau %.1f)" % [id, float(l2[0]["len"])])
 	var kind = String(lb["kind"])
 	var din = dummy(a, 1, c + Vector3(float(lb["r"]) * 0.4, 0, 0))
 	var dout = dummy(a, 1, c + Vector3(0, 0, float(lb["r"]) + 1.6))

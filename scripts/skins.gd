@@ -67,6 +67,8 @@ static func apply(m: BrawlerModel, skin: Dictionary) -> void:
 
 static func _recolor(n: Node, dh: float, ds: float, dv: float, gold: bool) -> void:
 	for c in n.get_children():
+		if c.has_meta("trio"):
+			continue
 		if c is MeshInstance3D and c.material_override is ShaderMaterial:
 			var mat: ShaderMaterial = c.material_override
 			var col = mat.get_shader_parameter("albedo")

@@ -61,6 +61,7 @@ var countdown = 0.0
 var atk_active = false
 var deploys = []
 var atk_dir = Vector3(0, 0, -1)
+var atk_dist = 0.0
 var sup_active = false
 var sup_dir = Vector3(0, 0, -1)
 var sup_dist = 0.0
@@ -1305,7 +1306,8 @@ func _release_mouse_super() -> void:
 func _fire_mouse_attack() -> void:
 	if not player.alive or frozen:
 		return
-	player.shoot(_mouse_attack_dir())
+	var md = _mouse_attack_dir()
+	player.shoot(md, _mouse_attack_dist())
 
 
 func _mouse_attack_dir() -> Vector3:
@@ -1316,6 +1318,32 @@ func _mouse_attack_dir() -> Vector3:
 		if d.length() > 0.05:
 			return d.normalized()
 	return player.face_dir
+
+
+# Wurf-Brawler: Entfernung bis zum Mauszeiger (0 = volle Reichweite)
+func _mouse_attack_dist() -> float:
+	if player.atk_kind() != "lob":
+		return 0.0
+	var hit = mouse_ground()
+	if hit != null:
+		var d = hit - player.global_position
+		d.y = 0.0
+		return d.length()
+	return 0.0
+
+
+# Touch: Wurfweite aus der Zugweite des Daumens (Antippen = Auto-Ziel oder volle Reichweite)
+func resolve_attack_dist(vec: Vector2, tapped: bool) -> float:
+	if player.atk_kind() != "lob":
+		return 0.0
+	if tapped:
+		var t = _auto_target(player) if Game.auto_aim else null
+		if t != null:
+			var off = t.global_position - player.global_position
+			off.y = 0.0
+			return off.length()
+		return 0.0
+	return clampf(vec.length(), 0.0, 1.0) * player.lob_range()
 
 
 func _mouse_super_aim() -> Array:
@@ -1363,7 +1391,7 @@ func resolve_super_aim(vec: Vector2, tapped: bool) -> Array:
 func _on_attack(vec: Vector2, tapped: bool) -> void:
 	if player == null or not player.alive or frozen:
 		return
-	player.shoot(resolve_attack_dir(vec, tapped))
+	player.shoot(resolve_attack_dir(vec, tapped), resolve_attack_dist(vec, tapped))
 
 
 func _on_super_released(vec: Vector2, tapped: bool, cancelled: bool) -> void:
@@ -1403,6 +1431,7 @@ func _update_aim() -> void:
 		if hud.atk_id != -1:
 			atk_active = true
 			atk_dir = resolve_attack_dir(hud.aim_vec, hud.aim_vec.length() < Hud.TAP_LIMIT)
+			atk_dist = resolve_attack_dist(hud.aim_vec, hud.aim_vec.length() < Hud.TAP_LIMIT)
 		if hud.sup_live:
 			sup_active = true
 			sup_cancel = hud.sup_cancel
@@ -1413,6 +1442,7 @@ func _update_aim() -> void:
 		if mouse_atk:
 			atk_active = true
 			atk_dir = _mouse_attack_dir()
+			atk_dist = _mouse_attack_dist()
 		if mouse_sup:
 			sup_active = true
 			var a2 = _mouse_super_aim()
@@ -1441,12 +1471,12 @@ func _update_preview() -> void:
 			rings.append(spec["ring"])
 		preview.show_shapes(lanes, circles, rings, player.super_color(), 0.26)
 	else:
-		for l in player.attack_lanes(atk_dir):
+		for l in player.attack_lanes(atk_dir, atk_dist):
 			if player.atk_kind() == "lob":
 				lanes.append(l)
 			else:
 				lanes.append(clip_lane(l))
-		var ac = player.attack_circle(atk_dir)
+		var ac = player.attack_circle(atk_dir, atk_dist)
 		if ac != null:
 			circles.append(ac)
 		preview.show_shapes(lanes, circles, rings, Color(player.data["proj_color"]).lerp(Color.WHITE, 0.35), 0.26)

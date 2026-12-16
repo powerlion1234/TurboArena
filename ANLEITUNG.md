@@ -102,4 +102,6 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 - Angriffs-Eigenheiten: Rocko Streuschuss (nah stärker), Mira Fernschuss (fern stärker), Brutus Betäubung, Bruno/Nyx Rückstoß, Dorn Dreierfeuerstoß, Flare Brandzone, Vex Hinterhalt (x1.5 aus Tarnung/Busch), Moss Verlangsamung, Pip Gift (Schaden über Zeit), Lumi Zielsuche, Kaz Markierung, Sumi Aufdecken, Morrow Kettenschaden, Gus Kanonenkugel (Flächenschaden über Wände), Riko durchschlagend. Nur Bolt hat einen reinen Standardschuss.
 - Die Brawler-Seite beschreibt Angriffsart und Extras. Neues Statussymbol: Gift/Brand (grüne Bombe).
 - Tests: `TEST=kits` (inkl. Angriffs-Eigenheiten), `TEST=geo` (Wandüberquerung).
-- Noch nicht umgesetzt: komplett neues Menü-Design, Test auf echtem Gerät; Sprungbogen und Effekte nicht visuell geprüft.
+- Redesign (erste Runde): Menü-Hintergrund, Scheiben und Podest in der Farbe des Trios; Brawler-Karten mit Seltenheits-Rahmen und Trio-getöntem Hintergrund, ausgewählte Karte weiß umrandet; weichere Schatten an Panels und Knöpfen; alle Figuren mit Trio-Bodenring und Trio-Schulterpolstern (Skins färben sie nicht um).
+- Noch nicht umgesetzt: eigenes Detail-Modell pro Brawler (Kleidung, Gesichter), neue Schrift, Test auf echtem Gerät; Sprungbogen und Effekte nicht visuell geprüft.
+- Werfer (Rivet, Pogo, Brine, Gus): Wurfweite frei wählbar, Daumen weiter ziehen = weiter werfen, Maus = bis zum Zeiger; Antippen = Auto-Ziel oder volle Reichweite.

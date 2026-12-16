@@ -12,7 +12,7 @@ const ROLES = ["Tank", "Assassine", "Schadensverursacher", "Scharfschütze", "Ar
 const RARITIES = ["Start", "Selten", "Episch", "Mythisch", "Legendär"]
 const STATES = ["Alle", "Freigeschaltet", "Gesperrt", "Favoriten"]
 const BLUE = Color(0.25, 0.32, 0.8)
-const PANEL = Color(0.12, 0.1, 0.4, 0.94)
+const PANEL = Color(0.07, 0.09, 0.27, 0.95)
 
 var world_root = null
 var pivot = null
@@ -65,6 +65,11 @@ var spin = 0.0
 var dragging = false
 
 
+var menu_env = null
+var halos: Array = []
+var floor_mat = null
+
+
 func _ready() -> void:
 	view_id = Game.selected
 	_build_3d()
@@ -86,6 +91,7 @@ func _build_3d() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.85, 0.85, 1.0)
 	env.ambient_light_energy = 0.8
+	menu_env = env
 	var we = WorldEnvironment.new()
 	we.environment = env
 	world_root.add_child(we)
@@ -102,6 +108,7 @@ func _build_3d() -> void:
 	cam_node = cam
 
 	var floor_disc = Style.cylinder(16.0, 16.0, 0.2, Color(0.22, 0.28, 0.74), 0.0)
+	floor_mat = floor_disc.material_override
 	floor_disc.position = Vector3(0, -0.1, -2.0)
 	world_root.add_child(floor_disc)
 	var ring = Style.cylinder(2.1, 2.1, 0.25, Color(0.1, 0.12, 0.4), 0.03)
@@ -111,6 +118,14 @@ func _build_3d() -> void:
 	podium_top.position = Vector3(0, 0.35, 0)
 	world_root.add_child(podium_top)
 
+	# Heiligenschein-Scheiben hinter dem Podest, Farbe = Trio des Brawlers
+	for hi in 3:
+		var hr = 3.4 + hi * 1.5
+		var hd = Style.cylinder(hr, hr, 0.05, Color(0.3, 0.4, 0.9), 0.0)
+		hd.rotation_degrees = Vector3(90, 0, 0)
+		hd.position = Vector3(0, 2.3, -3.2 - hi * 0.4)
+		world_root.add_child(hd)
+		halos.append(hd)
 	pivot = Node3D.new()
 	pivot.position = Vector3(0, 0.45, 0)
 	world_root.add_child(pivot)
@@ -165,6 +180,18 @@ func _make_portraits() -> void:
 		portrait_vps[id] = sv
 
 
+func _tint_world(id: String) -> void:
+	var tk = Game.trio_of(id)
+	var tc = Game.TRIOS[tk]["color"] if tk != "" else Color(0.4, 0.5, 0.9)
+	var bg = Color(0.05, 0.06, 0.2).lerp(tc, 0.32)
+	if menu_env != null:
+		menu_env.background_color = bg
+	for i in halos.size():
+		halos[i].material_override.set_shader_parameter("albedo", bg.lerp(tc, 0.18 + 0.12 * i).lightened(0.05 * i))
+	if floor_mat != null:
+		floor_mat.set_shader_parameter("albedo", bg.darkened(0.25))
+
+
 func _model_scale() -> float:
 	return 0.85 if page == "brawler" else 1.25
 
@@ -186,6 +213,7 @@ func _show_model(id: String) -> void:
 	sel_tween = create_tween()
 	sel_tween.tween_property(model, "scale", Vector3.ONE * _model_scale(), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	podium_top.material_override.set_shader_parameter("albedo", Game.BRAWLERS[id]["accent"])
+	_tint_world(id)
 
 
 # ---------------- UI-Gerüst ----------------
@@ -563,6 +591,18 @@ func _card(id: String, msize: Vector2, selected: bool, show_trophies: bool = tru
 	elif not owned:
 		col = Color(0.26, 0.26, 0.38)
 	var b = Style.button("", col, 20, msize)
+	if not selected:
+		var tk = Game.trio_of(id)
+		var tc = Game.TRIOS[tk]["color"] if tk != "" else Color(0.3, 0.35, 0.75)
+		var bgc = Color(0.1, 0.12, 0.3).lerp(tc, 0.35) if owned else Color(0.16, 0.16, 0.24)
+		var rc = Game.rarity_color(id) if owned else Color(0.4, 0.4, 0.5)
+		b.add_theme_stylebox_override("normal", Style.card_sb(bgc, rc))
+		b.add_theme_stylebox_override("hover", Style.card_sb(bgc.lightened(0.12), rc))
+		b.add_theme_stylebox_override("pressed", Style.card_sb(bgc.darkened(0.15), rc, true))
+	else:
+		var sbs = Style.card_sb(Color(1.0, 0.72, 0.1), Color(1, 1, 1))
+		b.add_theme_stylebox_override("normal", sbs)
+		b.add_theme_stylebox_override("hover", sbs)
 	var v = VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE

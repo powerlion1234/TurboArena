@@ -98,6 +98,10 @@ static func sb(color: Color, pressed: bool = false) -> StyleBoxFlat:
 	s.border_color = OUTLINE
 	s.set_border_width_all(5)
 	s.border_width_bottom = 6 if pressed else 12
+	s.shadow_color = Color(0, 0, 0, 0.35)
+	s.shadow_size = 6
+	s.shadow_offset = Vector2(0, 4)
+	s.border_blend = false
 	s.content_margin_left = 18
 	s.content_margin_right = 18
 	s.content_margin_top = 10
@@ -110,8 +114,21 @@ static func panel(color: Color, radius: int = 22) -> StyleBoxFlat:
 	s.bg_color = color
 	s.set_corner_radius_all(radius)
 	s.border_color = OUTLINE
-	s.set_border_width_all(5)
+	s.set_border_width_all(4)
 	s.set_content_margin_all(16)
+	s.shadow_color = Color(0, 0, 0, 0.4)
+	s.shadow_size = 10
+	s.shadow_offset = Vector2(0, 5)
+	return s
+
+
+# Karte mit Rahmenfarbe (Seltenheit) und getöntem Hintergrund (Trio)
+static func card_sb(bg: Color, border: Color, pressed: bool = false) -> StyleBoxFlat:
+	var s = sb(bg, pressed)
+	s.border_color = border
+	s.set_border_width_all(6)
+	s.border_width_bottom = 8 if pressed else 12
+	s.set_corner_radius_all(20)
 	return s
 
 
