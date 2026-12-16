@@ -37,7 +37,7 @@ func is_enemy_of(f) -> bool:
 func _ready() -> void:
 	var col: Color = p.get("col", Color(1, 1, 1))
 	match kind:
-		"trap", "shell", "charge", "pad", "watch", "trail", "wind", "line":
+		"trap", "shell", "charge", "pad", "watch", "trail", "wind", "line", "burn":
 			vis = Node3D.new()
 			add_child(vis)
 			var ring = Style.cylinder(radius, radius, 0.05, Color(col.r, col.g, col.b), 0.0)
@@ -61,6 +61,14 @@ func _ready() -> void:
 					var lid = Style.sphere(0.55, col, 0.4, 0.03)
 					lid.position.y = 0.5
 					vis.add_child(lid)
+				"burn":
+					for i in 6:
+						var fl = Style.cylinder(0.0, 0.3, 0.9, Color(1.0, 0.55 + 0.08 * float(i % 3), 0.15), 0.0)
+						fl.material_override.set_shader_parameter("flash", 0.5)
+						var ang = TAU * float(i) / 6.0
+						fl.position = Vector3(cos(ang), 0.45, sin(ang)) * radius * 0.55
+						fl.set_meta("burn_i", i)
+						vis.add_child(fl)
 				"charge":
 					vis.add_child(_top(Style.box(Vector3(0.7, 0.5, 0.7), Color(0.7, 0.2, 0.2), 0.04), 0.3))
 					vis.add_child(_top(Style.cylinder(0.08, 0.08, 0.5, Color(1, 0.85, 0.3), 0.0), 0.7))
@@ -126,6 +134,10 @@ func _physics_process(delta: float) -> void:
 				c.position.z += delta * 7.0
 				if c.position.z > float(p["len"]) * 0.5:
 					c.position.z -= float(p["len"])
+	if vis != null and kind == "burn":
+		for c in vis.get_children():
+			if c.has_meta("burn_i"):
+				c.scale = Vector3(1.0, 0.7 + 0.5 * absf(sin(age * 9.0 + float(c.get_meta("burn_i")))), 1.0)
 	if vis != null and kind == "watch":
 		vis.rotation.y += delta * 1.5
 	for f in arena.fighters:
@@ -137,6 +149,10 @@ func _physics_process(delta: float) -> void:
 			"trail":
 				if is_enemy_of(f) and off.length() < radius:
 					f.reveal_t = maxf(f.reveal_t, 0.35)
+			"burn":
+				if is_enemy_of(f) and off.length() < radius + Fighter.BODY_R * 0.5 and float(used.get(f, -9.0)) < age - 0.5:
+					used[f] = age
+					f.take_damage(float(p["dps"]) * 0.5, owner_f)
 			"watch":
 				if is_enemy_of(f) and off.length() < radius:
 					f.reveal_t = maxf(f.reveal_t, 0.35)
@@ -149,7 +165,7 @@ func _physics_process(delta: float) -> void:
 				if f.team == owner_f.team and off.length() < radius and float(used.get(f, -9.0)) < age - 1.5 and f.dash == null:
 					used[f] = age
 					var d = Vector3(p["dir"])
-					f.dash = {"dir": d, "left": float(p["dist"]), "speed": 24.0, "w": 0.0, "dmg": 0.0, "stun": 0.0, "hit": []}
+					f.dash = {"dir": d, "left": float(p["dist"]), "total": float(p["dist"]), "speed": 24.0, "w": 0.0, "dmg": 0.0, "stun": 0.0, "hit": [], "hop": true}
 					arena.burst(global_position + Vector3(0, 0.5, 0), Color(0.5, 1.0, 0.7), 8, 4.0)
 			"wind":
 				var d2 = Vector3(p["dir"])

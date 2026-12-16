@@ -27,6 +27,25 @@ var trail_zone = false
 var trail_acc = 0.0
 var spin_node = null
 var spin_rate = 0.0
+var fx = {}
+var finished = false
+
+
+func cur_psize() -> float:
+	var g = float(fx.get("grow", 1.0))
+	if g == 1.0:
+		return psize
+	return psize * (1.0 + (g - 1.0) * clampf(traveled / maxf(max_dist, 0.1), 0.0, 1.0))
+
+
+func _finish() -> void:
+	if finished:
+		return
+	finished = true
+	if fx.has("zone") and arena != null:
+		var z = fx["zone"]
+		arena.add_zone("burn", owner_f, Vector3(position.x, 0, position.z), float(z["r"]), float(z["life"]), {"col": col, "dps": float(z["dps"])})
+	queue_free()
 
 
 func setup(p_arena, p_owner, pos: Vector3, d: Vector3, spd: float, dm: float, dist: float, prc: bool, c: Color, sz: float) -> void:
@@ -286,6 +305,11 @@ func _physics_process(delta: float) -> void:
 	var tm = get_node_or_null("Node3D/TeamMark")
 	if tm != null and tm.has_meta("spin"):
 		tm.rotation.y += float(tm.get_meta("spin")) * delta
+	if fx.has("homing"):
+		_home(delta)
+	if fx.has("grow") and spin_node != null:
+		var gs = cur_psize() / psize
+		spin_node.get_parent().scale = Vector3(gs, gs, gs)
 	var step = dir * speed * delta
 	var n = maxi(1, int(ceil(step.length() / 0.4)))
 	var sub = step / float(n)
@@ -311,7 +335,7 @@ func _physics_process(delta: float) -> void:
 				else:
 					dir.z = -dir.z
 				if arena.block_at(position + dir * 0.3) != null:
-					queue_free()
+					_finish()
 					return
 				hit_list.clear()
 				sub = dir * sub.length()
@@ -322,24 +346,24 @@ func _physics_process(delta: float) -> void:
 				position = prev
 				_boom_turn()
 				return
-			queue_free()
+			_finish()
 			return
 		for dd in arena.deploys:
 			if dd.kind == "decoy" and not dd.done and owner_f != null and dd.owner_f.team != owner_f.team:
 				var ox = dd.global_position.x - position.x
 				var oz = dd.global_position.z - position.z
-				if sqrt(ox * ox + oz * oz) < Fighter.BODY_R + psize and not hit_list.has(dd):
+				if sqrt(ox * ox + oz * oz) < Fighter.BODY_R + cur_psize() and not hit_list.has(dd):
 					dd.hit_decoy(dmg)
 					hit_list.append(dd)
 					if not pierce:
-						queue_free()
+						_finish()
 						return
 		for f in arena.fighters:
 			if not f.alive or f == owner_f or hit_list.has(f):
 				continue
 			var dx = f.global_position.x - position.x
 			var dz = f.global_position.z - position.z
-			if sqrt(dx * dx + dz * dz) >= Fighter.BODY_R + psize:
+			if sqrt(dx * dx + dz * dz) >= Fighter.BODY_R + cur_psize():
 				continue
 			if owner_f != null and f.team == owner_f.team:
 				if ally_fx != "":
@@ -347,7 +371,9 @@ func _physics_process(delta: float) -> void:
 					hit_list.append(f)
 					arena.burst(position, Color(0.6, 1.0, 0.7), 6, 3.0)
 				continue
-			f.take_damage(dmg, owner_f)
+			var dm_now = dmg * (1.0 + float(fx.get("far", 0.0)) * clampf(traveled / maxf(max_dist, 0.1), 0.0, 1.0))
+			f.take_damage(dm_now, owner_f)
+			_apply_fx(f)
 			if pull > 0.0 and f.alive and owner_f != null and is_instance_valid(owner_f):
 				var to_o = owner_f.global_position - f.global_position
 				to_o.y = 0.0
@@ -357,7 +383,7 @@ func _physics_process(delta: float) -> void:
 			arena.impact_fx(position, shape, col, dir)
 			arena.sfx_at(position, "hit")
 			if not pierce:
-				queue_free()
+				_finish()
 				return
 		if boom_lat != 0.0:
 			if boom_phase == 0 and traveled >= max_dist:
@@ -373,7 +399,7 @@ func _physics_process(delta: float) -> void:
 					spin_node.get_parent().rotation.y = atan2(-dir.x, -dir.z)
 				continue
 		if traveled >= max_dist:
-			queue_free()
+			_finish()
 			return
 
 
@@ -387,3 +413,66 @@ func _boom_turn() -> void:
 	boom_shift = absf(boom_lat)
 	dir = side
 	hit_list.clear()
+
+
+func _home(delta: float) -> void:
+	if owner_f == null or not is_instance_valid(owner_f):
+		return
+	var best = null
+	var bd = 9.0
+	for e in arena.fighters:
+		if not e.alive or e.team == owner_f.team or hit_list.has(e) or not arena.can_see(owner_f, e):
+			continue
+		var v = e.global_position - position
+		v.y = 0.0
+		var dd = v.length()
+		if dd < bd and absf(dir.angle_to(v / maxf(dd, 0.01))) < deg_to_rad(70.0):
+			bd = dd
+			best = v / maxf(dd, 0.01)
+	if best == null:
+		return
+	var ang = dir.signed_angle_to(best, Vector3.UP)
+	var turn = clampf(ang, -float(fx["homing"]) * delta, float(fx["homing"]) * delta)
+	dir = dir.rotated(Vector3.UP, turn)
+	if spin_node != null:
+		spin_node.get_parent().rotation.y = atan2(-dir.x, -dir.z)
+
+
+# Treffereffekte der Geschossart (Verlangsamen, Betaeuben, Gift, Markieren, Kette ...)
+func _apply_fx(f) -> void:
+	if fx.is_empty() or not f.alive:
+		return
+	if fx.has("slow"):
+		f.apply_slow(float(fx["slow"][1]), float(fx["slow"][0]))
+	if fx.has("stun"):
+		f.stun = maxf(f.stun, float(fx["stun"]))
+	if fx.has("knock"):
+		f.knock = Vector3(dir.x, 0, dir.z).normalized() * sqrt(72.0 * float(fx["knock"]))
+	if fx.has("mark"):
+		f.mark_t = maxf(f.mark_t, float(fx["mark"]))
+	if fx.has("reveal"):
+		f.reveal_t = maxf(f.reveal_t, float(fx["reveal"]))
+	if fx.has("dot"):
+		f.dot_t = float(fx["dot"][1])
+		f.dot_dps = float(fx["dot"][0])
+		f.dot_src = owner_f
+		f.dot_acc = 0.0
+	if fx.has("chain") and not fx.has("chained"):
+		var ch = fx["chain"]
+		var best = null
+		var bd = float(ch["r"])
+		for e in arena.fighters:
+			if e == f or not e.alive or e.team == owner_f.team or hit_list.has(e):
+				continue
+			var dd = Vector2(e.global_position.x - f.global_position.x, e.global_position.z - f.global_position.z).length()
+			if dd < bd and arena.line_clear(f.global_position, e.global_position):
+				bd = dd
+				best = e
+		if best != null:
+			var cd = best.global_position - f.global_position
+			cd.y = 0.0
+			cd = cd.normalized()
+			var np = arena.spawn_projectile(owner_f, Vector3(f.global_position.x, position.y, f.global_position.z) + cd * 0.8, cd, speed, dmg * float(ch["mult"]), float(ch["r"]) + 1.0, false, col, psize)
+			np.shape = shape
+			np.fx = {"chained": true}
+			np.hit_list.append(f)

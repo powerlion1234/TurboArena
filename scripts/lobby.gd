@@ -690,6 +690,14 @@ func _super_info(id: String) -> String:
 			return "Kreis um dich, Radius %.1f, %.1f s" % [float(s["radius"]), float(s["dur"])]
 		"dash":
 			return "Sprint %.1f Felder, Breite %.1f" % [float(s["range"]), float(s["width"])]
+		"vault":
+			return "Sprung über Wände, %.0f Felder, trifft alle darunter" % float(s["range"])
+		"strike":
+			return "Teleport hinter Gegner (durch Wände), %.0f Felder" % float(s["range"])
+		"leap":
+			return "Sprung über Wände, Landekreis Radius %.1f, %.0f Felder" % [float(s["radius"]), float(s["range"])]
+		"tele":
+			return "Teleport durch Wände, %.0f Felder" % float(s["range"])
 		"bomb":
 			return "Zielkreis Radius %.1f, Wurfweite %.0f" % [float(s["radius"]), float(s["range"])]
 		"pull":
@@ -719,16 +727,77 @@ func _glyph_row(kind: String, text: String, col: Color, size: int = 18) -> HBoxC
 
 func attack_kind(id: String) -> String:
 	var d = Game.BRAWLERS[id]
-	if bool(d.get("melee", false)):
-		return "Nahkampf-Hieb (trifft sofort)"
-	if d.has("pull"):
-		return "Enterhaken (zieht Gegner %.1f Felder heran)" % float(d["pull"])
-	var n = int(d["count"])
-	if n > 1:
-		return "Fächer aus %d Schüssen (%d° Streuung)" % [n, int(d["spread"])]
-	if bool(d["pierce"]):
-		return "Durchschlagender Schuss"
-	return "Einzelschuss"
+	var out = ""
+	var ak = String(d.get("atk", "proj"))
+	if ak == "combo":
+		out = "Dreierkombo: zwei schnelle Hiebe, der dritte ist breit und stößt zurück"
+	elif bool(d.get("melee", false)):
+		out = "Nahkampf-Hieb (trifft sofort, nicht durch Wände)"
+	elif ak == "lob":
+		var lb = d["lob"]
+		match String(lb["kind"]):
+			"trap":
+				out = "Wirft Federfallen: bremsen Gegner stark"
+			"shell":
+				out = "Wirft Muscheln: halten Gegner fest"
+			"charge":
+				if float(lb["fuse"]) < 0.3:
+					out = "Kanonenkugel: Flächenschaden beim Aufprall, fliegt über Wände"
+				else:
+					out = "Wirft Sprengladungen: zünden nach %.0f s, sprengen Kisten" % float(lb["fuse"])
+			_:
+				out = "Wurf auf einen Zielpunkt"
+	elif ak == "boom":
+		out = "Bumerang: fliegt hin und auf versetzter Bahn zurück"
+	elif d.has("pull"):
+		out = "Enterhaken: zieht Gegner %.1f Felder heran" % float(d["pull"])
+	elif d.has("volley"):
+		out = "Serie aus %d Pfeilen nacheinander" % int(d["volley"])
+	elif int(d["count"]) > 1:
+		out = "Fächer aus %d Schüssen (%d° Streuung)" % [int(d["count"]), int(d["spread"])]
+	elif bool(d["pierce"]):
+		out = "Durchschlagender Schuss"
+	else:
+		out = "Einzelschuss"
+	var extra = []
+	if d.has("charge"):
+		extra.append("Aufladen: je länger gehalten, desto mehr Schaden")
+	if d.has("bounce"):
+		extra.append("Prallt an Wänden ab")
+	if bool(d.get("trail_zone", false)):
+		extra.append("Spur enttarnt Gegner")
+	if String(d.get("ally_fx", "")) == "heal":
+		extra.append("Heilt Verbündete im Flug")
+	if String(d.get("ally_fx", "")) == "mark":
+		extra.append("Stärkt Verbündete (+20% Schaden)")
+	if d.has("ambush"):
+		extra.append("+50% Schaden aus Tarnung oder Busch")
+	if bool(d["pierce"]) and ak == "proj" and (int(d["count"]) > 1):
+		extra.append("Durchschlägt Gegner")
+	var fx = d.get("fx", {})
+	if fx.has("far"):
+		extra.append("Mehr Schaden auf Distanz" if float(fx["far"]) > 0.0 else "Mehr Schaden aus der Nähe")
+	if fx.has("knock"):
+		extra.append("Stößt Gegner zurück")
+	if fx.has("slow"):
+		extra.append("Verlangsamt Gegner")
+	if fx.has("stun"):
+		extra.append("Betäubt kurz")
+	if fx.has("dot"):
+		extra.append("Gift: Schaden über 3 s")
+	if fx.has("mark"):
+		extra.append("Markiert das Ziel (+25% Schaden)")
+	if fx.has("reveal"):
+		extra.append("Enttarnt das Ziel")
+	if fx.has("chain"):
+		extra.append("Springt auf den nächsten Gegner")
+	if fx.has("zone"):
+		extra.append("Hinterlässt Flammen am Boden")
+	if fx.has("homing"):
+		extra.append("Orbs suchen sich Ziele")
+	if extra.size() > 0:
+		out += "\n" + ", ".join(extra)
+	return out
 
 
 func _refresh_detail() -> void:
@@ -922,7 +991,40 @@ func _claim_gift() -> void:
 		_refresh_all()
 
 
+func _event_card() -> PanelContainer:
+	var e = Game.event
+	var p = _panel(Color(0.55, 0.3, 0.12), 18)
+	var h = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	p.add_child(h)
+	var v = _vbox(4)
+	v.custom_minimum_size = Vector2(480, 0)
+	h.add_child(v)
+	var mname = String(Game.MODES[str(e["mode"])]["name"])
+	v.add_child(_label("WOCHEN-EVENT: %d Matches in %s" % [int(e["goal"]), mname], 20, Color.WHITE, 5))
+	var pb = Style.pbar(Color(1.0, 0.75, 0.2), 14)
+	pb.value = float(e["prog"]) / float(e["goal"])
+	v.add_child(pb)
+	var rew = "Legendär: %s" % String(e["name"]) if str(e["bid"]) != "" else "300 Münzen"
+	v.add_child(_label("%d / %d   |   %s, +100 XP" % [mini(int(e["prog"]), int(e["goal"])), int(e["goal"]), rew], 16, Color(1.0, 0.9, 0.5), 4))
+	if bool(e["claimed"]):
+		h.add_child(_disabled_btn("Erledigt", 22, Vector2(170, 48)))
+	elif Game.event_done():
+		h.add_child(_btn("Abholen", Color(0.2, 0.75, 0.3), 22, Vector2(170, 48), _claim_event))
+	else:
+		h.add_child(_disabled_btn("Läuft", 22, Vector2(170, 48)))
+	return p
+
+
+func _claim_event() -> void:
+	if Game.claim_event():
+		Sfx.play("win")
+		_toast("Event-Belohnung erhalten")
+		_refresh_all()
+
+
 func _refresh_quests() -> void:
+	Game._refresh_event()
 	_clear(quest_box)
 	var hb = HBoxContainer.new()
 	quest_box.add_child(hb)
@@ -930,9 +1032,15 @@ func _refresh_quests() -> void:
 	var hb2 = HBoxContainer.new()
 	hb2.add_theme_constant_override("separation", 20)
 	quest_box.add_child(hb2)
-	var qv = _vbox(10)
-	qv.custom_minimum_size = Vector2(760, 0)
-	hb2.add_child(qv)
+	var qv = _vbox(8)
+	qv.custom_minimum_size = Vector2(740, 0)
+	var qsc = ScrollContainer.new()
+	qsc.custom_minimum_size = Vector2(780, 405)
+	qsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	qsc.add_child(qv)
+	hb2.add_child(qsc)
+	if not Game.event.is_empty():
+		qv.add_child(_event_card())
 	for i in Game.quests.size():
 		qv.add_child(_quest_row(i))
 	var lp = _panel(Color(0.2, 0.18, 0.55), 18)
@@ -961,8 +1069,8 @@ func _quest_row(i: int) -> PanelContainer:
 	var v = _vbox(4)
 	v.custom_minimum_size = Vector2(480, 0)
 	h.add_child(v)
-	v.add_child(_label(q["text"], 24, Color.WHITE, 6))
-	var pb = Style.pbar(Color(0.45, 0.95, 0.5), 18)
+	v.add_child(_label(q["text"], 21, Color.WHITE, 5))
+	var pb = Style.pbar(Color(0.45, 0.95, 0.5), 14)
 	pb.value = float(q["prog"]) / float(q["goal"])
 	v.add_child(pb)
 	var rew = "+%d Münzen, +%d XP" % [int(q["coins"]), int(q["xp"])]
@@ -970,11 +1078,11 @@ func _quest_row(i: int) -> PanelContainer:
 		rew = "Skin: %s (Episch), +%d XP" % [String(q.get("skin_name", "Skin")), int(q["xp"])]
 	v.add_child(_label("%d / %d   |   %s" % [int(q["prog"]), int(q["goal"]), rew], 16, Color(1.0, 0.9, 0.5), 4))
 	if bool(q["claimed"]):
-		h.add_child(_disabled_btn("Erledigt", 22, Vector2(200, 60)))
+		h.add_child(_disabled_btn("Erledigt", 22, Vector2(170, 48)))
 	elif Game.quest_done(q):
-		h.add_child(_btn("Abholen", Color(0.2, 0.75, 0.3), 26, Vector2(200, 60), _claim_quest.bind(i)))
+		h.add_child(_btn("Abholen", Color(0.2, 0.75, 0.3), 22, Vector2(170, 48), _claim_quest.bind(i)))
 	else:
-		h.add_child(_disabled_btn("Läuft", 22, Vector2(200, 60)))
+		h.add_child(_disabled_btn("Läuft", 22, Vector2(170, 48)))
 	return p
 
 

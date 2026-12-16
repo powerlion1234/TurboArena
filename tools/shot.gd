@@ -72,7 +72,7 @@ func _snap(name: String) -> void:
 func _process(_delta: float) -> void:
 	frames += 1
 	if kind == "menu":
-		var order = ["brawler", "collection", "profile", "play", "settings"]
+		var order = ["brawler", "collection", "profile", "play", "quests", "settings"]
 		var i = frames / 20
 		if frames % 20 == 1 and i < order.size():
 			if order[i] == "settings":

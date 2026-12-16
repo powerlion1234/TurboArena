@@ -415,6 +415,8 @@ func status_list(f) -> Array:
 		out.append(["heart", Color(1.0, 0.5, 0.75)])
 	if f.buff_t > 0.0:
 		out.append(["dmg", Color(1.0, 0.65, 0.15)])
+	if f.dot_t > 0.0:
+		out.append(["bomb", Color(0.45, 0.8, 0.25)])
 	return out
 
 

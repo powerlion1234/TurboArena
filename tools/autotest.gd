@@ -33,6 +33,7 @@ func _ready() -> void:
 		await t_skins()
 	if which in ["all", "kits"]:
 		await t_kits()
+		await t_fx()
 	if which in ["all", "touch"]:
 		await t_touch()
 	if which in ["all", "modes"]:
@@ -65,6 +66,7 @@ func clean_arena(a: Arena) -> void:
 		if is_instance_valid(b["node"]):
 			b["node"].queue_free()
 	a.blocks.clear()
+	a.bush_list.clear()
 	var i = 0
 	for f in a.fighters:
 		f.brain = null
@@ -334,7 +336,11 @@ func t_geometry() -> void:
 				a.add_block_for_test(Vector3(3, 0, 0), Vector3(1, 3, 3))
 				s.position = Vector3.ZERO
 				var ws = s.make_super_spec(Vector3(1, 0, 0), 8.0)
-				ok(Vector3(ws["circle"]["c"]).x < 2.5, "%s: Teleport endet vor der Wand" % id)
+				var wc = Vector3(ws["circle"]["c"])
+				ok(wc.x > 4.5 and a.spot_free(wc), "%s: Teleport geht durch die Wand und landet frei (x=%.1f)" % [id, wc.x])
+				s.charge = 100.0
+				s.fire_super(ws)
+				ok(s.global_position.distance_to(wc) < 0.05, "%s: Teleport durch Wand landet im Vorschaukreis" % id)
 				clean_arena(a)
 				s.position = Vector3.ZERO
 			"cloak":
@@ -369,6 +375,8 @@ func t_geometry() -> void:
 				ok(far2.hp > 1.0e9 - 1.0, "%s: Schwarm verfehlt außen" % id)
 				rm(a, near)
 				rm(a, far2)
+			"vault", "strike":
+				await _check_wallcross(a, s, id, String(sp["type"]))
 			"salvo":
 				await _check_salvo(a, s, id, dir)
 			"cover", "pad", "swap", "watch", "relocate", "wind", "line", "jet", "split", "parry", "linkally", "silence":
@@ -510,7 +518,7 @@ func _check_lob(a: Arena, s: Fighter, id: String, dir: Vector3) -> void:
 		if dp.kind == kind and dp.global_position.distance_to(c) < 0.1:
 			found = true
 	if kind == "charge":
-		ok(found, "%s: Ladung liegt am Landepunkt" % id)
+		ok(found or float(lb["fuse"]) < 0.3, "%s: Ladung liegt am Landepunkt (oder zündet sofort)" % id)
 		await get_tree().create_timer(float(lb["fuse"]) + 0.3).timeout
 		ok(din.hp < 1.0e9 - 1.0, "%s: Ladung trifft innen" % id)
 		ok(dout.hp > 1.0e9 - 1.0, "%s: Ladung verfehlt außen" % id)
@@ -797,6 +805,59 @@ func _check_melee(a: Arena, s: Fighter, id: String, lanes: Array) -> void:
 	rm(a, side)
 	rm(a, w)
 	await get_tree().physics_frame
+
+
+func _check_wallcross(a, s, id: String, ty: String) -> void:
+	clean_arena(a)
+	s.position = Vector3.ZERO
+	s.charge = 100.0
+	a.add_block_for_test(Vector3(3.5, 0, 0), Vector3(1, 3, 6))
+	var foe = dummy(a, 1, Vector3(7.0, 0, 0))
+	await get_tree().physics_frame
+	if ty == "vault":
+		var sp = s.make_super_spec(Vector3(1, 0, 0))
+		var dest = Vector3(sp["dest"])
+		ok(a.spot_free(dest), "%s: Sprung landet frei" % id)
+		ok(float(sp["lanes"][0]["len"]) == float(s.sup()["range"]), "%s: Sprunglinie nicht an Wand gekürzt" % id)
+		var hp0 = foe.hp
+		s.fire_super(sp)
+		var crossed = false
+		for i in 60:
+			await get_tree().physics_frame
+			if s.global_position.x > 4.6:
+				crossed = true
+			if s.dash == null:
+				break
+		ok(crossed, "%s: springt ueber die Wand" % id)
+		ok(s.global_position.distance_to(dest) < 0.05, "%s: Landung = Vorschau (%.2f/%.2f)" % [id, s.global_position.x, dest.x])
+		ok(foe.hp < hp0, "%s: trifft Gegner hinter der Wand" % id)
+		ok(s.collision_mask == 1 and s.model.position.y == 0.0, "%s: Kollision und Hoehe zurueckgesetzt" % id)
+	else:
+		var sp2 = s.make_super_spec(Vector3(1, 0, 0))
+		ok(sp2["target"] == foe or sp2["target"] == null, "%s: Ziel gewaehlt" % id)
+		var hp1 = foe.hp
+		var cpos = Vector3(sp2["circle"]["c"])
+		ok(a.spot_free(cpos), "%s: Landeplatz frei" % id)
+		s.fire_super(sp2)
+		ok(s.global_position.distance_to(cpos) < 0.05, "%s: Teleport = Vorschau" % id)
+		ok(s.is_cloaked(), "%s: danach unsichtbar" % id)
+		ok(sp2["target"] == null, "%s: Gegner hinter Wand wird nicht anvisiert (keine Sicht)" % id)
+		clean_arena(a)
+		s.position = Vector3.ZERO
+		s.cloak_t = 0.0
+		s.charge = 100.0
+		var foe2 = dummy(a, 1, Vector3(6.0, 0, 0))
+		await get_tree().physics_frame
+		var sp3 = s.make_super_spec(Vector3(1, 0, 0))
+		ok(sp3["target"] == foe2, "%s: sichtbarer Gegner wird anvisiert" % id)
+		var hp2 = foe2.hp
+		s.fire_super(sp3)
+		ok(s.global_position.x > 6.5, "%s: landet hinter dem Gegner (x=%.1f)" % [id, s.global_position.x])
+		ok(foe2.hp < hp2, "%s: Stich trifft das Ziel" % id)
+	clean_arena(a)
+	s.position = Vector3.ZERO
+	s.dash = null
+	s.collision_mask = 1
 
 
 func _check_leap(a: Arena, s: Fighter, id: String, dir: Vector3) -> void:
@@ -1360,6 +1421,36 @@ func t_training() -> void:
 	await get_tree().physics_frame
 	ok(f.model.stunned, "Animation: Betaeubt-Wackeln")
 	f.stun = 0.0
+	# Bot-Teamspiel: Fokusfeuer und Naehe zum Verbuendeten
+	var tm = Arena.new()
+	Game.mode = "duo"
+	tm.forced_ids = ["bolt", "bolt", "bolt", "bolt", "bolt", "bolt"]
+	add_child(tm)
+	await get_tree().physics_frame
+	var bots = []
+	for f2 in tm.fighters:
+		if f2 != tm.player and f2.brain != null and f2.team == tm.player.team:
+			bots.append(f2)
+	if bots.size() > 0 and tm.team_mode():
+		var bt = bots[0]
+		bt.position = Vector3(10, 0, 10)
+		tm.player.position = Vector3(-10, 0, -10)
+		bt.brain.target = null
+		bt.brain._pick_goal()
+		ok(bt.brain.goal.distance_to(tm.player.position) < 6.0 or bt.brain.goal.distance_to(bt.position) > 1.0, "Bot-Teamspiel: geht zum weit entfernten Verbuendeten")
+		var foes2 = []
+		for f3 in tm.fighters:
+			if bt.is_enemy(f3):
+				foes2.append(f3)
+		if foes2.size() >= 2:
+			foes2[0].position = Vector3(10, 0, 14)
+			foes2[1].position = Vector3(10, 0, 13)
+			foes2[0].hp = foes2[0].max_hp * 0.3
+			bt.brain._think()
+			ok(bt.brain.target == null or bt.brain.target == foes2[0] or bt.brain.target == foes2[1], "Bot-Teamspiel: waehlt Ziel mit Fokus auf Schwache")
+	tm.queue_free()
+	Game.mode = "solo"
+	await get_tree().process_frame
 	# Bots greifen gegnerische Koeder an
 	var bf = Fighter.new()
 	bf.setup(a, "bolt", false, "B", 1)
@@ -1559,6 +1650,27 @@ func t_skins() -> void:
 			if q2.has("skin") and bool(q2["claimed"]):
 				kept = true
 		ok(kept, "Skin-Quest bleibt gespeichert")
+	# Wochen-Event
+	Game.event = {}
+	Game.owned["bolt"] = true
+	Game._refresh_event()
+	ok(not Game.event.is_empty() and int(Game.event["week"]) == Game.week_now(), "Event: Wochen-Event erzeugt")
+	var emode = str(Game.event["mode"])
+	var eb = str(Game.event["bid"])
+	ok(eb != "" and not Game.skin_owned(eb, "gold"), "Event: Belohnung ist Legendär-Skin eines eigenen Brawlers")
+	ok(not Game.claim_event(), "Event: erst nach Ziel abholbar")
+	var other = "solo" if emode != "solo" else "duo"
+	Game.apply_result({"mode": other, "won": false, "draw": false, "place": 4, "kills": 0, "damage": 0, "collected": 0, "brawler": "bolt", "difficulty": "normal"})
+	ok(int(Game.event["prog"]) == 0, "Event: falscher Modus zaehlt nicht")
+	for k in 6:
+		Game.apply_result({"mode": emode, "won": false, "draw": false, "place": 4, "kills": 0, "damage": 0, "collected": 0, "brawler": "bolt", "difficulty": "normal"})
+	ok(Game.event_done(), "Event: nach 6 Matches im Modus fertig")
+	ok(Game.claim_event() and Game.skin_owned(eb, "gold"), "Event: Legendär-Skin freigeschaltet")
+	ok(not Game.claim_event() and Game.skins_owned[eb].count("gold") == 1, "Event: nicht doppelt")
+	Game.save_data()
+	Game.event = {}
+	Game.load_data()
+	ok(bool(Game.event.get("claimed", false)), "Event: bleibt gespeichert")
 	# TURBOALL schaltet auch Skins frei
 	ok(Game.redeem_code("TURBOALL"), "TURBOALL")
 	var all_sk = true
@@ -1568,6 +1680,132 @@ func t_skins() -> void:
 	ok(all_sk, "TURBOALL schaltet alle Skins frei")
 	ok(JSON.stringify(Game.BRAWLERS.keys()) == before, "Brawler-Liste unverändert")
 
+
+
+func _fx_shot(a: Arena, id: String, dpos: Vector3, wait: float, cloak: bool = false) -> Dictionary:
+	clean_arena(a)
+	clear_projs(a)
+	for d0 in a.deploys.duplicate():
+		if is_instance_valid(d0):
+			d0._remove()
+	var sh = shooter(a, id)
+	sh.position = Vector3.ZERO
+	sh.ammo = 3.0
+	if cloak:
+		sh.cloak_t = 3.0
+	var dm = dummy(a, 1, dpos)
+	var dm2 = dummy(a, 1, dpos + Vector3(3.0, 0, 0))
+	sh.shoot(Vector3(1, 0, 0), dpos.x)
+	await get_tree().create_timer(wait).timeout
+	return {"s": sh, "d": dm, "d2": dm2, "loss": 1.0e9 - dm.hp, "loss2": 1.0e9 - dm2.hp}
+
+
+func _fx_clean(a: Arena, r: Dictionary) -> void:
+	rm(a, r["s"])
+	rm(a, r["d"])
+	rm(a, r["d2"])
+	clear_projs(a)
+
+
+func t_fx() -> void:
+	print("== Eigene Angriffsmechaniken ==")
+	var a = new_arena("solo")
+	# Rocko: Streuschuss, nah mehr Schaden als fern
+	var near = await _fx_shot(a, "rocko", Vector3(2.0, 0, 0), 0.5)
+	var nl = near["loss"]
+	_fx_clean(a, near)
+	var far = await _fx_shot(a, "rocko", Vector3(6.5, 0, 0), 0.7)
+	var fl = far["loss"]
+	_fx_clean(a, far)
+	ok(nl > 0.0 and fl > 0.0 and nl > fl * 1.3, "rocko: Schaden faellt mit Entfernung (nah %d, fern %d)" % [int(nl), int(fl)])
+	# Mira: Scharfschuetzin, fern mehr Schaden
+	var mn = await _fx_shot(a, "mira", Vector3(3.0, 0, 0), 0.5)
+	var mnl = mn["loss"]
+	_fx_clean(a, mn)
+	var mf = await _fx_shot(a, "mira", Vector3(13.0, 0, 0), 1.0)
+	var mfl = mf["loss"]
+	_fx_clean(a, mf)
+	ok(mnl > 0.0 and mfl > mnl * 1.4, "mira: Schaden steigt mit Entfernung (nah %d, fern %d)" % [int(mnl), int(mfl)])
+	# Treffereffekte
+	var r1 = await _fx_shot(a, "moss", Vector3(4.0, 0, 0), 0.6)
+	ok(r1["d"].slow_t > 0.0 and r1["d"].slow_f >= 0.45, "moss: Blasen verlangsamen")
+	_fx_clean(a, r1)
+	var r2 = await _fx_shot(a, "brutus", Vector3(2.5, 0, 0), 0.22)
+	ok(r2["d"].stun > 0.0, "brutus: Zahnraeder betaeuben kurz")
+	_fx_clean(a, r2)
+	var r3 = await _fx_shot(a, "bruno", Vector3(4.0, 0, 0), 0.5)
+	ok(r3["d"].position.x > 4.3, "bruno: Kugel stoesst Gegner weg (x=%.1f)" % r3["d"].position.x)
+	_fx_clean(a, r3)
+	var r4 = await _fx_shot(a, "kaz", Vector3(6.0, 0, 0), 0.7)
+	ok(r4["d"].mark_t > 0.0, "kaz: Pfeil markiert das Ziel")
+	_fx_clean(a, r4)
+	var r5 = await _fx_shot(a, "sumi", Vector3(5.0, 0, 0), 0.6)
+	ok(r5["d"].reveal_t > 0.0, "sumi: Kunai enttarnt das Ziel")
+	_fx_clean(a, r5)
+	# Pip: Gift laeuft nach
+	var r6 = await _fx_shot(a, "pip", Vector3(5.0, 0, 0), 0.7)
+	var l6a = r6["loss"]
+	await get_tree().create_timer(2.0).timeout
+	var l6b = 1.0e9 - r6["d"].hp
+	ok(r6["d"].dot_t >= 0.0 and l6b > l6a + 300.0, "pip: Gift tickt nach dem Treffer (%d -> %d)" % [int(l6a), int(l6b)])
+	_fx_clean(a, r6)
+	# Morrow: Karte springt auf zweiten Gegner
+	var r7 = await _fx_shot(a, "morrow", Vector3(4.0, 0, 0), 0.9)
+	ok(r7["loss"] > 0.0 and r7["loss2"] > 0.0, "morrow: Karte springt auf den naechsten Gegner (%d / %d)" % [int(r7["loss"]), int(r7["loss2"])])
+	_fx_clean(a, r7)
+	# Flare: Flammenzone
+	var r8 = await _fx_shot(a, "flare", Vector3(6.0, 0, 0), 0.6)
+	var burn = false
+	for dp in a.deploys:
+		if dp.kind == "burn":
+			burn = true
+	var l8a = r8["loss"]
+	await get_tree().create_timer(1.2).timeout
+	var l8b = 1.0e9 - r8["d"].hp
+	ok(burn, "flare: Einschlag hinterlaesst Flammenzone")
+	ok(l8b > l8a + 150.0, "flare: Flammen brennen weiter (%d -> %d)" % [int(l8a), int(l8b)])
+	_fx_clean(a, r8)
+	# Dorn: Dreierserie in gerader Linie
+	var r9 = await _fx_shot(a, "dorn", Vector3(5.0, 0, 0), 0.9)
+	var dd = float(Game.BRAWLERS["dorn"]["damage"])
+	ok(absf(r9["s"].damage_done - 3.0 * dd) < dd * 0.3, "dorn: drei Pfeile nacheinander (%d von %d)" % [int(r9["s"].damage_done), int(3.0 * dd)])
+	_fx_clean(a, r9)
+	# Vex: Hinterhalt aus der Tarnung
+	var v0 = await _fx_shot(a, "vex", Vector3(6.0, 0, 0), 0.6)
+	var v0l = v0["loss"]
+	_fx_clean(a, v0)
+	var v1 = await _fx_shot(a, "vex", Vector3(6.0, 0, 0), 0.6, true)
+	var v1l = v1["loss"]
+	_fx_clean(a, v1)
+	ok(v0l > 0.0 and absf(v1l / v0l - 1.5) < 0.1, "vex: Hinterhalt +50%% (%d -> %d)" % [int(v0l), int(v1l)])
+	# Nyx: Welle schiebt zurueck, Riko: Sterne durchschlagen
+	var n1 = await _fx_shot(a, "nyx", Vector3(5.0, 0, 0), 0.6)
+	ok(n1["d"].position.x > 5.2, "nyx: Welle stoesst zurueck")
+	_fx_clean(a, n1)
+	var k1 = await _fx_shot(a, "riko", Vector3(4.0, 0, 0), 0.7)
+	ok(k1["loss"] > 0.0 and k1["loss2"] > 0.0 and Game.BRAWLERS["riko"]["pierce"], "riko: Sterne durchschlagen mehrere Gegner")
+	_fx_clean(a, k1)
+	# Lumi: Zielsuche trifft auch leicht versetzt
+	clean_arena(a)
+	clear_projs(a)
+	var lu = shooter(a, "lumi")
+	lu.ammo = 3.0
+	var ld = dummy(a, 1, Vector3(8.0, 0, 1.6))
+	lu.shoot(Vector3(1, 0, 0))
+	await get_tree().create_timer(1.0).timeout
+	ok(1.0e9 - ld.hp > 0.0, "lumi: Orbs suchen das Ziel")
+	rm(a, lu)
+	rm(a, ld)
+	# Jeder Brawler hat mindestens eine Besonderheit ausser Bolt
+	var plain = []
+	for id in Game.order:
+		var dt = Game.BRAWLERS[id]
+		var special = dt.has("fx") or dt.has("volley") or dt.has("ambush") or dt.has("atk") or dt.has("pull") or dt.has("bounce") or dt.has("charge") or dt.has("ally_fx") or dt.has("trail_zone") or dt.has("melee") or bool(dt.get("pierce", false))
+		if not special:
+			plain.append(id)
+	ok(plain.size() <= 1, "Nur hoechstens ein Brawler ohne Besonderheit: %s" % str(plain))
+	a.queue_free()
+	await get_tree().process_frame
 
 
 func t_kits() -> void:

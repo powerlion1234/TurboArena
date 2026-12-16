@@ -433,6 +433,32 @@ func block_at(p: Vector3):
 	return null
 
 
+# Frei stehbar: Mitte und vier Punkte im Koerperradius liegen in keinem Block
+func spot_free(p: Vector3) -> bool:
+	var r = Fighter.BODY_R * 0.85
+	for o in [Vector3.ZERO, Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
+		if block_at(p + o) != null:
+			return false
+	return true
+
+
+# Naechster freier Punkt (Landeplatz nach Sprung/Teleport ueber Waende)
+func free_spot(p: Vector3) -> Vector3:
+	var lim = half - 0.7
+	p = Vector3(clampf(p.x, -lim, lim), 0.0, clampf(p.z, -lim, lim))
+	if spot_free(p):
+		return p
+	for k in range(1, 16):
+		var r = 0.4 * float(k)
+		for i in 16:
+			var ang = TAU * float(i) / 16.0
+			var q = p + Vector3(cos(ang), 0, sin(ang)) * r
+			q = Vector3(clampf(q.x, -lim, lim), 0.0, clampf(q.z, -lim, lim))
+			if spot_free(q):
+				return q
+	return p
+
+
 func line_clear(a: Vector3, b: Vector3) -> bool:
 	var d = a.distance_to(b)
 	var n = int(d / 0.8)

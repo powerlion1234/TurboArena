@@ -64,6 +64,10 @@ var swarm_tick = 0.0
 var swarm_orbs = []
 var slow_t = 0.0
 var slow_f = 0.0
+var dot_t = 0.0
+var dot_dps = 0.0
+var dot_src = null
+var dot_acc = 0.0
 var reveal_t = 0.0
 
 
@@ -163,7 +167,11 @@ func attack_lanes(dir: Vector3) -> Array:
 		if combo_n >= 2:
 			return fan_lanes(o, dir, 3, float(data["spread3"]), cur_range(), w2, false)
 		return fan_lanes(o, dir, 1, 0.0, cur_range(), w2, false)
-	return fan_lanes(o, dir, int(data["count"]), float(data["spread"]), cur_range(), lane_width(float(data["psize"])), false)
+	return fan_lanes(o, dir, int(data["count"]), float(data["spread"]), cur_range(), lane_width(float(data["psize"]) * grow_of()), false)
+
+
+func grow_of() -> float:
+	return float(data.get("fx", {}).get("grow", 1.0))
 
 
 func cur_range() -> float:
@@ -258,13 +266,31 @@ func make_super_spec(dir: Vector3, dist: float = 0.0) -> Dictionary:
 			spec["circle"] = {"c": pos, "r": float(s["radius"])}
 		"leap", "tele":
 			var dd2 = clampf(dist, 1.0, float(s["range"]))
+			var land = pos + dir * dd2
 			if arena != null:
-				var cl = arena.clip_lane({"o": pos, "d": dir, "len": dd2, "w": 1.0})
-				if float(cl["len"]) < dd2 - 0.01:
-					dd2 = maxf(0.0, float(cl["len"]) - 0.7)
-			spec["circle"] = {"c": pos + dir * dd2, "r": float(s["radius"])}
+				land = arena.free_spot(land)
+			dd2 = Vector2(land.x - pos.x, land.z - pos.z).length()
+			spec["circle"] = {"c": land, "r": float(s["radius"])}
 			spec["ring"] = {"c": pos, "r": float(s["range"])}
 			spec["dist"] = dd2
+		"vault":
+			var vl = pos + dir * float(s["range"])
+			if arena != null:
+				vl = arena.free_spot(vl)
+			spec["lanes"] = [{"o": pos, "d": dir, "len": float(s["range"]), "w": float(s["width"])}]
+			spec["dest"] = vl
+		"strike":
+			var tg = strike_target(dir)
+			var sl = pos + dir * float(s["range"]) * 0.6
+			if tg != null:
+				var tv = tg.global_position - pos
+				tv.y = 0.0
+				sl = tg.global_position + tv.normalized() * 1.3
+			if arena != null:
+				sl = arena.free_spot(sl)
+			spec["circle"] = {"c": sl, "r": float(s["radius"])}
+			spec["ring"] = {"c": pos, "r": float(s["range"])}
+			spec["target"] = tg
 		"dash":
 			spec["lanes"] = [{"o": pos, "d": dir, "len": float(s["range"]), "w": float(s["width"])}]
 		"bomb", "pull":
@@ -272,6 +298,26 @@ func make_super_spec(dir: Vector3, dist: float = 0.0) -> Dictionary:
 			spec["circle"] = {"c": pos + dir * dd, "r": float(s["radius"])}
 			spec["ring"] = {"c": pos, "r": float(s["range"])}
 	return spec
+
+
+# Ziel des Dolchsprungs: sichtbarer Gegner, der der Zielrichtung am naechsten liegt
+func strike_target(dir: Vector3):
+	var best = null
+	var ba = 9999.0
+	var rng = float(sup()["range"])
+	for e in arena.fighters:
+		if not e.alive or not is_enemy(e) or not arena.can_see(self, e):
+			continue
+		var v = e.global_position - global_position
+		v.y = 0.0
+		var dd = v.length()
+		if dd > rng or dd < 0.1:
+			continue
+		var ang = absf(dir.angle_to(v / dd))
+		if ang < deg_to_rad(40.0) and ang < ba:
+			ba = ang
+			best = e
+	return best
 
 
 func super_needs_aim_point() -> bool:
@@ -300,7 +346,7 @@ func super_color() -> Color:
 			return Color(1.0, 0.6, 0.85)
 		"swarm":
 			return Color(1.0, 0.95, 0.4)
-		"leap", "tele":
+		"leap", "tele", "vault", "strike":
 			return Color(1.0, 0.5, 0.65)
 		"ram":
 			return Color(1.0, 0.7, 0.3)
@@ -354,6 +400,7 @@ func _physics_process(delta: float) -> void:
 		velocity = dir * spd + knock
 	knock = knock.move_toward(Vector3.ZERO, 36.0 * delta)
 	var before = global_position
+	collision_mask = 0 if (dash != null and dash.has("hop")) else 1
 	move_and_slide()
 	position.y = 0.0
 	var lim = arena.half - 0.7
@@ -361,9 +408,17 @@ func _physics_process(delta: float) -> void:
 	position.z = clampf(position.z, -lim, lim)
 	if dash != null:
 		dash["left"] -= global_position.distance_to(before)
+		if dash.has("hop"):
+			var tot = maxf(float(dash.get("total", 1.0)), 0.5)
+			var pr = clampf(1.0 - float(dash["left"]) / tot, 0.0, 1.0)
+			model.position.y = sin(pr * PI) * 1.9
 		if dash.has("carry"):
 			arena.ram_blocks(self, global_position, 1.6, float(dash["dmg"]) * 0.5)
 		if global_position.distance_to(before) < 0.2 * delta * float(dash["speed"]) or dash["left"] <= 0.0:
+			if dash.has("hop"):
+				global_position = Vector3(dash["dest"]) if dash.has("dest") else arena.free_spot(global_position)
+				collision_mask = 1
+				model.position.y = 0.0
 			if dash.has("land"):
 				var ld = dash["land"]
 				arena.slam(self, global_position, float(ld["r"]), float(ld["dmg"]), float(ld["stun"]))
@@ -377,6 +432,16 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_status(delta: float) -> void:
+	if dot_t > 0.0 and alive:
+		dot_t -= delta
+		dot_acc += delta
+		if dot_acc >= 0.5:
+			dot_acc -= 0.5
+			var srcd = dot_src if (dot_src != null and is_instance_valid(dot_src)) else null
+			take_damage(dot_dps * 0.5, srcd)
+			arena.burst(global_position + Vector3(0, 1.4, 0), Color(0.5, 0.9, 0.3), 3, 1.5)
+	elif dot_t <= 0.0:
+		dot_acc = 0.0
 	cloak_t = maxf(0.0, cloak_t - delta)
 	focus_t = maxf(0.0, focus_t - delta)
 	slow_t = maxf(0.0, slow_t - delta)
@@ -524,6 +589,9 @@ func shoot(dir: Vector3, dist: float = 0.0) -> bool:
 	var mult = damage_mult()
 	if focus_t > 0.0:
 		mult *= float(sup()["dmg_mult"])
+	if data.has("ambush") and (cloak_t > 0.0 or arena.in_bush(global_position)):
+		mult *= float(data["ambush"])
+		arena.floating_text(global_position + Vector3(0, 3.0, 0), "Hinterhalt!", Color(0.85, 0.6, 1.0))
 	if cloak_t > 0.0:
 		cloak_t = 0.0
 		arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.7, 0.5, 1.0), 8, 3.0)
@@ -542,6 +610,24 @@ func shoot(dir: Vector3, dist: float = 0.0) -> bool:
 		model.kick = 1.0
 		arena.sfx_at(global_position, "shoot", -5.0)
 		return true
+	_spawn_shot(dir, mult)
+	if data.has("volley"):
+		for i in range(1, int(data["volley"])):
+			get_tree().create_timer(float(data.get("volley_gap", 0.12)) * float(i)).timeout.connect(_volley_shot.bind(dir, mult))
+	model.kick = 1.0
+	arena.sfx_at(global_position, "shoot", -5.0)
+	return true
+
+
+func _volley_shot(dir: Vector3, mult: float) -> void:
+	if not alive or stun > 0.0 or arena == null or arena.ended:
+		return
+	_spawn_shot(dir, mult)
+	model.kick = 0.7
+	arena.sfx_at(global_position, "shoot", -8.0)
+
+
+func _spawn_shot(dir: Vector3, mult: float) -> void:
 	var lanes = attack_lanes(dir)
 	if atk_kind() == "boom":
 		lanes = [lanes[0]]
@@ -552,9 +638,6 @@ func shoot(dir: Vector3, dist: float = 0.0) -> bool:
 			pr.pull = float(data["pull"])
 		if atk_kind() == "boom":
 			pr.boom_lat = float(data["boom_lat"])
-	model.kick = 1.0
-	arena.sfx_at(global_position, "shoot", -5.0)
-	return true
 
 
 func proj_col() -> Color:
@@ -566,6 +649,7 @@ func _style_proj(pr, d: Dictionary) -> void:
 	pr.bounces = int(d.get("bounce", 0))
 	pr.ally_fx = String(d.get("ally_fx", ""))
 	pr.trail_zone = bool(d.get("trail_zone", false))
+	pr.fx = d.get("fx", {})
 
 
 func _lob(dir: Vector3, dist: float, mult: float) -> void:
@@ -666,11 +750,41 @@ func fire_super(spec: Dictionary) -> bool:
 			arena.burst(global_position + Vector3(0, 0.5, 0), Color(1, 0.7, 0.3), 10, 5.0)
 		"leap":
 			var dd = float(spec["dist"])
-			dash = {"dir": dir, "left": dd, "speed": float(s["speed"]), "w": 0.0, "dmg": 0.0, "stun": 0.0, "hit": [],
+			var lc = Vector3(spec["circle"]["c"])
+			var ldir = Vector3(lc.x - global_position.x, 0, lc.z - global_position.z)
+			if ldir.length() > 0.05:
+				ldir = ldir.normalized()
+			else:
+				ldir = dir
+			dash = {"dir": ldir, "left": dd, "total": dd, "speed": float(s["speed"]), "w": 0.0, "dmg": 0.0, "stun": 0.0, "hit": [],
+				"hop": true, "dest": Vector3(lc.x, 0.0, lc.z),
 				"land": {"r": float(s["radius"]), "dmg": float(s["dmg"]) * mult, "stun": float(s["stun"])}}
 			if dd < 0.3:
 				arena.slam(self, global_position, float(s["radius"]), float(s["dmg"]) * mult, float(s["stun"]))
 				dash = null
+		"vault":
+			var vd = Vector3(spec["dest"])
+			var vlen = Vector2(vd.x - global_position.x, vd.z - global_position.z).length()
+			dash = {"dir": dir, "left": vlen, "total": vlen, "speed": float(s["speed"]), "w": float(s["width"]),
+				"dmg": float(s["dmg"]) * mult, "stun": float(s["stun"]), "hit": [], "hop": true, "dest": vd}
+			arena.burst(global_position + Vector3(0, 0.5, 0), Color(0.9, 0.9, 1.0), 10, 4.0)
+		"strike":
+			arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.6, 0.4, 1.0), 14, 5.0)
+			var sc = Vector3(spec["circle"]["c"])
+			global_position = Vector3(sc.x, 0.0, sc.z)
+			hist.clear()
+			var tgt = spec.get("target", null)
+			if tgt != null and is_instance_valid(tgt) and tgt.alive:
+				var fv = tgt.global_position - global_position
+				fv.y = 0.0
+				if fv.length() > 0.05:
+					face_dir = fv.normalized()
+			for e in arena.fighters:
+				if e.alive and is_enemy(e) and Vector2(e.global_position.x - sc.x, e.global_position.z - sc.z).length() < float(s["radius"]) + BODY_R * 0.5:
+					e.take_damage(float(s["dmg"]) * mult, self)
+					arena.impact_fx(e.global_position + Vector3(0, 1.0, 0), "sickle", Color(0.7, 0.4, 1.0), face_dir)
+			arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.6, 0.4, 1.0), 14, 5.0)
+			cloak_t = float(s["cloak"])
 		"tele":
 			arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.95, 0.25, 0.35), 12, 5.0)
 			global_position = Vector3(spec["circle"]["c"].x, 0.0, spec["circle"]["c"].z)
@@ -858,7 +972,10 @@ func apply_ally_fx(fx: String, dmg: float, src) -> void:
 func die(killer) -> void:
 	alive = false
 	hp = 0.0
+	dot_t = 0.0
 	dash = null
+	collision_mask = 1
+	model.position.y = 0.0
 	cloak_t = 0.0
 	focus_t = 0.0
 	_clear_swarm()
@@ -882,7 +999,10 @@ func respawn(pos: Vector3, look: Vector3) -> void:
 	stun = 0.0
 	knock = Vector3.ZERO
 	boost_t = 0.0
+	dot_t = 0.0
 	dash = null
+	collision_mask = 1
+	model.position.y = 0.0
 	since_hit = 0.0
 	regen_active = false
 	invuln = 2.0

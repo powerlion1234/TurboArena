@@ -81,6 +81,11 @@ func _think() -> void:
 		if dist > 17.0 or not arena.can_see(f, e):
 			continue
 		var score = dist - float(e.gems) * 1.5
+		if arena.team_mode():
+			score -= (1.0 - e.hp / e.max_hp) * 3.0
+			for al in arena.fighters:
+				if al != f and al.alive and not f.is_enemy(al) and al.brain != null and al.brain.target == e:
+					score -= 3.0
 		if score < bs:
 			bs = score
 			best = e
@@ -137,11 +142,13 @@ func _pick_goal() -> void:
 		return
 	if target != null:
 		return
-	if role == "support" and arena.team_mode():
-		var al = _nearest_ally()
-		if al != null and al.global_position.distance_to(pos) > 4.5:
-			goal = al.global_position
-			return
+	if arena.team_mode():
+		var al2 = _nearest_ally()
+		if al2 != null:
+			var dal = al2.global_position.distance_to(pos)
+			if (role == "support" and dal > 4.5) or dal > 11.0 or (low_hp and dal > 3.0):
+				goal = al2.global_position
+				return
 	var cr = arena.nearest_crate(pos, 16.0)
 	if cr != null:
 		crate_t = cr
@@ -486,6 +493,12 @@ func _try_super() -> void:
 				var dl = pos.distance_to(tp)
 				if dl <= float(s["range"]) + float(s["radius"]) * 0.5 and dl > 2.0:
 					spec = f.make_super_spec((tp - pos).normalized(), minf(dl, float(s["range"])))
+		"strike":
+			if target != null and react_t <= 0.0 and enemies.has(target):
+				var tpv = target.pos_ago(float(d["lag"]))
+				var dsv = pos.distance_to(tpv)
+				if dsv < float(s["range"]) * 0.95 and dsv > 2.5:
+					spec = f.make_super_spec((tpv - pos).normalized())
 		"bomb", "pull":
 			if target != null and react_t <= 0.0 and enemies.has(target):
 				var vel = target.vel_est()
@@ -511,7 +524,7 @@ func _try_super() -> void:
 					for e in enemies:
 						var ep = e.pos_ago(float(d["lag"]))
 						for lane in sp["lanes"]:
-							if _lane_hits(arena.clip_lane(lane), ep):
+							if _lane_hits(lane if String(s["type"]) == "vault" else arena.clip_lane(lane), ep):
 								hits += 1
 								break
 					if hits >= 1:

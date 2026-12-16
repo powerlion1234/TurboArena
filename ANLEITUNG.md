@@ -92,6 +92,14 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 - Match-Intro (Trio, Rolle, Gegner), Tipps im Spiel (einmalig, in den Einstellungen unter "Zugang" zurücksetzbar), Einstellungen mit Reitern Steuerung (Auto-Zielen, Linkshänder, Tastengröße), Audio (Regler), Grafik (niedrig, Wackeln), Zugang (Farbenblind Blau/Gelb, weniger Blitze, große Schrift).
 - Skin-Quest: täglich eine vierte Quest ("Spiele 3 Matches mit X") schaltet den Episch-Skin frei.
 - Einschlag-Effekte je Geschossart (schwer, Schnitt, Spritzer, Wolke, Funken), Schwachwände (Orange gestreift): nur Rivets Ladung zerstört sie. Bots greifen gegnerische Köder an.
-- Noch nicht umgesetzt: Events (nur Matches, Quests und Münzen), eigenes Bot-Teamspiel, komplett neues Menü-Design, Test auf echtem Gerät.
+- Wochen-Event (Quests-Seite): 6 Matches in einem wechselnden Modus schalten einen Legendär-Skin frei. Bot-Teamspiel: Fokusfeuer auf Schwache, Nähe zum Verbündeten.
 
 - Animationen: Atmen und Umschauen im Stand, Laufzyklus, Nahkampf-Schwung, Super-Pose (Arme hoch), Trefferreaktion, Betäubt-Wackeln, Tod (nach hinten kippen), Spawn-Pop, Sieg-/Niederlagenpose.
+
+## Stufe 3 (Wände überwinden, eigene Angriffe)
+
+- Supers über Wände: Tika (Beutesprung, landet mit Einschlag), Riko (Hechtsprung, schadet allem unter der Flugbahn), Pogo (Sprungpad), Sumi (Teleport durch Wände), Vex (Dolchsprung: teleportiert sich hinter den nächsten sichtbaren Gegner, sticht zu und tarnt sich danach).
+- Angriffs-Eigenheiten: Rocko Streuschuss (nah stärker), Mira Fernschuss (fern stärker), Brutus Betäubung, Bruno/Nyx Rückstoß, Dorn Dreierfeuerstoß, Flare Brandzone, Vex Hinterhalt (x1.5 aus Tarnung/Busch), Moss Verlangsamung, Pip Gift (Schaden über Zeit), Lumi Zielsuche, Kaz Markierung, Sumi Aufdecken, Morrow Kettenschaden, Gus Kanonenkugel (Flächenschaden über Wände), Riko durchschlagend. Nur Bolt hat einen reinen Standardschuss.
+- Die Brawler-Seite beschreibt Angriffsart und Extras. Neues Statussymbol: Gift/Brand (grüne Bombe).
+- Tests: `TEST=kits` (inkl. Angriffs-Eigenheiten), `TEST=geo` (Wandüberquerung).
+- Noch nicht umgesetzt: komplett neues Menü-Design, Test auf echtem Gerät; Sprungbogen und Effekte nicht visuell geprüft.
