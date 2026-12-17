@@ -42,6 +42,18 @@ var regen_active = false
 var dash = null
 var brain = null
 var hist = []
+var leech_t = 0.0
+var chill = 0
+var chill_t = 0.0
+var bank = 0.0
+var bank_t = 0.0
+var armor_stacks = 0
+var armor_t = 0.0
+var store = 0.0
+var burrow_t = 0.0
+var thorn_t = 0.0
+var thorn_acc = 0.0
+var oc_t = 0.0
 var hist_t = 0.0
 var die_tween = null
 var hrole = "att"
@@ -240,7 +252,7 @@ func make_super_spec(dir: Vector3, dist: float = 0.0) -> Dictionary:
 		"salvo":
 			var ln = float(s["start"]) + float(int(s["n"]) - 1) * float(s["spacing"]) + float(s["radius"])
 			spec["lanes"] = [{"o": pos, "d": dir, "len": ln, "w": float(s["radius"]) * 2.0}]
-		"cover", "pad", "swap", "watch", "relocate":
+		"cover", "pad", "swap", "watch", "relocate", "timebubble", "portal":
 			var ddc = clampf(dist, 1.5, float(s["range"]))
 			if arena != null:
 				var clc = arena.clip_lane({"o": pos, "d": dir, "len": ddc, "w": 1.0})
@@ -262,7 +274,7 @@ func make_super_spec(dir: Vector3, dist: float = 0.0) -> Dictionary:
 			spec["lanes"] = [{"o": pos, "d": dir, "len": float(s["range"]), "w": float(s["w"])}]
 		"split":
 			spec["lanes"] = fan_lanes(pos, dir, int(s["n"]), float(s["angle"]), float(s["range"]), lane_width(float(s["psize"])), false)
-		"linkally", "silence":
+		"linkally", "silence", "clone", "stop", "frostnova", "burst", "bloodmoon", "dice", "burrow", "thornaura", "overcharge":
 			spec["circle"] = {"c": pos, "r": float(s["radius"])}
 		"leap", "tele":
 			var dd2 = clampf(dist, 1.0, float(s["range"]))
@@ -321,11 +333,11 @@ func strike_target(dir: Vector3):
 
 
 func super_needs_aim_point() -> bool:
-	return ["bomb", "pull", "leap", "tele", "cover", "pad", "swap", "watch", "relocate", "wind"].has(String(sup()["type"]))
+	return ["bomb", "pull", "leap", "tele", "cover", "pad", "swap", "watch", "relocate", "wind", "timebubble", "portal"].has(String(sup()["type"]))
 
 
 func super_is_self_area() -> bool:
-	return ["slam", "heal", "boost", "shield", "swarm", "fog", "cloak", "focus", "parry", "linkally", "silence"].has(String(sup()["type"]))
+	return ["slam", "heal", "boost", "shield", "swarm", "fog", "cloak", "focus", "parry", "linkally", "silence", "clone", "stop", "frostnova", "burst", "bloodmoon", "dice", "burrow", "thornaura", "overcharge"].has(String(sup()["type"]))
 
 
 func super_color() -> Color:
@@ -352,6 +364,14 @@ func super_color() -> Color:
 			return Color(1.0, 0.7, 0.3)
 		"slam":
 			return Color(1.0, 0.75, 0.3)
+		"timebubble", "stop", "clone", "overcharge":
+			return Color(1.0, 0.85, 0.4)
+		"thornaura":
+			return Color(0.5, 0.95, 0.4)
+		"frostnova", "portal", "burst":
+			return Color(0.6, 0.9, 1.0)
+		"bloodmoon", "dice", "burrow":
+			return Color(0.9, 0.4, 0.8)
 	return Color(data["proj_color"]).lightened(0.2)
 
 
@@ -367,6 +387,7 @@ func _physics_process(delta: float) -> void:
 		shield_t = maxf(0.0, shield_t - delta)
 	_update_shield_vis()
 	invuln = maxf(0.0, invuln - delta)
+	_tick_new(delta)
 	hist_t -= delta
 	if hist_t <= 0.0:
 		hist_t = 0.05
@@ -400,7 +421,7 @@ func _physics_process(delta: float) -> void:
 		velocity = dir * spd + knock
 	knock = knock.move_toward(Vector3.ZERO, 36.0 * delta)
 	var before = global_position
-	collision_mask = 0 if (dash != null and dash.has("hop")) else 1
+	collision_mask = 0 if ((dash != null and dash.has("hop")) or burrow_t > 0.0) else 1
 	move_and_slide()
 	position.y = 0.0
 	var lim = arena.half - 0.7
@@ -611,12 +632,151 @@ func shoot(dir: Vector3, dist: float = 0.0) -> bool:
 		arena.sfx_at(global_position, "shoot", -5.0)
 		return true
 	_spawn_shot(dir, mult)
+	_mimic_shots(dir, mult)
 	if data.has("volley"):
 		for i in range(1, int(data["volley"])):
 			get_tree().create_timer(float(data.get("volley_gap", 0.12)) * float(i)).timeout.connect(_volley_shot.bind(dir, mult))
 	model.kick = 1.0
 	arena.sfx_at(global_position, "shoot", -5.0)
 	return true
+
+
+func _echo_shot(o: Vector3, d: Vector3, ln: float, mult: float) -> void:
+	if arena == null or arena.ended or not is_inside_tree():
+		return
+	var em = float(data["echo"]["mult"])
+	var pr = arena.spawn_projectile(self, o + Vector3(0, 1.1, 0), d, float(data["pspeed"]), float(data["damage"]) * mult * em, ln, bool(data["pierce"]), proj_col().lightened(0.3), float(data["psize"]))
+	_style_proj(pr, data)
+	arena.burst(o + Vector3(0, 1.1, 0), proj_col(), 5, 2.0)
+	arena.sfx_at(o, "shoot", -10.0)
+
+
+# Nachbild (Echo): alle Doppelgaenger des Besitzers feuern mit
+func _mimic_shots(dir: Vector3, mult: float) -> void:
+	for dp in arena.deploys:
+		if dp.kind == "decoy" and dp.owner_f == self and not dp.done and dp.p.get("mimic", false):
+			var o = dp.global_position
+			o.y = 0.0
+			for lane in attack_lanes(dir):
+				var pr = arena.spawn_projectile(self, o + Vector3(0, 1.1, 0), lane["d"], float(data["pspeed"]), float(data["damage"]) * mult * 0.8, float(lane["len"]), bool(data["pierce"]), proj_col().lightened(0.25), float(data["psize"]))
+				_style_proj(pr, data)
+			arena.burst(o + Vector3(0, 1.1, 0), proj_col(), 4, 2.0)
+
+
+func leech_frac() -> float:
+	var l = float(data.get("leech", 0.0))
+	if leech_t > 0.0:
+		l = maxf(l, float(sup().get("leech", 0.7)))
+	return l
+
+
+func add_chill(n: int, src) -> void:
+	chill += n
+	chill_t = 4.0
+	apply_slow(1.5, 0.12 * float(mini(chill, 3)))
+	if chill >= 3:
+		chill = 0
+		stun = maxf(stun, 1.3)
+		arena.floating_text(global_position + Vector3(0, 3.0, 0), "Eingefroren!", Color(0.6, 0.95, 1.0), true)
+		arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.75, 0.95, 1.0), 14, 4.0)
+	else:
+		arena.floating_text(global_position + Vector3(0, 3.0, 0), "Frost %d/3" % chill, Color(0.6, 0.9, 1.0))
+
+
+func _tick_new(delta: float) -> void:
+	if leech_t > 0.0:
+		leech_t = maxf(0.0, leech_t - delta)
+	if chill_t > 0.0:
+		chill_t -= delta
+		if chill_t <= 0.0:
+			chill = 0
+	if armor_t > 0.0:
+		armor_t -= delta
+		if armor_t <= 0.0:
+			armor_stacks = 0
+	store = maxf(0.0, store - 300.0 * delta)
+	if bank_t > 0.0:
+		bank_t -= delta
+		if bank_t <= 0.0:
+			bank_t = 0.0
+			var bd = bank * 1.3
+			bank = 0.0
+			if bd > 0.0 and alive:
+				arena.floating_text(global_position + Vector3(0, 3.0, 0), "Zeit läuft!", Color(1.0, 0.85, 0.4), true)
+				take_damage(bd, last_hit_by if last_hit_by != null else null)
+	if oc_t > 0.0:
+		oc_t = maxf(0.0, oc_t - delta)
+	if thorn_t > 0.0:
+		thorn_t = maxf(0.0, thorn_t - delta)
+		thorn_acc -= delta
+		if thorn_acc <= 0.0:
+			thorn_acc = 0.5
+			var ts = sup()
+			arena._flat_ring(global_position, float(ts["radius"]), Color(0.5, 0.95, 0.4), 0.25)
+			for e in arena.fighters:
+				if e.alive and is_enemy(e) and e.global_position.distance_to(global_position) < float(ts["radius"]) + BODY_R * 0.5:
+					e.take_damage(float(ts["dps"]) * 0.5 * damage_mult(), self)
+					e.apply_slow(0.8, float(ts["slow"]))
+	if burrow_t > 0.0:
+		burrow_t -= delta
+		model.position.y = -0.6
+		if burrow_t <= 0.0:
+			_emerge()
+
+
+func _emerge() -> void:
+	burrow_t = 0.0
+	model.position.y = 0.0
+	collision_mask = 1
+	global_position = arena.free_spot(global_position)
+	cloak_t = 0.0
+	invuln = 0.0
+	hist.clear()
+	var s = sup()
+	arena.slam(self, global_position, float(s["radius"]), float(s["dmg"]) * damage_mult(), float(s["stun"]))
+
+
+func _reset_new() -> void:
+	leech_t = 0.0
+	chill = 0
+	chill_t = 0.0
+	bank = 0.0
+	bank_t = 0.0
+	armor_stacks = 0
+	armor_t = 0.0
+	store = 0.0
+	burrow_t = 0.0
+	thorn_t = 0.0
+	oc_t = 0.0
+	if model != null:
+		model.position.y = 0.0
+
+
+func _roll_dice(s: Dictionary, mult: float) -> void:
+	var r = randi_range(1, 6)
+	var pos = global_position
+	arena.floating_text(pos + Vector3(0, 3.6, 0), "Würfel: %d" % r, Color(1.0, 0.95, 0.7), true)
+	match r:
+		1:
+			hp = maxf(1.0, hp - 500.0)
+			arena.floating_text(pos + Vector3(0, 3.0, 0), "Pech!", Color(1.0, 0.4, 0.4))
+		2:
+			arena.slam(self, pos, 3.5, float(s["dmg"]) * 0.6 * mult, 0.0)
+		3:
+			boost_t = maxf(boost_t, 5.0)
+		4:
+			shield_t = 5.0
+			shield_reduce = 0.5
+		5:
+			for i in 8:
+				var dd = Vector3(0, 0, -1).rotated(Vector3.UP, TAU * float(i) / 8.0)
+				var pr = arena.spawn_projectile(self, pos + Vector3(0, 1.1, 0), dd, 18.0, float(s["dmg"]) * mult, 9.0, false, proj_col(), 0.34)
+				_style_proj(pr, data)
+		6:
+			heal(1500.0)
+			boost_t = maxf(boost_t, 4.0)
+			arena.slam(self, pos, 4.5, float(s["dmg"]) * 1.4 * mult, 0.4)
+	arena.burst(pos + Vector3(0, 1.0, 0), Color(1.0, 0.9, 0.5), 12, 4.0)
 
 
 func _volley_shot(dir: Vector3, mult: float) -> void:
@@ -628,12 +788,22 @@ func _volley_shot(dir: Vector3, mult: float) -> void:
 
 
 func _spawn_shot(dir: Vector3, mult: float) -> void:
+	if data.has("gamble"):
+		var gm = data["gamble"]
+		var roll = randf_range(float(gm["lo"]), float(gm["hi"]))
+		mult *= roll
+		if roll >= float(gm["hi"]) * 0.85:
+			arena.floating_text(global_position + Vector3(0, 3.0, 0), "Jackpot!", Color(1.0, 0.85, 0.2), true)
+		elif roll <= float(gm["lo"]) * 1.4:
+			arena.floating_text(global_position + Vector3(0, 3.0, 0), "Niete", Color(0.7, 0.7, 0.8))
 	var lanes = attack_lanes(dir)
 	if atk_kind() == "boom":
 		lanes = [lanes[0]]
 	for lane in lanes:
 		var pr = arena.spawn_projectile(self, lane["o"] + Vector3(0, 1.1, 0), lane["d"], float(data["pspeed"]), float(data["damage"]) * mult, float(lane["len"]), bool(data["pierce"]), proj_col(), float(data["psize"]))
 		_style_proj(pr, data)
+		if data.has("echo"):
+			get_tree().create_timer(float(data["echo"]["delay"])).timeout.connect(_echo_shot.bind(Vector3(lane["o"]), Vector3(lane["d"]), float(lane["len"]), mult))
 		if data.has("pull"):
 			pr.pull = float(data["pull"])
 		if atk_kind() == "boom":
@@ -650,6 +820,9 @@ func _style_proj(pr, d: Dictionary) -> void:
 	pr.ally_fx = String(d.get("ally_fx", ""))
 	pr.trail_zone = bool(d.get("trail_zone", false))
 	pr.fx = d.get("fx", {})
+	if oc_t > 0.0:
+		pr.fx = {"chain": {"r": float(sup()["chain_r"]), "mult": 0.8}}
+		pr.dmg *= float(sup()["dmg_mult"])
 
 
 func _lob(dir: Vector3, dist: float, mult: float) -> void:
@@ -868,6 +1041,73 @@ func fire_super(spec: Dictionary) -> bool:
 			_start_swarm()
 		"fog":
 			arena.fog_area(self, spec["circle"]["c"], float(spec["circle"]["r"]), float(s["dur"]), float(s["slow"]), float(s["dmg"]) * mult)
+		"timebubble":
+			arena.add_deploy("timebubble", self, spec["circle"]["c"], float(s["radius"]), float(s["life"]), {"col": Color(1.0, 0.85, 0.4), "slow": float(s["slow"]), "pslow": float(s["pslow"]), "max": 1})
+		"clone":
+			arena.add_deploy("decoy", self, global_position + dir * 1.6, 1.0, float(s["dur"]), {"id": id, "hp": float(s["hp"]), "yaw": model.rotation.y, "mimic": true, "max": 1})
+			arena.burst(global_position + Vector3(0, 1.0, 0), Color(1.0, 0.85, 0.4), 12, 4.0)
+		"stop":
+			arena._flat_ring(global_position, float(s["radius"]), Color(1.0, 0.85, 0.4), 0.35)
+			arena.add_shake(0.6)
+			for e in arena.fighters:
+				if e.alive and is_enemy(e) and e.global_position.distance_to(global_position) < float(s["radius"]) + BODY_R * 0.5:
+					e.stun = maxf(e.stun, float(s["dur"]))
+					e.bank_t = float(s["dur"])
+					e.bank = 0.0
+					e.last_hit_by = self
+					arena.burst(e.global_position + Vector3(0, 1.2, 0), Color(1.0, 0.85, 0.4), 10, 3.0)
+		"frostnova":
+			arena._flat_ring(global_position, float(s["radius"]), Color(0.65, 0.92, 1.0), 0.35)
+			arena.add_shake(0.5)
+			for e in arena.fighters:
+				if e.alive and is_enemy(e) and e.global_position.distance_to(global_position) < float(s["radius"]) + BODY_R * 0.5:
+					e.take_damage(float(s["dmg"]) * mult, self)
+					e.add_chill(int(s["stacks"]), self)
+		"portal":
+			var pa = arena.add_deploy("portal", self, global_position, float(s["radius"]), float(s["life"]), {"col": Color(0.6, 0.9, 1.0), "max": 2})
+			var pb = arena.add_deploy("portal", self, spec["circle"]["c"], float(s["radius"]), float(s["life"]), {"col": Color(1.0, 0.7, 0.4), "max": 2})
+			pa.p["mate"] = pb
+			pb.p["mate"] = pa
+			pa.used[self] = 0.0
+			pb.used[self] = 0.0
+		"burst":
+			var bdm = clampf(store * 0.9, float(s["min"]), float(s["cap"]))
+			store = 0.0
+			armor_stacks = 0
+			arena._flat_ring(global_position, float(s["radius"]), Color(0.7, 0.95, 1.0), 0.3)
+			arena.add_shake(1.0)
+			arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.7, 0.95, 1.0), 24, 7.0)
+			for e in arena.fighters:
+				if e.alive and is_enemy(e):
+					var off = e.global_position - global_position
+					off.y = 0.0
+					if off.length() < float(s["radius"]) + BODY_R * 0.5:
+						e.take_damage(bdm, self)
+						e.stun = maxf(e.stun, float(s["stun"]))
+						e.knock = off.normalized() * 8.0
+		"bloodmoon":
+			leech_t = float(s["dur"])
+			boost_t = maxf(boost_t, float(s["dur"]))
+			arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.9, 0.2, 0.3), 16, 5.0)
+			arena.floating_text(global_position + Vector3(0, 3.0, 0), "Blutmond!", Color(1.0, 0.3, 0.4), true)
+		"dice":
+			_roll_dice(s, mult)
+		"thornaura":
+			thorn_t = float(s["dur"])
+			thorn_acc = 0.0
+			boost_t = maxf(boost_t, float(s["dur"]))
+			arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.5, 0.95, 0.4), 16, 5.0)
+			arena.floating_text(global_position + Vector3(0, 3.0, 0), "Dornenkranz!", Color(0.6, 1.0, 0.5), true)
+		"overcharge":
+			oc_t = float(s["dur"])
+			arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.4, 0.9, 1.0), 16, 5.0)
+			arena.floating_text(global_position + Vector3(0, 3.0, 0), "Überladen!", Color(0.5, 0.95, 1.0), true)
+		"burrow":
+			burrow_t = float(s["dur"])
+			invuln = maxf(invuln, float(s["dur"]))
+			cloak_t = float(s["dur"])
+			boost_t = maxf(boost_t, float(s["dur"]))
+			arena.burst(global_position + Vector3(0, 0.5, 0), Color(0.6, 0.45, 0.35), 14, 5.0)
 		"salvo":
 			var ln = spec["lanes"][0]
 			for i in int(s["n"]):
@@ -915,6 +1155,10 @@ func take_damage(amount: float, source) -> void:
 		return
 	if source != null and source != self and source.team == team:
 		return
+	if bank_t > 0.0:
+		bank += amount
+		arena.burst(global_position + Vector3(0, 1.2, 0), Color(1.0, 0.9, 0.5), 2, 2.0)
+		return
 	if parry_t > 0.0:
 		parry_t = 0.0
 		var pi = parry_info
@@ -925,6 +1169,11 @@ func take_damage(amount: float, source) -> void:
 		amount *= (1.0 - shield_reduce)
 	if mark_t > 0.0:
 		amount *= 1.25
+	if data.get("passive", "") == "armor":
+		amount *= 1.0 - 0.06 * float(armor_stacks)
+		armor_stacks = mini(5, armor_stacks + 1)
+		armor_t = 4.0
+		store = minf(4500.0, store + amount)
 	if link_t > 0.0 and link_partner != null and is_instance_valid(link_partner) and link_partner.alive:
 		var share = amount * 0.5
 		amount -= share
@@ -934,6 +1183,9 @@ func take_damage(amount: float, source) -> void:
 	since_hit = 0.0
 	regen_active = false
 	if source != null and source != self:
+		var lf = source.leech_frac()
+		if lf > 0.0:
+			source.heal(amount * lf, false)
 		last_hit_by = source
 		source.add_charge(amount / 38.0)
 		source.damage_done += amount
@@ -972,6 +1224,7 @@ func apply_ally_fx(fx: String, dmg: float, src) -> void:
 func die(killer) -> void:
 	alive = false
 	hp = 0.0
+	_reset_new()
 	dot_t = 0.0
 	dash = null
 	collision_mask = 1
@@ -999,6 +1252,7 @@ func respawn(pos: Vector3, look: Vector3) -> void:
 	stun = 0.0
 	knock = Vector3.ZERO
 	boost_t = 0.0
+	_reset_new()
 	dot_t = 0.0
 	dash = null
 	collision_mask = 1

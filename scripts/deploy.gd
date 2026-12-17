@@ -37,7 +37,7 @@ func is_enemy_of(f) -> bool:
 func _ready() -> void:
 	var col: Color = p.get("col", Color(1, 1, 1))
 	match kind:
-		"trap", "shell", "charge", "pad", "watch", "trail", "wind", "line", "burn":
+		"trap", "shell", "charge", "pad", "watch", "trail", "wind", "line", "burn", "timebubble", "portal":
 			vis = Node3D.new()
 			add_child(vis)
 			var ring = Style.cylinder(radius, radius, 0.05, Color(col.r, col.g, col.b), 0.0)
@@ -69,6 +69,27 @@ func _ready() -> void:
 						fl.position = Vector3(cos(ang), 0.45, sin(ang)) * radius * 0.55
 						fl.set_meta("burn_i", i)
 						vis.add_child(fl)
+				"timebubble":
+					var dome = Style.sphere(radius, Color(col.r, col.g, col.b, 1.0), 0.8, 0.0)
+					dome.material_override.set_shader_parameter("flash", 0.5)
+					dome.position.y = 0.2
+					dome.scale = Vector3(1, 0.8, 1)
+					vis.add_child(dome)
+					for i in 4:
+						var hd = Style.box(Vector3(0.12, 0.12, radius * 0.7), Color(1, 1, 1), 0.0)
+						hd.position = Vector3(0, 0.9 + 0.2 * float(i), 0)
+						hd.set_meta("hand", float(i + 1))
+						vis.add_child(hd)
+				"portal":
+					var pr = Style.cylinder(radius, radius, 0.25, col, 0.04)
+					pr.rotation_degrees = Vector3(90, 0, 0)
+					pr.position.y = radius + 0.2
+					pr.material_override.set_shader_parameter("flash", 0.7)
+					vis.add_child(pr)
+					var core = Style.cylinder(radius * 0.7, radius * 0.7, 0.3, Color(0.08, 0.05, 0.2), 0.0)
+					core.rotation_degrees = Vector3(90, 0, 0)
+					core.position.y = radius + 0.2
+					vis.add_child(core)
 				"charge":
 					vis.add_child(_top(Style.box(Vector3(0.7, 0.5, 0.7), Color(0.7, 0.2, 0.2), 0.04), 0.3))
 					vis.add_child(_top(Style.cylinder(0.08, 0.08, 0.5, Color(1, 0.85, 0.3), 0.0), 0.7))
@@ -140,6 +161,17 @@ func _physics_process(delta: float) -> void:
 				c.scale = Vector3(1.0, 0.7 + 0.5 * absf(sin(age * 9.0 + float(c.get_meta("burn_i")))), 1.0)
 	if vis != null and kind == "watch":
 		vis.rotation.y += delta * 1.5
+	if vis != null and kind == "timebubble":
+		for c in vis.get_children():
+			if c.has_meta("hand"):
+				c.rotation.y += delta * float(c.get_meta("hand")) * 1.2
+	if kind == "timebubble":
+		for pj in arena.get_tree().get_nodes_in_group("proj"):
+			if pj.owner_f != null and is_instance_valid(pj.owner_f) and pj.owner_f.team != owner_f.team:
+				var po = pj.global_position - global_position
+				po.y = 0.0
+				if po.length() < radius:
+					pj.ts = 1.0 - float(p["pslow"])
 	for f in arena.fighters:
 		if not f.alive:
 			continue
@@ -176,6 +208,18 @@ func _physics_process(delta: float) -> void:
 						f.knock = d2 * 6.5
 					elif f.team == owner_f.team:
 						f.boost_t = maxf(f.boost_t, 0.4)
+			"timebubble":
+				if is_enemy_of(f) and off.length() < radius:
+					f.apply_slow(0.3, float(p["slow"]))
+			"portal":
+				var mate = p.get("mate", null)
+				if mate != null and is_instance_valid(mate) and not mate.done and off.length() < radius * 0.8 and float(used.get(f, -9.0)) < age - 1.6 and f.dash == null:
+					used[f] = age
+					mate.used[f] = mate.age
+					f.global_position = arena.free_spot(mate.global_position + off.normalized() * (radius + 0.6) if off.length() > 0.1 else mate.global_position + Vector3(radius + 0.6, 0, 0))
+					f.hist.clear()
+					arena.burst(global_position + Vector3(0, 1.0, 0), p.get("col", Color.WHITE), 8, 4.0)
+					arena.burst(mate.global_position + Vector3(0, 1.0, 0), mate.p.get("col", Color.WHITE), 8, 4.0)
 			"line":
 				pass
 	if kind == "charge" and age >= float(p["fuse"]):

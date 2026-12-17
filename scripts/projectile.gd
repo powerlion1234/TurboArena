@@ -27,6 +27,7 @@ var trail_zone = false
 var trail_acc = 0.0
 var spin_node = null
 var spin_rate = 0.0
+var ts = 1.0
 var fx = {}
 var finished = false
 
@@ -62,6 +63,7 @@ func setup(p_arena, p_owner, pos: Vector3, d: Vector3, spd: float, dm: float, di
 
 
 func _ready() -> void:
+	add_to_group("proj")
 	var root = Node3D.new()
 	add_child(root)
 	root.rotation.y = atan2(-dir.x, -dir.z)
@@ -293,6 +295,147 @@ func _build_shape(root: Node3D) -> Node3D:
 				tl.rotation_degrees = Vector3(90, 0, 0)
 				tl.position = Vector3((float(i) - 1.0) * s * 0.35, 0, s * 1.5)
 				holder.add_child(_glow(tl, 0.6))
+		"claw":
+			for i in 3:
+				var cb = Style.box(Vector3(s * 0.22, s * 0.22, s * 2.2), col if i != 1 else light, 0.02)
+				cb.position = Vector3((float(i) - 1.0) * s * 0.55, 0, 0)
+				cb.rotation_degrees = Vector3(0, (float(i) - 1.0) * -14.0, 0)
+				holder.add_child(_glow(cb, 0.5))
+		"fist":
+			holder.add_child(_glow(Style.sphere(s * 0.95, col, 1.0, 0.04), 0.1))
+			for i in 4:
+				var kn = Style.sphere(s * 0.34, light, 1.0, 0.03)
+				kn.position = Vector3((float(i) - 1.5) * s * 0.5, s * 0.25, -s * 0.8)
+				holder.add_child(kn)
+			holder.add_child(Style.box(Vector3(s * 1.5, s * 0.4, s * 0.5), Color(1, 1, 1), 0.03))
+			holder.get_child(holder.get_child_count() - 1).position = Vector3(0, 0, s * 0.8)
+		"drum":
+			var dr = Style.cylinder(s, s, s * 1.2, col, 0.04)
+			dr.rotation_degrees = Vector3(0, 0, 90)
+			holder.add_child(_glow(dr, 0.1))
+			for sx in [-1.0, 1.0]:
+				var rim = Style.cylinder(s * 1.08, s * 1.08, s * 0.14, light, 0.02)
+				rim.rotation_degrees = Vector3(0, 0, 90)
+				rim.position = Vector3(sx * s * 0.62, 0, 0)
+				holder.add_child(rim)
+			spin_rate = 6.0
+		"thorn":
+			var th = Style.cylinder(0.0, s * 0.7, s * 2.4, col, 0.03)
+			th.rotation_degrees = Vector3(-90, 0, 0)
+			th.position = Vector3(0, 0, -s * 0.4)
+			holder.add_child(_glow(th, 0.3))
+			for sx in [-1.0, 1.0]:
+				var bb = Style.cylinder(0.0, s * 0.3, s * 1.0, light, 0.02)
+				bb.rotation_degrees = Vector3(-90, sx * 35.0, 0)
+				bb.position = Vector3(sx * s * 0.5, 0, s * 0.3)
+				holder.add_child(bb)
+		"firefly":
+			holder.add_child(_glow(Style.sphere(s * 0.6, Color(1.0, 0.95, 0.5), 1.0, 0.0), 1.0))
+			for sx in [-1.0, 1.0]:
+				var wg = Style.sphere(s * 0.7, Color(0.8, 1.0, 1.0, 0.8), 0.25, 0.0)
+				wg.position = Vector3(sx * s * 0.7, s * 0.2, s * 0.1)
+				wg.scale = Vector3(1.0, 0.3, 1.5)
+				holder.add_child(_glow(wg, 0.8))
+			spin_rate = 3.0
+		"coil":
+			for i in 5:
+				var cr = Style.cylinder(s * 0.8, s * 0.8, s * 0.16, col if i % 2 == 0 else light, 0.02)
+				cr.rotation_degrees = Vector3(90, 0, 0)
+				cr.position = Vector3(sin(float(i) * 1.6) * s * 0.12, 0, (float(i) - 2.0) * s * 0.5)
+				holder.add_child(_glow(cr, 0.3))
+		"urchin":
+			holder.add_child(_glow(Style.sphere(s * 0.75, col, 1.0, 0.03), 0.1))
+			for i in 10:
+				var ang = float(i) * 2.399
+				var yy = 1.0 - float(i) / 4.5
+				var rr = sqrt(maxf(0.0, 1.0 - yy * yy))
+				var dir3 = Vector3(cos(ang) * rr, yy, sin(ang) * rr)
+				var sp2 = Style.cylinder(0.0, s * 0.16, s * 0.8, light, 0.0)
+				sp2.position = dir3 * s * 0.95
+				holder.add_child(sp2)
+			spin_rate = 4.0
+		"hexnut":
+			var hx = Style.cylinder(s, s, s * 0.7, col, 0.04)
+			hx.mesh.radial_segments = 6
+			hx.rotation_degrees = Vector3(90, 0, 0)
+			holder.add_child(_glow(hx, 0.1))
+			var hole = Style.cylinder(s * 0.4, s * 0.4, s * 0.8, Color(0.1, 0.1, 0.15), 0.0)
+			hole.rotation_degrees = Vector3(90, 0, 0)
+			holder.add_child(hole)
+			spin_rate = 8.0
+		"blade":
+			for i in 2:
+				var bl = Style.box(Vector3(s * 2.6, s * 0.14, s * 0.5), Color(0.9, 0.92, 1.0) if i == 0 else col, 0.02)
+				bl.rotation_degrees = Vector3(0, 90.0 * float(i), 0)
+				holder.add_child(_glow(bl, 0.25))
+			holder.add_child(_glow(Style.sphere(s * 0.4, col, 1.0, 0.02), 0.6))
+			spin_rate = 14.0
+		"sand":
+			for sy in [-1.0, 1.0]:
+				var cn = Style.cylinder(s * 0.8, 0.0, s * 1.1, col, 0.03)
+				cn.position = Vector3(0, sy * s * 0.55, 0)
+				cn.rotation_degrees = Vector3(0, 0, 0 if sy > 0.0 else 180)
+				holder.add_child(_glow(cn, 0.35))
+			holder.add_child(_glow(Style.sphere(s * 0.22, Color(1.0, 0.95, 0.6), 1.0, 0.0), 1.0))
+			spin_rate = 3.0
+		"echo":
+			for i in 3:
+				var er = Style.cylinder(s * (1.2 - 0.3 * float(i)), s * (1.2 - 0.3 * float(i)), s * 0.1, col.lightened(0.15 * float(i)), 0.0)
+				er.rotation_degrees = Vector3(90, 0, 0)
+				er.position = Vector3(0, 0, float(i) * s * 0.7)
+				holder.add_child(_glow(er, 0.8 - 0.2 * float(i)))
+		"clockhand":
+			holder.add_child(_glow(Style.box(Vector3(s * 0.35, s * 0.18, s * 4.2), col, 0.03), 0.3))
+			var tip3 = Style.cylinder(0.0, s * 0.5, s * 1.0, Color(1, 1, 1), 0.0)
+			tip3.rotation_degrees = Vector3(-90, 0, 0)
+			tip3.position = Vector3(0, 0, -s * 2.6)
+			holder.add_child(_glow(tip3, 0.7))
+			var hub = Style.cylinder(s * 0.55, s * 0.55, s * 0.2, light, 0.03)
+			hub.position = Vector3(0, 0, s * 1.8)
+			holder.add_child(hub)
+		"icicle":
+			var ic = Style.cylinder(0.0, s * 0.6, s * 3.0, Color(0.75, 0.95, 1.0), 0.03)
+			ic.rotation_degrees = Vector3(-90, 0, 0)
+			holder.add_child(_glow(ic, 0.5))
+			var ic2 = Style.cylinder(0.0, s * 0.3, s * 1.6, col, 0.02)
+			ic2.rotation_degrees = Vector3(-90, 0, 0)
+			ic2.position = Vector3(s * 0.5, -s * 0.2, s * 0.4)
+			holder.add_child(_glow(ic2, 0.5))
+		"prism":
+			var pr3 = Style.cylinder(s * 0.9, s * 0.9, s * 1.6, col, 0.03)
+			pr3.mesh.radial_segments = 3
+			pr3.rotation_degrees = Vector3(90, 0, 0)
+			holder.add_child(_glow(pr3, 0.7))
+			holder.add_child(_glow(Style.sphere(s * 0.35, Color(1, 1, 1), 1.0, 0.0), 1.0))
+			spin_rate = 2.5
+		"bat":
+			holder.add_child(_glow(Style.sphere(s * 0.5, col, 1.0, 0.03), 0.2))
+			for sx in [-1.0, 1.0]:
+				var wing = Style.box(Vector3(s * 1.5, s * 0.1, s * 0.9), col.darkened(0.2), 0.02)
+				wing.position = Vector3(sx * s * 1.0, s * 0.2, s * 0.1)
+				wing.rotation_degrees = Vector3(0, sx * -18.0, sx * 15.0)
+				holder.add_child(wing)
+				var ear = Style.cylinder(0.0, s * 0.14, s * 0.4, col, 0.0)
+				ear.position = Vector3(sx * s * 0.22, s * 0.55, -s * 0.15)
+				holder.add_child(ear)
+		"die":
+			holder.add_child(_glow(Style.box(Vector3(s * 1.4, s * 1.4, s * 1.4), Color(0.97, 0.95, 0.9), 0.04), 0.1))
+			for p3 in [Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)]:
+				var pip = Style.sphere(s * 0.18, col, 1.0, 0.0)
+				pip.position = p3 * s * 0.71
+				holder.add_child(pip)
+			spin_rate = 9.0
+		"drill":
+			var dc = Style.cylinder(0.0, s * 0.7, s * 2.2, Color(0.75, 0.78, 0.85), 0.03)
+			dc.rotation_degrees = Vector3(-90, 0, 0)
+			dc.position = Vector3(0, 0, -s * 0.3)
+			holder.add_child(_glow(dc, 0.15))
+			for i in 3:
+				var rg = Style.cylinder(s * (0.62 - 0.17 * float(i)), s * (0.62 - 0.17 * float(i)), s * 0.12, col, 0.0)
+				rg.rotation_degrees = Vector3(90, 0, 0)
+				rg.position = Vector3(0, 0, s * 0.3 - float(i) * s * 0.55)
+				holder.add_child(_glow(rg, 0.4))
+			spin_rate = 12.0
 		_:
 			holder.add_child(_glow(Style.sphere(s, col, 1.0, 0.04), 0.18))
 			holder.add_child(Style.sphere(s * 0.55, Color(1, 1, 1), 1.0, 0.0))
@@ -310,7 +453,8 @@ func _physics_process(delta: float) -> void:
 	if fx.has("grow") and spin_node != null:
 		var gs = cur_psize() / psize
 		spin_node.get_parent().scale = Vector3(gs, gs, gs)
-	var step = dir * speed * delta
+	var step = dir * speed * delta * ts
+	ts = 1.0
 	var n = maxi(1, int(ceil(step.length() / 0.4)))
 	var sub = step / float(n)
 	for i in n:
@@ -448,6 +592,31 @@ func _apply_fx(f) -> void:
 		f.stun = maxf(f.stun, float(fx["stun"]))
 	if fx.has("knock"):
 		f.knock = Vector3(dir.x, 0, dir.z).normalized() * sqrt(72.0 * float(fx["knock"]))
+	if fx.has("pullin") and owner_f != null and is_instance_valid(owner_f):
+		var pv = owner_f.global_position - f.global_position
+		pv.y = 0.0
+		if pv.length() > 0.1:
+			f.knock = pv.normalized() * sqrt(72.0 * minf(float(fx["pullin"]), pv.length()))
+	if fx.has("chill"):
+		f.add_chill(int(fx["chill"]), owner_f)
+	if fx.has("stick") and owner_f != null:
+		var o = owner_f
+		var st = fx["stick"]
+		var sd = dmg * float(st["mult"])
+		var sr = float(st["r"])
+		var ar = arena
+		ar.floating_text(f.global_position + Vector3(0, 3.0, 0), "Haftladung!", Color(1.0, 0.7, 0.3))
+		ar.get_tree().create_timer(float(st["delay"])).timeout.connect(func():
+			if ar == null or not is_instance_valid(ar) or ar.ended or not is_instance_valid(f):
+				return
+			var c = f.global_position
+			ar.burst(c + Vector3(0, 1.0, 0), Color(1.0, 0.6, 0.2), 14, 6.0)
+			ar._flat_ring(c, sr, Color(1.0, 0.6, 0.2), 0.25)
+			if not is_instance_valid(o):
+				return
+			for e in ar.fighters:
+				if e.alive and e.team != o.team and e.global_position.distance_to(c) < sr + 0.5:
+					e.take_damage(sd, o))
 	if fx.has("mark"):
 		f.mark_t = maxf(f.mark_t, float(fx["mark"]))
 	if fx.has("reveal"):

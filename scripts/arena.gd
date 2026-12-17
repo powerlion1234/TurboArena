@@ -696,7 +696,8 @@ const IMPACT_GROUP = {
 	"gear": "heavy", "wrench": "heavy", "cannon": "heavy", "rocket": "heavy", "rock": "heavy", "ball": "heavy",
 	"card": "slice", "shard": "slice", "kunai": "slice", "arrow": "slice", "lance": "slice", "sickle": "slice", "hook": "slice",
 	"bubble": "splash", "wave": "splash", "ribbon": "splash", "boomerang": "splash",
-	"spore": "puff",
+	"spore": "puff", "claw": "slice", "blade": "slice", "thorn": "slice", "icicle": "slice", "prism": "slice", "bat": "slice",
+	"fist": "heavy", "drum": "heavy", "hexnut": "heavy", "clockhand": "heavy", "drill": "heavy", "urchin": "splash",
 }
 
 

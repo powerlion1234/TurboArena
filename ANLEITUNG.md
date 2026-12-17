@@ -105,3 +105,13 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 - Redesign (erste Runde): Menü-Hintergrund, Scheiben und Podest in der Farbe des Trios; Brawler-Karten mit Seltenheits-Rahmen und Trio-getöntem Hintergrund, ausgewählte Karte weiß umrandet; weichere Schatten an Panels und Knöpfen; alle Figuren mit Trio-Bodenring und Trio-Schulterpolstern (Skins färben sie nicht um).
 - Noch nicht umgesetzt: eigenes Detail-Modell pro Brawler (Kleidung, Gesichter), neue Schrift, Test auf echtem Gerät; Sprungbogen und Effekte nicht visuell geprüft.
 - Werfer (Rivet, Pogo, Brine, Gus): Wurfweite frei wählbar, Daumen weiter ziehen = weiter werfen, Maus = bis zum Zeiger; Antippen = Auto-Ziel oder volle Reichweite.
+
+## Stufe 4 (Neue Trios, eigene Geschosse)
+
+- 3 neue Trios mit je 3 Brawlern (jetzt 39), neues Schwebe-Design (leuchtende Kerne, freie Hände):
+  - Chronos-Orden: Tempus (Zeitblase bremst Gegner und Schüsse), Echo (Schuss kommt als Echo nochmal, Super: Nachbild schießt mit), Kronos (Zeiger zieht heran, Super: Zeitstopp mit gespeichertem Schaden).
+  - Kristallkrone: Frost (3 Frost-Treffer = eingefroren, Super: Frostnova), Prisma (Strahl durchdringt, prallt ab, heilt; Super: Portal-Paar), Geode (Panzer wächst, Super: Bersten gibt eingesteckten Schaden zurück).
+  - Nachtmarkt: Vesper (Lebensraub, Super: Blutmond), Joker (Zufallsschaden 40-200%, Super: Würfelwurf 1-6), Mull (Haftladung, Super: Untergrund unverwundbar durch Wände).
+- Neue Geschossformen: Tika Kralle, Bruno Faust, Rumble Trommel, Dorn Dorn, Lumi Leuchtkäfer, Pogo Feder, Brine Seeigel, Rivet Mutter, Riko Wurfklinge plus eigene Formen für die 9 Neuen.
+- Neu ersetzte Supers: Dorn Dornenkranz (Schadens-Aura), Bolt Überladung (Blitze springen über).
+- Tests: `TEST=kits` enthält die Prüfungen der neuen Mechaniken.

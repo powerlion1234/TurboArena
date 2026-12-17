@@ -34,6 +34,7 @@ func _ready() -> void:
 	if which in ["all", "kits"]:
 		await t_kits()
 		await t_fx()
+		await t_new()
 	if which in ["all", "touch"]:
 		await t_touch()
 	if which in ["all", "modes"]:
@@ -160,7 +161,7 @@ func t_ui() -> void:
 	for id in Game.order:
 		if lobby.passes_filter(id):
 			cnt += 1
-	ok(cnt == 5, "Rollen-Filter Tank zeigt 5 Brawler (%d)" % cnt)
+	ok(cnt == 7, "Rollen-Filter Tank zeigt 7 Brawler (%d)" % cnt)
 	lobby.filt["role"] = ""
 	Game.favorites = []
 	Game.toggle_fav("kaz")
@@ -1484,7 +1485,7 @@ func t_training() -> void:
 	rv.queue_free()
 	# Einschlag-Effekte je Geschossform
 	var groups = {}
-	for sh in ["orb", "bolt", "shard", "gear", "rocket", "card", "arrow", "sickle", "boomerang", "star", "ball", "wrench", "bubble", "ribbon", "hook", "wave", "spore", "cannon", "rock", "kunai", "lance", "comet"]:
+	for sh in ["orb", "bolt", "shard", "gear", "rocket", "card", "arrow", "sickle", "boomerang", "star", "ball", "wrench", "bubble", "ribbon", "hook", "wave", "spore", "cannon", "rock", "kunai", "lance", "comet", "claw", "fist", "drum", "thorn", "firefly", "coil", "urchin", "hexnut", "blade", "sand", "echo", "clockhand", "icicle", "prism", "bat", "die", "drill"]:
 		a.impact_fx(Vector3(3, 1, 3), sh, Color(1, 0.5, 0.2), Vector3(0, 0, 1))
 		groups[a.impact_group(sh)] = true
 	ok(groups.size() == 5, "Einschlag: 5 verschiedene Effektarten (%d)" % groups.size())
@@ -1804,7 +1805,7 @@ func t_fx() -> void:
 	var plain = []
 	for id in Game.order:
 		var dt = Game.BRAWLERS[id]
-		var special = dt.has("fx") or dt.has("volley") or dt.has("ambush") or dt.has("atk") or dt.has("pull") or dt.has("bounce") or dt.has("charge") or dt.has("ally_fx") or dt.has("trail_zone") or dt.has("melee") or bool(dt.get("pierce", false))
+		var special = dt.has("fx") or dt.has("volley") or dt.has("ambush") or dt.has("atk") or dt.has("pull") or dt.has("bounce") or dt.has("charge") or dt.has("ally_fx") or dt.has("trail_zone") or dt.has("melee") or dt.has("echo") or dt.has("leech") or dt.has("gamble") or dt.has("passive") or bool(dt.get("pierce", false))
 		if not special:
 			plain.append(id)
 	ok(plain.size() <= 1, "Nur hoechstens ein Brawler ohne Besonderheit: %s" % str(plain))
@@ -2085,3 +2086,179 @@ func t_touch() -> void:
 	ok(pl.charge == 100.0, "Maus: Esc bricht Super ab")
 	a.queue_free()
 	Game.selected = "bolt"
+
+
+func _super_at(a: Arena, id: String, dir: Vector3, dist: float) -> Fighter:
+	clean_arena(a)
+	clear_projs(a)
+	for d0 in a.deploys.duplicate():
+		if is_instance_valid(d0):
+			d0._remove()
+	var sh = shooter(a, id)
+	sh.position = Vector3.ZERO
+	sh.ammo = 3.0
+	sh.charge = 100.0
+	sh.fire_super(sh.make_super_spec(dir, dist))
+	return sh
+
+
+func t_new() -> void:
+	print("== Neue Trios: Chronos, Kristall, Nachtmarkt ==")
+	var a = new_arena("solo")
+	# Dorn: Dornenkranz, Bolt: Ueberladung
+	var dn = _super_at(a, "dorn", Vector3(1, 0, 0), 0.0)
+	var dnn = dummy(a, 1, Vector3(2.0, 0, 0))
+	var dnf = dummy(a, 1, Vector3(0.0, 0, -8.0))
+	await get_tree().create_timer(1.2).timeout
+	ok(dn.thorn_t > 0.0 and dnn.hp < 1.0e9 - 500.0 and dnn.slow_t > 0.0 and dnf.hp > 1.0e9 - 1.0, "dorn: Dornenkranz verletzt und bremst nur nahe Gegner (t %.1f, nah %d, slow %.1f, fern %d)" % [dn.thorn_t, int(1.0e9 - dnn.hp), dnn.slow_t, int(1.0e9 - dnf.hp)])
+	rm(a, dn)
+	rm(a, dnn)
+	rm(a, dnf)
+	var bo = _super_at(a, "bolt", Vector3(1, 0, 0), 0.0)
+	var bo1 = dummy(a, 1, Vector3(5.0, 0, 0))
+	var bo2 = dummy(a, 1, Vector3(5.0, 0, 3.0))
+	bo.ammo = 3.0
+	bo.shoot(Vector3(1, 0, 0), 5.0)
+	await get_tree().create_timer(0.8).timeout
+	ok(bo1.hp < 1.0e9 and bo2.hp < 1.0e9, "bolt: Überladung lässt Blitze überspringen")
+	rm(a, bo)
+	rm(a, bo1)
+	rm(a, bo2)
+	clear_projs(a)
+	for id in ["tempus", "echo", "kronos", "frost", "prisma", "geode", "vesper", "joker", "mull"]:
+		ok(Game.BRAWLERS.has(id) and Game.trio_of(id) != "", "%s: Brawler und Trio vorhanden" % id)
+	# Frost: 3 Treffer frieren ein
+	var fr = await _fx_shot(a, "frost", Vector3(4.0, 0, 0), 0.5)
+	ok(fr["d"].chill == 1 and fr["d"].slow_t > 0.0, "frost: erster Treffer gibt Frost und bremst")
+	fr["d"].add_chill(1, fr["s"])
+	fr["d"].add_chill(1, fr["s"])
+	ok(fr["d"].stun > 1.0, "frost: dritter Frost friert ein")
+	_fx_clean(a, fr)
+	# Frostnova
+	var fs = _super_at(a, "frost", Vector3(1, 0, 0), 0.0)
+	var fd = dummy(a, 1, Vector3(3.0, 0, 0))
+	var fd_far = dummy(a, 1, Vector3(9.0, 0, 0))
+	fs.fire_super(fs.make_super_spec(Vector3(1, 0, 0), 0.0))
+	ok(fd.chill == 2 and fd.hp < 1.0e9 and fd_far.chill == 0, "frostnova: Kreis gibt 2 Frost und Schaden, außen nicht")
+	rm(a, fs)
+	rm(a, fd)
+	rm(a, fd_far)
+	# Tempus: Zeitblase bremst Gegner im Kreis
+	var tb = _super_at(a, "tempus", Vector3(1, 0, 0), 6.0)
+	var td = dummy(a, 1, Vector3(6.0, 0, 0))
+	var td2 = dummy(a, 1, Vector3(-8.0, 0, 0))
+	await get_tree().create_timer(0.3).timeout
+	ok(td.slow_t > 0.0 and td.slow_f >= 0.65 and td2.slow_t <= 0.0, "tempus: Zeitblase bremst innen, nicht außen")
+	rm(a, tb)
+	rm(a, td)
+	rm(a, td2)
+	# Echo: Schuss kommt doppelt
+	var er = await _fx_shot(a, "echo", Vector3(6.0, 0, 0), 1.4)
+	ok(er["loss"] > 700.0 * 1.5, "echo: Schuss und Echo treffen (%d Schaden)" % int(er["loss"]))
+	_fx_clean(a, er)
+	# Echo Nachbild schießt mit
+	var ec = _super_at(a, "echo", Vector3(1, 0, 0), 0.0)
+	var ecd = null
+	var found = false
+	for dp in a.deploys:
+		if dp.kind == "decoy" and dp.p.get("mimic", false):
+			found = true
+	ok(found, "echo: Nachbild erscheint")
+	ec.ammo = 3.0
+	ec.shoot(Vector3(0, 0, -1))
+	ok(projs(a).size() >= 2, "echo: Nachbild feuert mit (%d Schüsse)" % projs(a).size())
+	ecd = null
+	rm(a, ec)
+	# Kronos: Zeitstopp speichert Schaden
+	var ks = _super_at(a, "kronos", Vector3(1, 0, 0), 0.0)
+	var kd = dummy(a, 1, Vector3(3.0, 0, 0))
+	ks.fire_super(ks.make_super_spec(Vector3(1, 0, 0), 0.0))
+	ok(kd.stun > 1.0 and kd.bank_t > 0.0, "kronos: Gegner im Kreis eingefroren")
+	kd.take_damage(1000.0, ks)
+	ok(kd.hp > 1.0e9 - 1.0, "kronos: Schaden während des Stopps wird gespeichert")
+	await get_tree().create_timer(1.8).timeout
+	ok(1.0e9 - kd.hp > 1200.0, "kronos: danach kommt der Schaden mit Bonus (%d)" % int(1.0e9 - kd.hp))
+	rm(a, ks)
+	rm(a, kd)
+	# Kronos Zeiger zieht heran
+	var kz = await _fx_shot(a, "kronos", Vector3(5.0, 0, 0), 0.8)
+	ok(kz["loss"] > 0.0 and kz["d"].global_position.x < 5.0, "kronos: Zeiger zieht Gegner heran (x=%.1f)" % kz["d"].global_position.x)
+	_fx_clean(a, kz)
+	# Prisma: Portale
+	var ps = _super_at(a, "prisma", Vector3(1, 0, 0), 8.0)
+	var pd = dummy(a, 1, Vector3(0.6, 0, 0.4))
+	await get_tree().create_timer(0.4).timeout
+	ok(pd.global_position.x > 5.0, "prisma: Portal bringt Gegner zum anderen Portal (x=%.1f)" % pd.global_position.x)
+	rm(a, ps)
+	rm(a, pd)
+	# Geode: Panzer und Bersten
+	var gs = _super_at(a, "geode", Vector3(1, 0, 0), 0.0)
+	var gfoe = dummy(a, 1, Vector3(-6.0, 0, 0))
+	var gn = dummy(a, 1, Vector3(3.0, 0, 0))
+	var h0 = gs.hp
+	gs.take_damage(1000.0, gfoe)
+	var l1 = h0 - gs.hp
+	gs.take_damage(1000.0, gfoe)
+	gs.take_damage(1000.0, gfoe)
+	ok(gs.armor_stacks >= 3 and gs.store > 1500.0, "geode: Panzer wächst (%d Stapel, gespeichert %d)" % [gs.armor_stacks, int(gs.store)])
+	var h1 = gs.hp
+	gs.take_damage(1000.0, gfoe)
+	ok(h1 - gs.hp < 900.0 and l1 >= 999.0, "geode: spätere Treffer machen weniger Schaden (%d)" % int(h1 - gs.hp))
+	gs.fire_super(gs.make_super_spec(Vector3(1, 0, 0), 0.0))
+	ok(1.0e9 - gn.hp >= 1500.0 and gs.store < 1.0, "geode: Bersten gibt Schaden zurück (%d, Speicher %d)" % [int(1.0e9 - gn.hp), int(gs.store)])
+	rm(a, gs)
+	rm(a, gfoe)
+	rm(a, gn)
+	# Vesper: Lebensraub
+	var vs = _super_at(a, "vesper", Vector3(1, 0, 0), 0.0)
+	var vd = dummy(a, 1, Vector3(5.0, 0, 0))
+	vs.leech_t = 0.0
+	vs.hp = 1000.0
+	vd.take_damage(1000.0, vs)
+	ok(absf(vs.hp - 1250.0) < 5.0, "vesper: heilt 25%% (%d)" % int(vs.hp))
+	vs.leech_t = 3.0
+	vd.take_damage(1000.0, vs)
+	ok(vs.hp > 1900.0, "vesper: Blutmond heilt 70%% (%d)" % int(vs.hp))
+	rm(a, vs)
+	rm(a, vd)
+	# Joker: Zufallsschaden
+	clean_arena(a)
+	clear_projs(a)
+	var js = shooter(a, "joker")
+	var lo = 1.0e9
+	var hi = 0.0
+	for i in 12:
+		js.ammo = 3.0
+		js.shoot(Vector3(0, 0, -1))
+	for pj in projs(a):
+		lo = minf(lo, pj.dmg)
+		hi = maxf(hi, pj.dmg)
+	ok(hi > lo * 1.5, "joker: Schaden schwankt (%d bis %d)" % [int(lo), int(hi)])
+	clear_projs(a)
+	var seen = {}
+	for i in 40:
+		js.hp = 3000.0
+		js.charge = 100.0
+		js.fire_super(js.make_super_spec(Vector3(0, 0, -1), 0.0))
+		seen[int(js.boost_t > 0.0) + 2 * int(js.shield_t > 0.0)] = true
+	ok(js.alive, "joker: Würfel überlebt 40 Würfe")
+	rm(a, js)
+	clear_projs(a)
+	# Mull: Haftladung und Untergrund
+	var mr = await _fx_shot(a, "mull", Vector3(4.0, 0, 0), 0.5)
+	var l_before = mr["loss"]
+	await get_tree().create_timer(1.0).timeout
+	var l_after = 1.0e9 - mr["d"].hp
+	ok(l_before > 0.0 and l_after > l_before * 1.6, "mull: Haftladung explodiert nach 1 s (%d -> %d)" % [int(l_before), int(l_after)])
+	_fx_clean(a, mr)
+	var ms = _super_at(a, "mull", Vector3(1, 0, 0), 0.0)
+	var mfoe = dummy(a, 1, Vector3(1.5, 0, 0))
+	ok(ms.invuln > 2.0 and ms.burrow_t > 2.0, "mull: Untergrund macht unverwundbar")
+	var mh = ms.hp
+	ms.take_damage(900.0, mfoe)
+	ok(ms.hp == mh, "mull: im Untergrund kein Schaden")
+	await get_tree().create_timer(2.8).timeout
+	ok(ms.burrow_t <= 0.0 and ms.collision_mask == 1 and 1.0e9 - mfoe.hp > 500.0, "mull: Auftauchen schlägt zu (%d)" % int(1.0e9 - mfoe.hp))
+	rm(a, ms)
+	rm(a, mfoe)
+	a.queue_free()

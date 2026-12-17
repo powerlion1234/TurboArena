@@ -448,6 +448,29 @@ func _try_super() -> void:
 						spec = f.make_super_spec(dir2, minf(dd2, float(s["range"])))
 					elif ty == "wind" and dd2 < float(s["range"]) + 3.0:
 						spec = f.make_super_spec(dir2, clampf(dd2, 3.0, float(s["range"])))
+		"timebubble", "portal":
+			if target != null and enemies.has(target) and react_t <= 0.0:
+				var tp3 = target.pos_ago(float(d["lag"]))
+				var dd3 = pos.distance_to(tp3)
+				if dd3 < float(s["range"]) + 2.0 and dd3 > 3.0:
+					var dr3 = (tp3 - pos).normalized()
+					if String(s["type"]) == "timebubble":
+						spec = f.make_super_spec(dr3, minf(dd3, float(s["range"])))
+					elif low_hp:
+						spec = f.make_super_spec(-dr3, float(s["range"]))
+		"clone", "dice", "bloodmoon", "overcharge":
+			for e in enemies:
+				if e.global_position.distance_to(pos) < float(f.data["range"]) * 1.1:
+					spec = f.make_super_spec(f.face_dir)
+					break
+		"stop", "frostnova", "burst", "burrow", "thornaura":
+			var rr2 = float(s["radius"]) * 0.9
+			var cnt = 0
+			for e in enemies:
+				if e.pos_ago(float(d["lag"])).distance_to(pos) < rr2:
+					cnt += 1
+			if cnt >= 1 and react_t <= 0.0 and (String(s["type"]) != "burst" or f.store > 900.0):
+				spec = f.make_super_spec(f.face_dir)
 		"parry":
 			for e in enemies:
 				if e.global_position.distance_to(pos) < 3.6:

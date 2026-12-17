@@ -18,7 +18,10 @@ const SERIES = {
 	"schrott": {"name": "Chrom", "kit": "chrom", "hue": 0.0},
 	"nebel": {"name": "Maskenball", "kit": "masken", "hue": 0.15},
 	"wolken": {"name": "Himmelspilot", "kit": "pilot", "hue": -0.05},
-	"tiefsee": {"name": "Korallenriff", "kit": "koralle", "hue": -0.2}
+	"tiefsee": {"name": "Korallenriff", "kit": "koralle", "hue": -0.2},
+	"chronos": {"name": "Uhrmacher", "kit": "chrom", "hue": 0.05},
+	"kristall": {"name": "Eisblume", "kit": "mond", "hue": 0.25},
+	"nachtmarkt": {"name": "Karneval", "kit": "masken", "hue": -0.15}
 }
 const UNCOMMON_NAMES = ["Dämmerung", "Sorbet", "Frost", "Glut"]
 const UNCOMMON_HUES = [0.33, -0.25, 0.5, -0.1]

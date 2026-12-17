@@ -28,6 +28,7 @@ var react = 0.0
 var stunned = false
 var dead = false
 var tilt = 0.0
+var hover = 0.0
 
 
 func _put(parent, node, pos: Vector3 = Vector3.ZERO):
@@ -150,6 +151,24 @@ func build(id: String) -> void:
 			_build_astra(c1, c2)
 		"sumi":
 			_build_sumi(c1, c2)
+		"tempus":
+			_build_tempus(c1, c2)
+		"echo":
+			_build_echo(c1, c2)
+		"kronos":
+			_build_kronos(c1, c2)
+		"frost":
+			_build_frost(c1, c2)
+		"prisma":
+			_build_prisma(c1, c2)
+		"geode":
+			_build_geode(c1, c2)
+		"vesper":
+			_build_vesper(c1, c2)
+		"joker":
+			_build_joker(c1, c2)
+		"mull":
+			_build_mull(c1, c2)
 	_trio_detail(id)
 
 
@@ -789,6 +808,188 @@ func _build_astra(c1: Color, c2: Color) -> void:
 	_cyl(arm_r, 0.0, 0.18, 0.3, c2, Vector3(0, -0.5, -0.7), 0.02).rotation_degrees = Vector3(-90, 0, 0)
 	_feet(c1.darkened(0.2), Vector3(0.24, 0.2, 0.4), 0.18)
 
+
+# ---------- Neue Trios: Schwebe-Design (leuchtende Kerne, freie Haende, Kronen und Ringe) ----------
+
+func _fhand(shoulder: Vector3, col: Color, r: float = 0.16):
+	var a = Node3D.new()
+	a.position = shoulder
+	rig.add_child(a)
+	_sph(a, r, col, Vector3(0, -0.55, -0.1))
+	_glow(a, _sph(a, r * 0.4, col.lightened(0.5), Vector3(0, -0.3, -0.05)), 0.8)
+	return a
+
+
+func _glow_eyes(parent, y: float, z: float, spread: float, col: Color, size: float = 0.09) -> void:
+	for sx in [-1.0, 1.0]:
+		_glow(parent, _box(parent, Vector3(size * 1.6, size, 0.05), col, Vector3(sx * spread, y, z), 0.0), 1.0)
+
+
+func _build_tempus(c1: Color, c2: Color) -> void:
+	hover = 0.35
+	_cyl(rig, 0.1, 0.52, 0.95, c1, Vector3(0, 0.55, 0))
+	_cyl(rig, 0.52, 0.1, 0.95, c1, Vector3(0, 1.5, 0))
+	_glow(rig, _sph(rig, 0.24, Color(1.0, 0.95, 0.6), Vector3(0, 1.02, 0)), 1.0)
+	_glow(rig, _cyl(rig, 0.78, 0.78, 0.07, c2, Vector3(0, 1.02, 0)), 0.6)
+	_head(2.35)
+	_sph(head, 0.44, c1.lightened(0.15), Vector3.ZERO)
+	_glow(head, _cyl(head, 0.3, 0.3, 0.05, Color(1, 1, 0.95), Vector3(0, 0, -0.39)), 0.2).rotation_degrees = Vector3(90, 0, 0)
+	_box(head, Vector3(0.05, 0.22, 0.04), Color(0.1, 0.1, 0.2), Vector3(0, 0.06, -0.43), 0.0)
+	_box(head, Vector3(0.16, 0.05, 0.04), Color(0.1, 0.1, 0.2), Vector3(0.06, 0.0, -0.43), 0.0)
+	_cyl(head, 0.0, 0.2, 0.35, c2, Vector3(0, 0.55, 0))
+	arm_l = _fhand(Vector3(-0.7, 1.7, 0), c2)
+	arm_r = _fhand(Vector3(0.7, 1.7, 0), c2)
+
+
+func _build_echo(c1: Color, c2: Color) -> void:
+	hover = 0.3
+	for gx in [-0.28, 0.28]:
+		var gh = _cap(rig, 0.38, 1.3, c1.lightened(0.3), Vector3(gx, 1.05, 0.28))
+		gh.scale = Vector3(0.85, 1.0, 0.7)
+		_glow(rig, gh, 0.55)
+	_cap(rig, 0.42, 1.3, c1, Vector3(0, 1.1, 0))
+	_glow(rig, _sph(rig, 0.16, c2, Vector3(0, 1.1, -0.38)), 1.0)
+	_head(2.15)
+	_sph(head, 0.4, c1.lightened(0.1), Vector3.ZERO)
+	_glow_eyes(head, 0.0, -0.37, 0.15, c2)
+	for i in 3:
+		var rg = _cyl(head, 0.5 + 0.12 * float(i), 0.5 + 0.12 * float(i), 0.03, c2, Vector3(0, 0.55 + 0.12 * float(i), 0))
+		_glow(head, rg, 0.6)
+	arm_l = _fhand(Vector3(-0.62, 1.55, 0), c1.lightened(0.3))
+	arm_r = _fhand(Vector3(0.62, 1.55, 0), c1.lightened(0.3))
+
+
+func _build_kronos(c1: Color, c2: Color) -> void:
+	_box(rig, Vector3(1.1, 1.9, 0.8), c1, Vector3(0, 1.15, 0), 0.05)
+	_glow(rig, _box(rig, Vector3(0.74, 1.2, 0.06), Color(0.3, 0.55, 0.6), Vector3(0, 1.1, -0.42), 0.02), 0.5)
+	_cyl(rig, 0.07, 0.07, 0.8, c2, Vector3(0, 1.2, -0.46))
+	var pb = _cyl(rig, 0.2, 0.2, 0.06, c2, Vector3(0, 0.75, -0.47))
+	pb.rotation_degrees = Vector3(90, 0, 0)
+	_head(2.45)
+	_cyl(head, 0.55, 0.55, 0.3, c1.lightened(0.1), Vector3.ZERO).rotation_degrees = Vector3(90, 0, 0)
+	_glow(head, _cyl(head, 0.44, 0.44, 0.06, Color(1, 1, 0.92), Vector3(0, 0, -0.17)), 0.2).rotation_degrees = Vector3(90, 0, 0)
+	_box(head, Vector3(0.07, 0.34, 0.05), Color(0.1, 0.1, 0.15), Vector3(0, 0.15, -0.22), 0.0)
+	_box(head, Vector3(0.26, 0.07, 0.05), Color(0.1, 0.1, 0.15), Vector3(0.1, 0.0, -0.22), 0.0)
+	_cyl(head, 0.0, 0.4, 0.4, c2, Vector3(0, 0.6, 0))
+	arm_l = _arm(Vector3(-0.7, 1.7, 0), c1, c2, 0.24, 0.55, 0.16)
+	arm_r = _arm(Vector3(0.7, 1.7, 0), c1, c2, 0.24, 0.55, 0.16)
+	_feet(Color(0.25, 0.2, 0.15), Vector3(0.4, 0.22, 0.55), 0.3)
+
+
+func _build_frost(c1: Color, c2: Color) -> void:
+	hover = 0.4
+	var body = _sph(rig, 0.5, c1, Vector3(0, 1.0, 0), 1.7)
+	_glow(rig, body, 0.35)
+	_glow(rig, _sph(rig, 0.2, c2.lightened(0.3), Vector3(0, 1.1, -0.4)), 1.0)
+	for i in 5:
+		var an = -0.9 + 0.45 * float(i)
+		var sh = _cyl(rig, 0.0, 0.14, 0.8 + 0.2 * float(i % 2), Color(0.85, 0.97, 1.0), Vector3(sin(an) * 0.55, 1.5 + 0.1 * cos(an), 0.35))
+		sh.rotation_degrees = Vector3(20, 0, -an * 55.0)
+		_glow(rig, sh, 0.5)
+	_head(2.15)
+	_sph(head, 0.38, c1.lightened(0.2), Vector3.ZERO)
+	_glow_eyes(head, 0.0, -0.34, 0.14, c2)
+	for i in 5:
+		var ang = -0.7 + 0.35 * float(i)
+		var ic = _cyl(head, 0.0, 0.07, 0.45 + 0.15 * float(i % 2), Color(0.9, 0.98, 1.0), Vector3(sin(ang) * 0.3, 0.5, 0))
+		_glow(head, ic, 0.6)
+	arm_l = _fhand(Vector3(-0.62, 1.5, 0), Color(0.85, 0.97, 1.0))
+	arm_r = _fhand(Vector3(0.62, 1.5, 0), Color(0.85, 0.97, 1.0))
+
+
+func _build_prisma(c1: Color, c2: Color) -> void:
+	hover = 0.4
+	var pr = _cyl(rig, 0.65, 0.65, 1.8, c1, Vector3(0, 1.1, 0))
+	pr.mesh.radial_segments = 3
+	_glow(rig, pr, 0.4)
+	_head(2.4)
+	var hp = _cyl(head, 0.46, 0.46, 0.55, c1.lightened(0.2), Vector3.ZERO)
+	hp.mesh.radial_segments = 3
+	hp.rotation_degrees = Vector3(90, 0, 0)
+	_glow(head, _sph(head, 0.2, Color(1, 1, 1), Vector3(0, 0, -0.3)), 0.7)
+	_sph(head, 0.09, Color(0.1, 0.1, 0.25), Vector3(0, 0, -0.45))
+	var cols = [Color(1.0, 0.4, 0.4), Color(0.4, 1.0, 0.5), Color(0.4, 0.6, 1.0)]
+	for i in 3:
+		_glow(rig, _sph(rig, 0.18, cols[i], Vector3((float(i) - 1.0) * 0.5, 2.0 - absf(float(i) - 1.0) * 0.2, 0.5)), 1.0)
+	arm_l = _fhand(Vector3(-0.8, 1.7, 0), c2)
+	arm_r = _fhand(Vector3(0.8, 1.7, 0), c2)
+
+
+func _build_geode(c1: Color, c2: Color) -> void:
+	_sph(rig, 0.8, c1, Vector3(0, 1.0, 0), 0.9)
+	for i in 7:
+		var an = TAU * float(i) / 7.0
+		var cr = _cyl(rig, 0.0, 0.2, 0.9 + 0.3 * float(i % 3), c2 if i % 2 == 0 else Color(0.6, 0.95, 1.0), Vector3(cos(an) * 0.55, 1.75 + 0.1 * float(i % 3), sin(an) * 0.45 + 0.2))
+		cr.rotation_degrees = Vector3(sin(an) * 20.0, 0, -cos(an) * 25.0)
+		_glow(rig, cr, 0.45)
+	_glow(rig, _sph(rig, 0.24, c2, Vector3(0, 1.0, -0.72)), 0.9)
+	_head(1.95)
+	_box(head, Vector3(0.7, 0.5, 0.6), c1.lightened(0.1), Vector3.ZERO, 0.04)
+	_glow_eyes(head, 0.02, -0.31, 0.16, c2)
+	arm_l = _arm(Vector3(-0.85, 1.3, 0), c1, c2, 0.3, 0.55, 0.2)
+	arm_r = _arm(Vector3(0.85, 1.3, 0), c1, c2, 0.3, 0.55, 0.2)
+	_feet(Color(0.3, 0.4, 0.55), Vector3(0.45, 0.25, 0.55), 0.35)
+
+
+func _build_vesper(c1: Color, c2: Color) -> void:
+	hover = 0.3
+	for sx in [-1.0, 1.0]:
+		for j in 2:
+			var wg = _box(rig, Vector3(1.3 - 0.3 * float(j), 0.07, 0.8 - 0.2 * float(j)), c1.lightened(0.05 * float(j)), Vector3(sx * (0.95 + 0.25 * float(j)), 1.5 - 0.35 * float(j), 0.4), 0.03)
+			wg.rotation_degrees = Vector3(0, sx * -15.0, sx * (20.0 + 12.0 * float(j)))
+	_cap(rig, 0.38, 1.4, c1, Vector3(0, 1.0, 0))
+	_glow(rig, _box(rig, Vector3(0.5, 0.2, 0.1), c2, Vector3(0, 1.3, -0.36), 0.0), 0.8)
+	_head(2.0)
+	_sph(head, 0.4, Color(0.92, 0.85, 0.9), Vector3.ZERO)
+	_glow_eyes(head, 0.04, -0.37, 0.14, c2)
+	for sx in [-1.0, 1.0]:
+		_cyl(head, 0.0, 0.14, 0.4, c1, Vector3(sx * 0.26, 0.48, 0))
+		_cyl(head, 0.0, 0.04, 0.2, Color(1, 1, 1), Vector3(sx * 0.1, -0.2, -0.36)).rotation_degrees = Vector3(180, 0, 0)
+	arm_l = _fhand(Vector3(-0.5, 1.5, 0), Color(0.92, 0.85, 0.9), 0.14)
+	arm_r = _fhand(Vector3(0.5, 1.5, 0), Color(0.92, 0.85, 0.9), 0.14)
+
+
+func _build_joker(c1: Color, c2: Color) -> void:
+	hover = 0.1
+	_cap(rig, 0.46, 1.2, c1, Vector3(0, 0.95, 0))
+	for i in 3:
+		var dm = _box(rig, Vector3(0.28, 0.28, 0.06), c2 if i % 2 == 0 else Color(0.15, 0.12, 0.2), Vector3(0, 0.6 + 0.3 * float(i), -0.44), 0.0)
+		dm.rotation_degrees = Vector3(0, 0, 45)
+	_head(1.9)
+	_sph(head, 0.42, Color(0.97, 0.93, 0.88), Vector3.ZERO)
+	_glow_eyes(head, 0.08, -0.38, 0.15, Color(0.1, 0.1, 0.2))
+	_box(head, Vector3(0.4, 0.1, 0.05), Color(0.7, 0.1, 0.15), Vector3(0, -0.14, -0.4), 0.0)
+	for sx in [-1.0, 1.0]:
+		var ho = _cyl(head, 0.0, 0.2, 0.8, c1 if sx < 0.0 else c2, Vector3(sx * 0.4, 0.55, 0))
+		ho.rotation_degrees = Vector3(0, 0, -sx * 55.0)
+		_glow(head, _sph(head, 0.1, Color(1.0, 0.85, 0.3), Vector3(sx * 0.78, 0.7, 0)), 0.7)
+	arm_l = _fhand(Vector3(-0.6, 1.4, 0), Color(0.97, 0.93, 0.88))
+	arm_r = _fhand(Vector3(0.6, 1.4, 0), Color(0.97, 0.93, 0.88))
+	var die = _box(arm_r, Vector3(0.28, 0.28, 0.28), Color(1, 1, 1), Vector3(0, -0.95, -0.25), 0.03)
+	die.rotation_degrees = Vector3(20, 30, 0)
+	_sph(die, 0.05, Color(0.1, 0.1, 0.1), Vector3(0, 0.15, 0))
+	_feet(Color(0.2, 0.1, 0.25), Vector3(0.28, 0.2, 0.5), 0.2)
+
+
+func _build_mull(c1: Color, c2: Color) -> void:
+	_sph(rig, 0.62, c1, Vector3(0, 0.85, 0), 0.95)
+	_sph(rig, 0.38, c1.lightened(0.25), Vector3(0, 0.75, -0.38))
+	_head(1.75)
+	_sph(head, 0.42, c1.lightened(0.05), Vector3.ZERO)
+	_cyl(head, 0.0, 0.2, 0.4, Color(1.0, 0.6, 0.7), Vector3(0, -0.06, -0.5)).rotation_degrees = Vector3(-90, 0, 0)
+	for sx in [-1.0, 1.0]:
+		_sph(head, 0.05, Color(0.05, 0.05, 0.1), Vector3(sx * 0.17, 0.1, -0.38))
+	var hl = _sph(head, 0.46, c2, Vector3(0, 0.18, 0.0), 0.7)
+	hl.scale = Vector3(1.0, 0.6, 1.0)
+	_glow(head, _sph(head, 0.12, Color(1.0, 1.0, 0.7), Vector3(0, 0.3, -0.42)), 1.0)
+	arm_l = _arm(Vector3(-0.62, 1.1, 0), c1, Color(0.85, 0.85, 0.9), 0.2, 0.5, 0.13)
+	arm_r = _arm(Vector3(0.62, 1.1, 0), c1, Color(0.85, 0.85, 0.9), 0.2, 0.5, 0.13)
+	for a in [arm_l, arm_r]:
+		for k in 3:
+			_cyl(a, 0.0, 0.05, 0.3, Color(0.95, 0.95, 1.0), Vector3((float(k) - 1.0) * 0.1, -0.62, -0.22)).rotation_degrees = Vector3(-90, 0, 0)
+	_feet(Color(0.35, 0.25, 0.2), Vector3(0.3, 0.2, 0.45), 0.22)
+
+
 func _shadow():
 	var sh = Style.blob_shadow(0.8, 0.28)
 	sh.position = Vector3(0, 0.03, 0)
@@ -950,7 +1151,7 @@ func _process(delta: float) -> void:
 	var sf = speed_factor
 	t += delta * (4.0 + 8.0 * sf)
 	var idle = sin(Time.get_ticks_msec() * 0.0035) * 0.025
-	rig.position.y = absf(sin(t)) * 0.16 * sf + idle
+	rig.position.y = absf(sin(t)) * 0.16 * sf + idle + hover + (sin(Time.get_ticks_msec() * 0.003) * 0.06 if hover > 0.0 else 0.0)
 	rig.rotation.z = sin(t) * 0.07 * sf
 	kick = maxf(0.0, kick - delta * 4.5)
 	var pk = 1.0

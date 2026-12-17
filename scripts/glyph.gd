@@ -120,6 +120,9 @@ static func paint(ci, kind: String, c: Vector2, s: float) -> void:
 		"shield":
 			_poly(ci, [Vector2(-3.6, -3.8), Vector2(3.6, -3.8), Vector2(3.6, 0.4), Vector2(0, 4.7), Vector2(-3.6, 0.4)], Color(0.55, 0.65, 0.95), c, u)
 			_poly(ci, [Vector2(-1.6, -2.2), Vector2(1.6, -2.2), Vector2(1.6, 0.0), Vector2(0, 1.9), Vector2(-1.6, 0.0)], Color(0.9, 0.95, 1.0), c, u)
+		"diamond":
+			_poly(ci, [Vector2(0, -4.8), Vector2(3.8, -0.8), Vector2(0, 4.8), Vector2(-3.8, -0.8)], Color(0.6, 0.9, 1.0), c, u)
+			_poly(ci, [Vector2(0, -2.6), Vector2(1.8, -0.6), Vector2(0, 1.8), Vector2(-1.8, -0.6)], Color(0.95, 1.0, 1.0), c, u)
 		"moon":
 			_circ(ci, Vector2(-0.4, 0), 4.0, Color(0.85, 0.75, 1.0), c, u)
 			ci.draw_circle(c + Vector2(1.6, -0.9) * u, 3.4 * u, Color(0.2, 0.15, 0.4))

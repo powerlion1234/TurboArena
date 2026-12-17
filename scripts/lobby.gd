@@ -744,6 +744,28 @@ func _super_info(id: String) -> String:
 			return "Sog-Zielkreis Radius %.1f, Wurfweite %.0f" % [float(s["radius"]), float(s["range"])]
 		"shield":
 			return "Kreis um dich, Radius %.1f, %.1f s, %d%% weniger Schaden" % [float(s["radius"]), float(s["dur"]), int(float(s["reduce"]) * 100.0)]
+		"timebubble":
+			return "Blase Radius %.1f, %.1f s, Wurfweite %.0f" % [float(s["radius"]), float(s["life"]), float(s["range"])]
+		"portal":
+			return "Zweites Portal bis %.0f Felder, %.0f s" % [float(s["range"]), float(s["life"])]
+		"clone":
+			return "Nachbild %.0f s, schießt mit"  % float(s["dur"])
+		"stop":
+			return "Kreis Radius %.1f, %.1f s Stillstand" % [float(s["radius"]), float(s["dur"])]
+		"frostnova":
+			return "Kreis Radius %.1f, %d Frost" % [float(s["radius"]), int(s["stacks"])]
+		"burst":
+			return "Kreis Radius %.1f, Schaden = eingesteckt (%.0f bis %.0f)" % [float(s["radius"]), float(s["min"]), float(s["cap"])]
+		"bloodmoon":
+			return "%.0f s Lebensraub %d%%" % [float(s["dur"]), int(float(s["leech"]) * 100.0)]
+		"dice":
+			return "Zufallswurf 1 bis 6, Funken/Salve/Jackpot machen Schaden"
+		"thornaura":
+			return "Kreis Radius %.1f um dich, %.1f s, Dornen verletzen und bremsen" % [float(s["radius"]), float(s["dur"])]
+		"overcharge":
+			return "%.0f s: Blitze springen über, +20%% Schaden" % float(s["dur"])
+		"burrow":
+			return "%.1f s unter der Erde, Auftauch-Radius %.1f" % [float(s["dur"]), float(s["radius"])]
 	return ""
 
 
@@ -835,6 +857,20 @@ func attack_kind(id: String) -> String:
 		extra.append("Hinterlässt Flammen am Boden")
 	if fx.has("homing"):
 		extra.append("Orbs suchen sich Ziele")
+	if fx.has("chill"):
+		extra.append("Frost: beim 3. Treffer eingefroren")
+	if fx.has("pullin"):
+		extra.append("Zieht getroffene Gegner heran")
+	if fx.has("stick"):
+		extra.append("Bleibt am Gegner kleben, Explosion nach 1 s")
+	if d.has("echo"):
+		extra.append("Echo: Schuss kommt nach 0,8 s noch einmal")
+	if d.has("gamble"):
+		extra.append("Zufallsschaden 40% bis 200%")
+	if d.has("leech"):
+		extra.append("Heilt dich um %d%% des Schadens" % int(float(d["leech"]) * 100.0))
+	if String(d.get("passive", "")) == "armor":
+		extra.append("Panzer: jeder Treffer gibt bis zu -30% Schaden")
 	if extra.size() > 0:
 		out += "\n" + ", ".join(extra)
 	return out

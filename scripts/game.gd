@@ -3,7 +3,7 @@ extends Node
 
 const SAVE_PATH = "user://turbo_arena.cfg"
 
-var order = ["bolt", "rocko", "mira", "dorn", "flare", "brutus", "vex", "moss", "riko", "nyx", "pip", "tika", "bruno", "gus", "lumi", "kaz", "marlo", "sumi", "rivet", "pogo", "torque", "morrow", "klink", "velvet", "skiff", "mica", "rumble", "nori", "brine", "astra"]
+var order = ["bolt", "rocko", "mira", "dorn", "flare", "brutus", "vex", "moss", "riko", "nyx", "pip", "tika", "bruno", "gus", "lumi", "kaz", "marlo", "sumi", "rivet", "pogo", "torque", "morrow", "klink", "velvet", "skiff", "mica", "rumble", "nori", "brine", "astra", "tempus", "echo", "kronos", "frost", "prisma", "geode", "vesper", "joker", "mull"]
 var selected = "bolt"
 var trophies = {}
 var owned = {}
@@ -95,6 +95,12 @@ const TRIOS = {
 		"story": "Die Wolkenbahn-Besatzung fährt hoch über der Arena und lässt von dort Bumerangs, Kugeln und Blicke fallen."},
 	"tiefsee": {"name": "Tiefsee-Expedition", "emblem": "wave", "color": Color(0.2, 0.55, 0.85), "members": ["nori", "brine", "astra"],
 		"story": "Die Tiefsee-Expedition ist aus dem Meer aufgetaucht und kämpft mit Scheren, Muscheln und Sternenlicht."},
+	"chronos": {"name": "Chronos-Orden", "emblem": "gear", "color": Color(0.92, 0.75, 0.3), "members": ["tempus", "echo", "kronos"],
+		"story": "Der Chronos-Orden bewacht die Uhrenhalle zwischen den Sekunden. Seine Wächter biegen die Zeit: Sie bremsen, wiederholen und stoppen sie."},
+	"kristall": {"name": "Kristallkrone", "emblem": "diamond", "color": Color(0.55, 0.85, 0.95), "members": ["frost", "prisma", "geode"],
+		"story": "Die Kristallkrone wächst tief im Eisgebirge. Ihre Wesen frieren, brechen Licht und speichern jeden Schlag in ihrem Panzer."},
+	"nachtmarkt": {"name": "Nachtmarkt", "emblem": "moon", "color": Color(0.78, 0.35, 0.78), "members": ["vesper", "joker", "mull"],
+		"story": "Der Nachtmarkt öffnet nur bei Mondschein. Händler handeln mit Blut, Glück und Verstecken unter der Erde."},
 	"schattenpfad": {"name": "Schattenpfad", "emblem": "shuriken", "color": Color(0.85, 0.3, 0.55), "members": ["tika", "kaz", "sumi"],
 		"story": "Der Schattenpfad ist ein Orden lautloser Jäger, die nur im Verborgenen kämpfen."}
 }
@@ -107,7 +113,9 @@ const ROLE_OF = {
 	"bruno": "Tank", "gus": "Artillerie", "lumi": "Kontrolleur", "kaz": "Scharfschütze",
 	"marlo": "Kontrolleur", "sumi": "Schadensverursacher",
 	"rivet": "Wandbrecher", "pogo": "Kontrolleur", "torque": "Unterstützer", "morrow": "Assassine", "klink": "Tank", "velvet": "Kontrolleur",
-	"skiff": "Schadensverursacher", "mica": "Scharfschütze", "rumble": "Tank", "nori": "Assassine", "brine": "Kontrolleur", "astra": "Unterstützer"
+	"skiff": "Schadensverursacher", "mica": "Scharfschütze", "rumble": "Tank", "nori": "Assassine", "brine": "Kontrolleur", "astra": "Unterstützer",
+	"tempus": "Kontrolleur", "echo": "Scharfschütze", "kronos": "Tank", "frost": "Kontrolleur", "prisma": "Unterstützer", "geode": "Tank",
+	"vesper": "Assassine", "joker": "Schadensverursacher", "mull": "Kontrolleur"
 }
 var tut_seen = {}
 var event = {}
@@ -191,8 +199,8 @@ var BRAWLERS = {
 		"hp": 3400.0, "speed": 5.4, "damage": 820.0, "count": 1, "spread": 0.0,
 		"range": 11.5, "pspeed": 24.0, "psize": 0.32, "pierce": false, "reload": 1.25,
 		"color": Color(0.27, 0.56, 0.96), "accent": Color(1.0, 0.82, 0.2), "proj_color": Color(0.4, 0.9, 1.0),
-		"shape": "bolt", "sup": {"type": "ring", "name": "Strom-Salve", "desc": "Feuert zwölf Blitze in alle Richtungen.",
-			"n": 12, "range": 10.0, "speed": 17.0, "psize": 0.34, "dmg": 900.0}
+		"shape": "bolt", "sup": {"type": "overcharge", "name": "Überladung", "desc": "5 s lang springen deine Blitze auf einen zweiten Gegner über und machen 20% mehr Schaden.",
+			"radius": 1.6, "dur": 5.0, "chain_r": 5.0, "dmg_mult": 1.2}
 	},
 	"rocko": {
 		"name": "Rocko", "role": "Tank", "rarity": "Start", "cost": 0, "min_level": 1, "ai": "tank",
@@ -218,8 +226,8 @@ var BRAWLERS = {
 		"hp": 3500.0, "speed": 5.7, "damage": 380.0, "count": 1, "spread": 0.0,
 		"range": 8.5, "pspeed": 21.0, "psize": 0.24, "pierce": false, "reload": 0.9,
 		"color": Color(0.3, 0.7, 0.34), "accent": Color(1.0, 0.45, 0.65), "proj_color": Color(1.0, 0.95, 0.75),
-		"shape": "arrow", "volley": 3, "volley_gap": 0.13, "sup": {"type": "boost", "name": "Turbo-Blüte", "desc": "Du und Teamkollegen in der Nähe werden schneller, laden schneller nach, du heilst dich.",
-			"radius": 3.5, "dur": 4.5, "heal": 900.0}
+		"shape": "thorn", "volley": 3, "volley_gap": 0.13, "sup": {"type": "thornaura", "name": "Dornenkranz", "desc": "4,5 s lang wachsen Dornen um dich: Gegner in der Nähe nehmen Schaden und werden langsamer. Du bist schneller.",
+			"radius": 3.2, "dur": 4.5, "dps": 900.0, "slow": 0.35}
 	},
 	"flare": {
 		"name": "Flare", "role": "Mittlere Distanz", "rarity": "Selten", "cost": 400, "min_level": 2, "ai": "all",
@@ -263,7 +271,7 @@ var BRAWLERS = {
 		"hp": 3300.0, "speed": 6.0, "damage": 380.0, "count": 4, "spread": 30.0,
 		"range": 7.2, "pspeed": 20.0, "psize": 0.23, "pierce": true, "reload": 1.15,
 		"color": Color(0.96, 0.96, 0.98), "accent": Color(0.9, 0.15, 0.2), "proj_color": Color(1.0, 0.35, 0.35),
-		"shape": "star", "sup": {"type": "vault", "name": "Hechtsprung", "desc": "Springt in gerader Linie über Wände und Gegner hinweg und trifft alle unter der Flugbahn.",
+		"shape": "blade", "sup": {"type": "vault", "name": "Hechtsprung", "desc": "Springt in gerader Linie über Wände und Gegner hinweg und trifft alle unter der Flugbahn.",
 			"range": 9.0, "speed": 26.0, "width": 3.0, "dmg": 1700.0, "stun": 0.5}
 	},
 	"nyx": {
@@ -290,7 +298,7 @@ var BRAWLERS = {
 		"hp": 3600.0, "speed": 6.1, "damage": 860.0, "count": 3, "spread": 64.0, "melee": true,
 		"range": 3.7, "pspeed": 19.0, "psize": 0.3, "pierce": false, "reload": 0.8,
 		"color": Color(0.55, 0.85, 0.9), "accent": Color(1.0, 0.55, 0.7), "proj_color": Color(1.0, 0.95, 0.9),
-		"shape": "star", "sup": {"type": "leap", "name": "Beutesprung", "desc": "Springt über Wände zum Zielpunkt und landet mit Wucht. Der Landekreis wird vorher angezeigt.",
+		"shape": "claw", "sup": {"type": "leap", "name": "Beutesprung", "desc": "Springt über Wände zum Zielpunkt und landet mit Wucht. Der Landekreis wird vorher angezeigt.",
 			"range": 8.0, "radius": 2.7, "speed": 26.0, "dmg": 1100.0, "stun": 0.4}
 	},
 	"bruno": {
@@ -299,7 +307,7 @@ var BRAWLERS = {
 		"hp": 4400.0, "speed": 4.6, "damage": 620.0, "count": 2, "spread": 12.0,
 		"range": 8.5, "pspeed": 19.0, "psize": 0.3, "pierce": false, "reload": 1.45,
 		"color": Color(0.58, 0.38, 0.24), "accent": Color(0.3, 0.8, 0.85), "proj_color": Color(0.5, 0.95, 1.0),
-		"shape": "ball", "fx": {"knock": 4.0}, "sup": {"type": "shield", "name": "Schutzkuppel", "desc": "Du und Teamkollegen im Kreis nehmen kurz deutlich weniger Schaden.",
+		"shape": "fist", "fx": {"knock": 4.0}, "sup": {"type": "shield", "name": "Schutzkuppel", "desc": "Du und Teamkollegen im Kreis nehmen kurz deutlich weniger Schaden.",
 			"radius": 4.2, "dur": 4.0, "reduce": 0.55}
 	},
 	"gus": {
@@ -317,7 +325,7 @@ var BRAWLERS = {
 		"hp": 3300.0, "speed": 5.6, "damage": 640.0, "count": 2, "spread": 6.0,
 		"range": 11.0, "pspeed": 22.0, "psize": 0.24, "pierce": false, "reload": 1.3,
 		"color": Color(0.92, 0.93, 0.35), "accent": Color(1.0, 0.95, 0.5), "proj_color": Color(1.0, 1.0, 0.6),
-		"shape": "orb", "fx": {"homing": 2.4}, "sup": {"type": "swarm", "name": "Leuchtschwarm", "desc": "Vier Leuchtkäfer kreisen 4,5 s um dich und verletzen Gegner in der Nähe.",
+		"shape": "firefly", "fx": {"homing": 2.4}, "sup": {"type": "swarm", "name": "Leuchtschwarm", "desc": "Vier Leuchtkäfer kreisen 4,5 s um dich und verletzen Gegner in der Nähe.",
 			"radius": 2.3, "dur": 4.5, "tick": 0.45, "dmg": 200.0}
 	},
 	"marlo": {
@@ -344,7 +352,7 @@ var BRAWLERS = {
 		"hp": 4700.0, "speed": 4.9, "damage": 1000.0, "count": 1, "spread": 0.0,
 		"range": 7.5, "pspeed": 16.0, "psize": 0.40, "pierce": false, "reload": 2.20,
 		"color": Color(0.9, 0.5, 0.2), "accent": Color(1.0, 0.85, 0.2), "proj_color": Color(1.0, 0.45, 0.2),
-		"atk": "lob", "shape": "cannon", "lob": {"kind": "charge", "r": 2.6, "life": 4.0, "fuse": 1.0, "dmg": 1700.0, "block_mult": 4.0, "max": 2},
+		"atk": "lob", "shape": "hexnut", "lob": {"kind": "charge", "r": 2.6, "life": 4.0, "fuse": 1.0, "dmg": 1700.0, "block_mult": 4.0, "max": 2},
 		"sup": {"type": "cover", "name": "Schrottdeckung", "desc": "Baut drei Schrottwände am Zielpunkt, die 6 s Schüsse blocken. Gegner können sie zerschießen.",
 			"range": 7.0, "radius": 2.7, "life": 6.0, "hp": 2500.0}
 	},
@@ -354,7 +362,7 @@ var BRAWLERS = {
 		"hp": 3700.0, "speed": 5.5, "damage": 600.0, "count": 1, "spread": 0.0,
 		"range": 6.5, "pspeed": 16.0, "psize": 0.40, "pierce": false, "reload": 2.00,
 		"color": Color(0.4, 0.85, 0.35), "accent": Color(1.0, 0.8, 0.2), "proj_color": Color(0.6, 1.0, 0.5),
-		"atk": "lob", "shape": "orb", "lob": {"kind": "trap", "r": 1.7, "life": 9.0, "dmg": 700.0, "slow": 0.5, "slow_t": 2.5, "arm": 0.5, "max": 3},
+		"atk": "lob", "shape": "coil", "lob": {"kind": "trap", "r": 1.7, "life": 9.0, "dmg": 700.0, "slow": 0.5, "slow_t": 2.5, "arm": 0.5, "max": 3},
 		"sup": {"type": "pad", "name": "Sprungfeld", "desc": "Stellt ein Sprungfeld auf: Verbündete (und du) werden 7 Felder in Pfeilrichtung über Wände katapultiert.",
 			"range": 7.0, "radius": 1.6, "life": 6.0, "dist": 7.0}
 	},
@@ -424,7 +432,7 @@ var BRAWLERS = {
 		"hp": 5200.0, "speed": 4.4, "damage": 900.0, "count": 1, "spread": 0.0,
 		"range": 8.5, "pspeed": 13.0, "psize": 0.55, "pierce": false, "reload": 1.70,
 		"color": Color(0.85, 0.45, 0.3), "accent": Color(0.95, 0.9, 0.5), "proj_color": Color(0.9, 0.35, 0.3),
-		"shape": "ball", "bounce": 2,
+		"shape": "drum", "bounce": 2,
 		"sup": {"type": "split", "name": "Zerplatzen", "desc": "Die Kugel zerplatzt in 5 kleine, abprallende Kugeln.",
 			"n": 5, "angle": 90.0, "range": 8.0, "speed": 16.0, "psize": 0.3, "dmg": 420.0, "bounce": 1}
 	},
@@ -444,7 +452,7 @@ var BRAWLERS = {
 		"hp": 3400.0, "speed": 5.0, "damage": 450.0, "count": 1, "spread": 0.0,
 		"range": 6.5, "pspeed": 16.0, "psize": 0.40, "pierce": false, "reload": 2.00,
 		"color": Color(0.95, 0.7, 0.75), "accent": Color(0.35, 0.6, 0.8), "proj_color": Color(0.95, 0.8, 0.85),
-		"atk": "lob", "shape": "orb", "lob": {"kind": "shell", "r": 1.6, "life": 10.0, "dmg": 700.0, "root": 1.5, "arm": 0.5, "max": 3},
+		"atk": "lob", "shape": "urchin", "lob": {"kind": "shell", "r": 1.6, "life": 10.0, "dmg": 700.0, "root": 1.5, "arm": 0.5, "max": 3},
 		"sup": {"type": "relocate", "name": "Gezeitenruf", "desc": "Versetzt alle deine Fallen zum Zielpunkt und schärft sie neu.",
 			"range": 9.0, "radius": 2.5}
 	},
@@ -466,6 +474,96 @@ var BRAWLERS = {
 		"color": Color(0.88, 0.3, 0.6), "accent": Color(1.0, 0.95, 0.75), "proj_color": Color(1.0, 0.85, 0.5),
 		"shape": "arrow", "fx": {"mark": 2.5}, "sup": {"type": "focus", "name": "Fokus", "desc": "5 s lang größere Reichweite, mehr Schaden und schnelleres Nachladen.",
 			"dur": 5.0, "range_mult": 1.3, "dmg_mult": 1.3}
+	},
+	"tempus": {
+		"name": "Tempus", "role": "Zeitbremser", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "ranged",
+		"desc": "Sanduhr-Wächter. Seine Sandkörner bremsen Gegner. Seine Zeitblase verlangsamt Gegner und ihre Schüsse.",
+		"hp": 3200.0, "speed": 5.2, "damage": 600.0, "count": 1, "spread": 0.0,
+		"range": 10.0, "pspeed": 18.0, "psize": 0.34, "pierce": false, "reload": 1.3,
+		"color": Color(0.92, 0.75, 0.3), "accent": Color(0.3, 0.75, 0.8), "proj_color": Color(1.0, 0.88, 0.45),
+		"shape": "sand", "fx": {"slow": [0.3, 1.5]}, "design": "float",
+		"sup": {"type": "timebubble", "name": "Zeitblase", "desc": "Eine Blase, in der Gegner 70% langsamer sind und gegnerische Schüsse fast stehen bleiben. Verbündete sind nicht betroffen.",
+			"range": 9.0, "radius": 3.6, "life": 4.5, "slow": 0.7, "pslow": 0.65}
+	},
+	"echo": {
+		"name": "Echo", "role": "Doppelschütze", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "ranged",
+		"desc": "Geist aus der Zeitschleife. Jeder Schuss kommt 0,8 s später als Echo noch einmal. Das Nachbild schießt mit.",
+		"hp": 2900.0, "speed": 5.2, "damage": 700.0, "count": 1, "spread": 0.0,
+		"range": 11.0, "pspeed": 22.0, "psize": 0.30, "pierce": false, "reload": 1.5,
+		"color": Color(0.55, 0.85, 0.8), "accent": Color(1.0, 0.9, 0.5), "proj_color": Color(0.6, 1.0, 0.9),
+		"shape": "echo", "echo": {"delay": 0.8, "mult": 0.7}, "design": "float",
+		"sup": {"type": "clone", "name": "Nachbild", "desc": "Ein Nachbild erscheint vor dir. 6 s lang feuert es jeden deiner Schüsse mit. Gegner können es zerstören.",
+			"radius": 1.6, "dur": 6.0, "hp": 1600.0}
+	},
+	"kronos": {
+		"name": "Kronos", "role": "Zeitstopper", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "tank",
+		"desc": "Riesige Standuhr. Sein Zeiger durchbohrt Gegner und zieht sie heran. Mit Zeitstopp friert er alle ein.",
+		"hp": 4700.0, "speed": 4.2, "damage": 520.0, "count": 1, "spread": 0.0,
+		"range": 6.5, "pspeed": 14.0, "psize": 0.40, "pierce": true, "reload": 1.5,
+		"color": Color(0.5, 0.4, 0.3), "accent": Color(0.95, 0.8, 0.3), "proj_color": Color(1.0, 0.85, 0.35),
+		"shape": "clockhand", "fx": {"pullin": 2.5}, "design": "float",
+		"sup": {"type": "stop", "name": "Zeitstopp", "desc": "Friert alle Gegner im Kreis 1,6 s ein. Schaden in dieser Zeit wird gespeichert und danach mit +30% auf einmal verteilt.",
+			"radius": 5.0, "dur": 1.6}
+	},
+	"frost": {
+		"name": "Frost", "role": "Eismagier", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "ranged",
+		"desc": "Kristall-Eiself. Jeder Treffer gibt Frost. Beim dritten Frost-Treffer friert der Gegner ein.",
+		"hp": 3000.0, "speed": 5.0, "damage": 520.0, "count": 1, "spread": 0.0,
+		"range": 10.5, "pspeed": 20.0, "psize": 0.28, "pierce": false, "reload": 1.1,
+		"color": Color(0.7, 0.9, 1.0), "accent": Color(0.3, 0.5, 0.9), "proj_color": Color(0.7, 0.95, 1.0),
+		"shape": "icicle", "fx": {"chill": 1}, "design": "float",
+		"sup": {"type": "frostnova", "name": "Frostnova", "desc": "Eine Eiswelle um dich: verletzt Gegner und gibt jedem 2 Frost. Der nächste Treffer friert sie ein.",
+			"radius": 5.0, "dmg": 700.0, "stacks": 2}
+	},
+	"prisma": {
+		"name": "Prisma", "role": "Lichtbrecherin", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "support",
+		"desc": "Lebendes Prisma. Ihr Lichtstrahl durchdringt Gegner, prallt einmal ab und heilt Verbündete. Portale verbinden zwei Orte.",
+		"hp": 3100.0, "speed": 5.2, "damage": 600.0, "count": 1, "spread": 0.0,
+		"range": 9.0, "pspeed": 24.0, "psize": 0.30, "pierce": true, "reload": 1.3, "bounce": 1,
+		"color": Color(0.85, 0.7, 1.0), "accent": Color(0.4, 0.95, 0.9), "proj_color": Color(0.75, 0.9, 1.0),
+		"shape": "prism", "ally_fx": "heal", "design": "float",
+		"sup": {"type": "portal", "name": "Portal-Paar", "desc": "Setzt ein Portal an deine Position und eines am Zielpunkt. 7 s lang werden alle, die eintreten (auch Gegner), zum anderen Portal gebracht.",
+			"range": 10.0, "radius": 1.3, "life": 7.0}
+	},
+	"geode": {
+		"name": "Geode", "role": "Panzerwächter", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "tank",
+		"desc": "Lebender Kristallfels. Jeder Treffer, den er einsteckt, härtet den Panzer (bis -30% Schaden). Bersten gibt den eingesteckten Schaden zurück.",
+		"hp": 4800.0, "speed": 4.1, "damage": 560.0, "count": 1, "spread": 30.0,
+		"range": 3.8, "pspeed": 20.0, "psize": 0.3, "pierce": false, "reload": 1.1, "melee": true,
+		"color": Color(0.45, 0.65, 0.85), "accent": Color(0.9, 0.5, 0.95), "proj_color": Color(0.7, 0.9, 1.0),
+		"shape": "shard", "passive": "armor", "fx": {"knock": 2.0}, "design": "float",
+		"sup": {"type": "burst", "name": "Bersten", "desc": "Der Panzer birst und gibt 90% des zuletzt eingesteckten Schadens an alle Gegner im Kreis zurück (mindestens 700, höchstens 3500).",
+			"radius": 4.8, "min": 700.0, "cap": 3500.0, "stun": 0.4}
+	},
+	"vesper": {
+		"name": "Vesper", "role": "Blutjägerin", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "assassin",
+		"desc": "Fledermaus-Dame. Ihre Biss-Fledermäuse heilen sie um 25% des Schadens. Im Blutmond sogar um 70%.",
+		"hp": 3100.0, "speed": 5.6, "damage": 480.0, "count": 1, "spread": 0.0,
+		"range": 8.0, "pspeed": 22.0, "psize": 0.30, "pierce": false, "reload": 0.95, "leech": 0.25,
+		"color": Color(0.35, 0.15, 0.4), "accent": Color(1.0, 0.25, 0.4), "proj_color": Color(0.95, 0.3, 0.45),
+		"shape": "bat", "design": "float",
+		"sup": {"type": "bloodmoon", "name": "Blutmond", "desc": "5 s lang heilt jeder Treffer dich um 70% des Schadens. Du bist dabei schneller.",
+			"radius": 1.8, "dur": 5.0, "leech": 0.7}
+	},
+	"joker": {
+		"name": "Joker", "role": "Glücksspieler", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "all",
+		"desc": "Spieler mit Würfeln. Jeder Schuss macht zufällig 40% bis 200% Schaden. Der Super-Würfel entscheidet über Glück oder Pech.",
+		"hp": 3300.0, "speed": 5.3, "damage": 640.0, "count": 1, "spread": 0.0,
+		"range": 9.5, "pspeed": 21.0, "psize": 0.32, "pierce": false, "reload": 1.15,
+		"color": Color(0.75, 0.2, 0.3), "accent": Color(1.0, 0.85, 0.3), "proj_color": Color(1.0, 0.9, 0.4),
+		"shape": "die", "gamble": {"lo": 0.4, "hi": 2.0}, "design": "float",
+		"sup": {"type": "dice", "name": "Würfelwurf", "desc": "Würfelt 1 bis 6: 1 Pech (-500 Leben), 2 Funken, 3 Tempo, 4 Schild, 5 Salve in alle Richtungen, 6 Jackpot (heilt und sprengt).",
+			"radius": 1.8, "dmg": 900.0}
+	},
+	"mull": {
+		"name": "Mull", "role": "Untergrund-Jäger", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "assassin",
+		"desc": "Maulwurf-Händler. Seine Bohrer bleiben stecken und explodieren nach 1 s. Im Untergrund ist er unverwundbar und gräbt sich durch Wände.",
+		"hp": 3500.0, "speed": 5.3, "damage": 420.0, "count": 1, "spread": 0.0,
+		"range": 8.0, "pspeed": 19.0, "psize": 0.34, "pierce": false, "reload": 1.4,
+		"color": Color(0.55, 0.4, 0.3), "accent": Color(1.0, 0.65, 0.25), "proj_color": Color(1.0, 0.7, 0.3),
+		"shape": "drill", "fx": {"stick": {"delay": 1.0, "mult": 1.0, "r": 1.6}}, "design": "float",
+		"sup": {"type": "burrow", "name": "Untergrund", "desc": "2,5 s lang gräbst du dich unverwundbar und unsichtbar durch Wände. Beim Auftauchen gibt es einen Schlag.",
+			"radius": 2.6, "dur": 2.5, "dmg": 1000.0, "stun": 0.5}
 	}
 }
 
