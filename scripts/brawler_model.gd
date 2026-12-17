@@ -169,6 +169,13 @@ func build(id: String) -> void:
 			_build_joker(c1, c2)
 		"mull":
 			_build_mull(c1, c2)
+		"nova":
+			_build_nova(c1, c2)
+		"orbit":
+			_build_orbit(c1, c2)
+		"kosmo":
+			_build_kosmo(c1, c2)
+	_bs_style(id)
 	_trio_detail(id)
 
 
@@ -988,6 +995,71 @@ func _build_mull(c1: Color, c2: Color) -> void:
 		for k in 3:
 			_cyl(a, 0.0, 0.05, 0.3, Color(0.95, 0.95, 1.0), Vector3((float(k) - 1.0) * 0.1, -0.62, -0.22)).rotation_degrees = Vector3(-90, 0, 0)
 	_feet(Color(0.35, 0.25, 0.2), Vector3(0.3, 0.2, 0.45), 0.22)
+
+
+
+# Brawl-Stars-artige Proportionen: grosser Kopf, dicke Arme/Haende, grosse Fuesse
+func _bs_style(id: String) -> void:
+	if head != null:
+		head.scale = head.scale * 1.3
+		head.position.y += 0.1
+	for a in [arm_l, arm_r]:
+		if a != null:
+			a.scale = Vector3(1.25, 1.0, 1.25)
+	for ft in [foot_l, foot_r]:
+		if ft != null:
+			ft.scale = Vector3(1.2, 1.2, 1.3)
+
+
+func _build_nova(c1: Color, c2: Color) -> void:
+	_cap(rig, 0.5, 1.2, c1, Vector3(0, 0.95, 0))
+	_box(rig, Vector3(0.7, 0.2, 0.5), c2, Vector3(0, 0.85, 0), 0.03)
+	var pk = _box(rig, Vector3(0.7, 0.9, 0.4), Color(0.75, 0.78, 0.85), Vector3(0, 1.1, 0.5), 0.04)
+	for sx in [-1.0, 1.0]:
+		_cyl(rig, 0.18, 0.22, 0.6, Color(0.9, 0.9, 0.95), Vector3(sx * 0.22, 1.1, 0.62))
+		_glow(rig, _cyl(rig, 0.0, 0.16, 0.5, c2, Vector3(sx * 0.22, 0.6, 0.62)), 0.8).rotation_degrees = Vector3(180, 0, 0)
+	_head(1.95)
+	_sph(head, 0.5, c1, Vector3.ZERO)
+	var vz = _sph(head, 0.4, Color(0.1, 0.12, 0.25), Vector3(0, 0, -0.2), 0.85)
+	vz.scale = Vector3(1.0, 0.8, 0.6)
+	_glow(head, _sph(head, 0.09, Color(0.6, 0.85, 1.0), Vector3(-0.15, 0.1, -0.47)), 0.8)
+	_cyl(head, 0.0, 0.05, 0.4, c2, Vector3(0.35, 0.6, 0))
+	arm_l = _arm(Vector3(-0.62, 1.3, 0), c1, c2, 0.2, 0.5, 0.18)
+	arm_r = _arm(Vector3(0.62, 1.3, 0), c1, c2, 0.2, 0.5, 0.18)
+	_feet(c2.darkened(0.2), Vector3(0.34, 0.24, 0.5), 0.25)
+
+
+func _build_orbit(c1: Color, c2: Color) -> void:
+	hover = 0.15
+	_cap(rig, 0.42, 1.1, c1, Vector3(0, 0.95, 0))
+	_glow(rig, _sph(rig, 0.14, c2, Vector3(0, 1.0, -0.4)), 1.0)
+	for i in 3:
+		var sat = _sph(rig, 0.14, c2, Vector3(cos(float(i) * 2.1) * 0.8, 1.5 + 0.1 * float(i), sin(float(i) * 2.1) * 0.8))
+		_glow(rig, sat, 0.8)
+	_head(1.9)
+	_sph(head, 0.52, c1.lightened(0.1), Vector3.ZERO)
+	var sc = _box(head, Vector3(0.62, 0.38, 0.06), Color(0.05, 0.1, 0.15), Vector3(0, 0, -0.45), 0.02)
+	_glow_eyes(head, 0.02, -0.49, 0.14, Color(0.5, 1.0, 0.95), 0.1)
+	var dish = _cyl(head, 0.0, 0.32, 0.18, c2, Vector3(0, 0.62, 0))
+	_glow(head, _sph(head, 0.07, Color(1, 1, 1), Vector3(0, 0.74, 0)), 1.0)
+	arm_l = _arm(Vector3(-0.55, 1.35, 0), c1, c2, 0.17, 0.5, 0.16)
+	arm_r = _arm(Vector3(0.55, 1.35, 0), c1, c2, 0.17, 0.5, 0.16)
+	_feet(c2.darkened(0.3), Vector3(0.3, 0.2, 0.42), 0.22)
+
+
+func _build_kosmo(c1: Color, c2: Color) -> void:
+	_sph(rig, 0.85, c1, Vector3(0, 0.95, 0), 0.9)
+	_glow(rig, _sph(rig, 0.3, c2, Vector3(0, 0.95, -0.7)), 0.9)
+	for i in 4:
+		var an = TAU * float(i) / 4.0 + 0.4
+		var rk = _sph(rig, 0.2 + 0.05 * float(i % 2), c1.darkened(0.2), Vector3(cos(an) * 1.05, 1.0 + 0.25 * sin(an * 2.0), sin(an) * 1.05))
+	_head(1.95)
+	_sph(head, 0.42, c1.lightened(0.1), Vector3.ZERO)
+	for sx in [-1.0, 0.0, 1.0]:
+		_glow(head, _sph(head, 0.09, c2, Vector3(sx * 0.2, 0.05 + 0.05 * (1.0 - absf(sx)), -0.38)), 1.0)
+	arm_l = _arm(Vector3(-0.95, 1.2, 0), c1, c2, 0.3, 0.5, 0.26)
+	arm_r = _arm(Vector3(0.95, 1.2, 0), c1, c2, 0.3, 0.5, 0.26)
+	_feet(c1.darkened(0.3), Vector3(0.5, 0.26, 0.6), 0.4)
 
 
 func _shadow():

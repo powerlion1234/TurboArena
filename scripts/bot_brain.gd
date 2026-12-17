@@ -458,12 +458,12 @@ func _try_super() -> void:
 						spec = f.make_super_spec(dr3, minf(dd3, float(s["range"])))
 					elif low_hp:
 						spec = f.make_super_spec(-dr3, float(s["range"]))
-		"clone", "dice", "bloodmoon", "overcharge":
+		"clone", "dice", "bloodmoon", "overcharge", "jetpack", "satshield":
 			for e in enemies:
 				if e.global_position.distance_to(pos) < float(f.data["range"]) * 1.1:
 					spec = f.make_super_spec(f.face_dir)
 					break
-		"stop", "frostnova", "burst", "burrow", "thornaura":
+		"stop", "frostnova", "burst", "burrow", "thornaura", "gravity":
 			var rr2 = float(s["radius"]) * 0.9
 			var cnt = 0
 			for e in enemies:

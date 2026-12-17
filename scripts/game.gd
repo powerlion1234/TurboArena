@@ -3,7 +3,7 @@ extends Node
 
 const SAVE_PATH = "user://turbo_arena.cfg"
 
-var order = ["bolt", "rocko", "mira", "dorn", "flare", "brutus", "vex", "moss", "riko", "nyx", "pip", "tika", "bruno", "gus", "lumi", "kaz", "marlo", "sumi", "rivet", "pogo", "torque", "morrow", "klink", "velvet", "skiff", "mica", "rumble", "nori", "brine", "astra", "tempus", "echo", "kronos", "frost", "prisma", "geode", "vesper", "joker", "mull"]
+var order = ["bolt", "rocko", "mira", "dorn", "flare", "brutus", "vex", "moss", "riko", "nyx", "pip", "tika", "bruno", "gus", "lumi", "kaz", "marlo", "sumi", "rivet", "pogo", "torque", "morrow", "klink", "velvet", "skiff", "mica", "rumble", "nori", "brine", "astra", "tempus", "echo", "kronos", "frost", "prisma", "geode", "vesper", "joker", "mull", "nova", "orbit", "kosmo"]
 var selected = "bolt"
 var trophies = {}
 var owned = {}
@@ -99,6 +99,8 @@ const TRIOS = {
 		"story": "Der Chronos-Orden bewacht die Uhrenhalle zwischen den Sekunden. Seine Wächter biegen die Zeit: Sie bremsen, wiederholen und stoppen sie."},
 	"kristall": {"name": "Kristallkrone", "emblem": "diamond", "color": Color(0.55, 0.85, 0.95), "members": ["frost", "prisma", "geode"],
 		"story": "Die Kristallkrone wächst tief im Eisgebirge. Ihre Wesen frieren, brechen Licht und speichern jeden Schlag in ihrem Panzer."},
+	"sterne": {"name": "Sternenjäger", "emblem": "star", "color": Color(0.35, 0.55, 1.0), "members": ["nova", "orbit", "kosmo"],
+		"story": "Die Sternenjäger reisen zwischen den Planeten. Sie haben Düsen, Satelliten und die Schwerkraft selbst an ihrer Seite."},
 	"nachtmarkt": {"name": "Nachtmarkt", "emblem": "moon", "color": Color(0.78, 0.35, 0.78), "members": ["vesper", "joker", "mull"],
 		"story": "Der Nachtmarkt öffnet nur bei Mondschein. Händler handeln mit Blut, Glück und Verstecken unter der Erde."},
 	"schattenpfad": {"name": "Schattenpfad", "emblem": "shuriken", "color": Color(0.85, 0.3, 0.55), "members": ["tika", "kaz", "sumi"],
@@ -115,9 +117,38 @@ const ROLE_OF = {
 	"rivet": "Wandbrecher", "pogo": "Kontrolleur", "torque": "Unterstützer", "morrow": "Assassine", "klink": "Tank", "velvet": "Kontrolleur",
 	"skiff": "Schadensverursacher", "mica": "Scharfschütze", "rumble": "Tank", "nori": "Assassine", "brine": "Kontrolleur", "astra": "Unterstützer",
 	"tempus": "Kontrolleur", "echo": "Scharfschütze", "kronos": "Tank", "frost": "Kontrolleur", "prisma": "Unterstützer", "geode": "Tank",
-	"vesper": "Assassine", "joker": "Schadensverursacher", "mull": "Kontrolleur"
+	"vesper": "Assassine", "joker": "Schadensverursacher", "mull": "Kontrolleur",
+	"nova": "Schadensverursacher", "orbit": "Unterstützer", "kosmo": "Tank"
 }
 var tut_seen = {}
+var loadout = {}
+
+
+func gadgets_of(id: String) -> Array:
+	return BRAWLERS[id].get("gadgets", [])
+
+
+func stars_of(id: String) -> Array:
+	return BRAWLERS[id].get("stars", [])
+
+
+func sel_g(id: String) -> int:
+	var n = gadgets_of(id).size()
+	return clampi(int(loadout.get(id, {}).get("g", 0)), 0, maxi(0, n - 1))
+
+
+func sel_s(id: String) -> int:
+	var n = stars_of(id).size()
+	return clampi(int(loadout.get(id, {}).get("s", 0)), 0, maxi(0, n - 1))
+
+
+func cycle_loadout(id: String, kind: String) -> void:
+	var cur = loadout.get(id, {"g": 0, "s": 0}).duplicate()
+	var n = gadgets_of(id).size() if kind == "g" else stars_of(id).size()
+	if n > 0:
+		cur[kind] = (int(cur.get(kind, 0)) + 1) % n
+	loadout[id] = cur
+	save_data()
 var event = {}
 var favorites = []
 var mastery = {}
@@ -564,6 +595,54 @@ var BRAWLERS = {
 		"shape": "drill", "fx": {"stick": {"delay": 1.0, "mult": 1.0, "r": 1.6}}, "design": "float",
 		"sup": {"type": "burrow", "name": "Untergrund", "desc": "2,5 s lang gräbst du dich unverwundbar und unsichtbar durch Wände. Beim Auftauchen gibt es einen Schlag.",
 			"radius": 2.6, "dur": 2.5, "dmg": 1000.0, "stun": 0.5}
+	},
+	"nova": {
+		"name": "Nova", "role": "Düsenjäger", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "ranged",
+		"desc": "Astronautin mit Düsenrucksack. Ihre Plasmakugel zerplatzt in drei Splitter. Mit dem Jetpack fliegt sie über Wände und schießt weiter.",
+		"hp": 3000.0, "speed": 5.4, "damage": 620.0, "count": 1, "spread": 0.0,
+		"range": 10.0, "pspeed": 19.0, "psize": 0.36, "pierce": false, "reload": 1.2,
+		"color": Color(0.95, 0.95, 1.0), "accent": Color(1.0, 0.55, 0.15), "proj_color": Color(1.0, 0.6, 0.25),
+		"shape": "plasma", "fx": {"split": {"mult": 0.35}},
+		"sup": {"type": "jetpack", "name": "Jetpack", "desc": "3,5 s lang fliegst du schneller über Wände und kannst dabei weiter schießen.",
+			"radius": 1.6, "dur": 3.5},
+		"gadgets": [
+			{"key": "backstep", "name": "Raketenstoß", "type": "backstep", "desc": "Schleudert dich 5 Felder nach hinten."},
+			{"key": "ring", "name": "Sternensplitter", "type": "ring", "dmg": 450.0, "desc": "Feuert 8 Splitter in alle Richtungen."}],
+		"stars": [
+			{"key": "hotcore", "name": "Heißer Kern", "desc": "Splitter machen 50% statt 35% Schaden."},
+			{"key": "tank", "name": "Reservetank", "desc": "Jetpack hält 1,5 s länger und heilt 800 bei der Landung."}]
+	},
+	"orbit": {
+		"name": "Orbit", "role": "Satelliten-Medic", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "support",
+		"desc": "Roboterin mit Satelliten. Ihre Ionenpulse heilen den Verbündeten mit den wenigsten Leben. Satelliten fangen Treffer ab.",
+		"hp": 3100.0, "speed": 5.3, "damage": 560.0, "count": 1, "spread": 0.0,
+		"range": 9.5, "pspeed": 21.0, "psize": 0.32, "pierce": false, "reload": 1.2,
+		"color": Color(0.35, 0.8, 0.8), "accent": Color(1.0, 0.85, 0.3), "proj_color": Color(0.5, 1.0, 0.95),
+		"shape": "pulse", "fx": {"siphon": 0.5},
+		"sup": {"type": "satshield", "name": "Satellitenschild", "desc": "3 Satelliten kreisen 8 s um dich. Jeder fängt einen Treffer komplett ab.",
+			"radius": 1.6, "dur": 8.0, "sats": 3},
+		"gadgets": [
+			{"key": "drone", "name": "Reparaturdrohne", "type": "hot", "heal": 1800.0, "desc": "Heilt dich 3 s lang um insgesamt 1800."},
+			{"key": "emp", "name": "Satellitenblitz", "type": "emp", "desc": "Betäubt alle Gegner im Radius 3,2 für 0,9 s."}],
+		"stars": [
+			{"key": "fourth", "name": "Vierter Satellit", "desc": "Der Schild hat 4 statt 3 Satelliten."},
+			{"key": "feedback", "name": "Rückkopplung", "desc": "Jeder abgefangene Treffer heilt dich um 350."}]
+	},
+	"kosmo": {
+		"name": "Kosmo", "role": "Schwerkraft-Titan", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "tank",
+		"desc": "Außerirdischer Fels-Titan. Seine Asteroiden sind langsam, riesig und stoßen zurück. Die Schwerkraft-Umkehr hebt Gegner in die Luft.",
+		"hp": 4900.0, "speed": 4.1, "damage": 850.0, "count": 1, "spread": 0.0,
+		"range": 8.5, "pspeed": 11.0, "psize": 0.7, "pierce": true, "reload": 1.9,
+		"color": Color(0.55, 0.4, 0.75), "accent": Color(0.4, 1.0, 0.8), "proj_color": Color(0.7, 0.6, 0.85),
+		"shape": "asteroid", "fx": {"knock": 3.0},
+		"sup": {"type": "gravity", "name": "Schwerkraft-Umkehr", "desc": "Hebt alle Gegner im Kreis 1,6 s in die Luft. Sie sind hilflos und krachen danach mit Schaden herunter.",
+			"radius": 4.6, "dur": 1.6, "dmg": 1000.0},
+		"gadgets": [
+			{"key": "push", "name": "Schwerkraftstoß", "type": "push", "desc": "Stößt alle Gegner im Radius 4,2 weg."},
+			{"key": "skin", "name": "Meteorhaut", "type": "armorgad", "desc": "3 s lang 50% weniger Schaden."}],
+		"stars": [
+			{"key": "dense", "name": "Dichter Kern", "desc": "Du nimmst dauerhaft 12% weniger Schaden."},
+			{"key": "suction", "name": "Sog", "desc": "Asteroiden ziehen getroffene Gegner zu dir heran."}]
 	}
 }
 
@@ -911,6 +990,7 @@ func save_data() -> void:
 	cf.set_value("progress", "stats", JSON.stringify(stats))
 	cf.set_value("progress", "favorites", JSON.stringify(favorites))
 	cf.set_value("progress", "tut_seen", JSON.stringify(tut_seen))
+	cf.set_value("progress", "loadout", JSON.stringify(loadout))
 	cf.set_value("progress", "event", JSON.stringify(event))
 	cf.set_value("progress", "mastery", JSON.stringify(mastery))
 	cf.set_value("progress", "skins_owned", JSON.stringify(skins_owned))
@@ -974,6 +1054,12 @@ func load_data() -> void:
 	if typeof(evd) == TYPE_DICTIONARY and evd.has("week"):
 		event = {"week": int(evd["week"]), "mode": str(evd.get("mode", "solo")), "goal": int(evd.get("goal", 6)), "prog": int(evd.get("prog", 0)),
 			"claimed": bool(evd.get("claimed", false)), "bid": str(evd.get("bid", "")), "skin": str(evd.get("skin", "gold")), "name": str(evd.get("name", "Event"))}
+	var lo = _parse(cf.get_value("progress", "loadout", "{}"), {})
+	loadout = {}
+	if typeof(lo) == TYPE_DICTIONARY:
+		for k in lo:
+			if BRAWLERS.has(str(k)) and typeof(lo[k]) == TYPE_DICTIONARY:
+				loadout[str(k)] = {"g": int(lo[k].get("g", 0)), "s": int(lo[k].get("s", 0))}
 	var tsn = _parse(cf.get_value("progress", "tut_seen", "{}"), {})
 	tut_seen = {}
 	if typeof(tsn) == TYPE_DICTIONARY:

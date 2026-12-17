@@ -764,6 +764,12 @@ func _super_info(id: String) -> String:
 			return "Kreis Radius %.1f um dich, %.1f s, Dornen verletzen und bremsen" % [float(s["radius"]), float(s["dur"])]
 		"overcharge":
 			return "%.0f s: Blitze springen über, +20%% Schaden" % float(s["dur"])
+		"jetpack":
+			return "%.1f s Flug über Wände, Schießen erlaubt" % float(s["dur"])
+		"satshield":
+			return "%d Satelliten, %.0f s, fangen je einen Treffer ab" % [int(s["sats"]), float(s["dur"])]
+		"gravity":
+			return "Kreis Radius %.1f, %.1f s Schwebe, danach %.0f Schaden" % [float(s["radius"]), float(s["dur"]), float(s["dmg"])]
 		"burrow":
 			return "%.1f s unter der Erde, Auftauch-Radius %.1f" % [float(s["dur"]), float(s["radius"])]
 	return ""
@@ -857,6 +863,10 @@ func attack_kind(id: String) -> String:
 		extra.append("Hinterlässt Flammen am Boden")
 	if fx.has("homing"):
 		extra.append("Orbs suchen sich Ziele")
+	if fx.has("split"):
+		extra.append("Zerplatzt in 3 Splitter")
+	if fx.has("siphon"):
+		extra.append("Heilt den Verbündeten mit den wenigsten Leben")
 	if fx.has("chill"):
 		extra.append("Frost: beim 3. Treffer eingefroren")
 	if fx.has("pullin"):
@@ -914,6 +924,23 @@ func _refresh_detail() -> void:
 	sd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sd.custom_minimum_size = Vector2(350, 0)
 	detail.add_child(sd)
+	if Game.gadgets_of(id).size() > 0:
+		var gd = Game.gadgets_of(id)[Game.sel_g(id)]
+		var gb = Style.button("Gadget: " + String(gd["name"]) + "  (wechseln)", Color(0.2, 0.65, 0.4), 18, Vector2(350, 40))
+		gb.pressed.connect(_cycle_loadout.bind(id, "g"))
+		detail.add_child(gb)
+		var gl = _label(String(gd["desc"]) + " (3x pro Match)", 14, Color(0.8, 1.0, 0.85), 4)
+		gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		gl.custom_minimum_size = Vector2(350, 0)
+		detail.add_child(gl)
+		var sdp = Game.stars_of(id)[Game.sel_s(id)]
+		var sb2 = Style.button("Starpower: " + String(sdp["name"]) + "  (wechseln)", Color(0.85, 0.6, 0.1), 18, Vector2(350, 40))
+		sb2.pressed.connect(_cycle_loadout.bind(id, "s"))
+		detail.add_child(sb2)
+		var sl2 = _label(String(sdp["desc"]), 14, Color(1.0, 0.92, 0.7), 4)
+		sl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sl2.custom_minimum_size = Vector2(350, 0)
+		detail.add_child(sl2)
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	detail.add_child(row)
@@ -930,6 +957,12 @@ func _refresh_detail() -> void:
 	var tb = Style.button("Ausprobieren", Color(0.2, 0.6, 0.85), 20, Vector2(340, 38))
 	tb.pressed.connect(_on_train.bind(id))
 	detail.add_child(tb)
+
+
+func _cycle_loadout(id: String, kind: String) -> void:
+	Sfx.play("click")
+	Game.cycle_loadout(id, kind)
+	_refresh_detail()
 
 
 func _on_train(id: String) -> void:

@@ -21,6 +21,7 @@ const SERIES = {
 	"tiefsee": {"name": "Korallenriff", "kit": "koralle", "hue": -0.2},
 	"chronos": {"name": "Uhrmacher", "kit": "chrom", "hue": 0.05},
 	"kristall": {"name": "Eisblume", "kit": "mond", "hue": 0.25},
+	"sterne": {"name": "Weltraum", "kit": "pilot", "hue": 0.1},
 	"nachtmarkt": {"name": "Karneval", "kit": "masken", "hue": -0.15}
 }
 const UNCOMMON_NAMES = ["Dämmerung", "Sorbet", "Frost", "Glut"]

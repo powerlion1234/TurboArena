@@ -410,6 +410,7 @@ func _build_hud() -> void:
 	layer.add_child(hud)
 	hud.attack_released.connect(_on_attack)
 	hud.super_released.connect(_on_super_released)
+	hud.gadget_pressed.connect(_on_gadget)
 	hud.quit_match.connect(_on_quit)
 	if training:
 		hud.show_banner("TRAININGSGELÄNDE")
@@ -697,7 +698,7 @@ const IMPACT_GROUP = {
 	"card": "slice", "shard": "slice", "kunai": "slice", "arrow": "slice", "lance": "slice", "sickle": "slice", "hook": "slice",
 	"bubble": "splash", "wave": "splash", "ribbon": "splash", "boomerang": "splash",
 	"spore": "puff", "claw": "slice", "blade": "slice", "thorn": "slice", "icicle": "slice", "prism": "slice", "bat": "slice",
-	"fist": "heavy", "drum": "heavy", "hexnut": "heavy", "clockhand": "heavy", "drill": "heavy", "urchin": "splash",
+	"plasma": "splash", "pulse": "spark", "asteroid": "heavy", "fist": "heavy", "drum": "heavy", "hexnut": "heavy", "clockhand": "heavy", "drill": "heavy", "urchin": "splash",
 }
 
 
@@ -1279,6 +1280,8 @@ func _unhandled_input(event) -> void:
 				_start_mouse_super()
 			elif mouse_sup:
 				_release_mouse_super()
+		elif event.keycode == KEY_Q and event.pressed:
+			_on_gadget()
 		elif event.keycode == KEY_ESCAPE and event.pressed:
 			if mouse_sup or mouse_atk:
 				mouse_sup = false
@@ -1393,6 +1396,13 @@ func _on_attack(vec: Vector2, tapped: bool) -> void:
 	if player == null or not player.alive or frozen:
 		return
 	player.shoot(resolve_attack_dir(vec, tapped), resolve_attack_dist(vec, tapped))
+
+
+func _on_gadget() -> void:
+	if player == null or not player.alive or frozen:
+		return
+	if not player.use_gadget():
+		hud.show_hint("Gadget nicht bereit")
 
 
 func _on_super_released(vec: Vector2, tapped: bool, cancelled: bool) -> void:

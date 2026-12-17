@@ -161,7 +161,7 @@ func t_ui() -> void:
 	for id in Game.order:
 		if lobby.passes_filter(id):
 			cnt += 1
-	ok(cnt == 7, "Rollen-Filter Tank zeigt 7 Brawler (%d)" % cnt)
+	ok(cnt == 8, "Rollen-Filter Tank zeigt 8 Brawler (%d)" % cnt)
 	lobby.filt["role"] = ""
 	Game.favorites = []
 	Game.toggle_fav("kaz")
@@ -2261,4 +2261,64 @@ func t_new() -> void:
 	ok(ms.burrow_t <= 0.0 and ms.collision_mask == 1 and 1.0e9 - mfoe.hp > 500.0, "mull: Auftauchen schlägt zu (%d)" % int(1.0e9 - mfoe.hp))
 	rm(a, ms)
 	rm(a, mfoe)
+	# Sternenjaeger: Mechaniken, Gadgets, Starpowers
+	for id in ["nova", "orbit", "kosmo"]:
+		ok(Game.gadgets_of(id).size() == 2 and Game.stars_of(id).size() == 2, "%s: 2 Gadgets und 2 Starpowers" % id)
+	var nv = await _fx_shot(a, "nova", Vector3(5.0, 0, 0), 0.9)
+	ok(nv["loss"] > 620.0 * 1.2, "nova: Plasmakugel plus Splitter (%d Schaden)" % int(nv["loss"]))
+	_fx_clean(a, nv)
+	var nj = _super_at(a, "nova", Vector3(1, 0, 0), 0.0)
+	ok(nj.jet_t > 3.0, "nova: Jetpack fliegt (%.1f)" % nj.jet_t)
+	await get_tree().create_timer(3.8).timeout
+	ok(nj.jet_t <= 0.0 and nj.collision_mask == 1 and nj.model.position.y < 0.05, "nova: Landung nach dem Flug")
+	nj.gad_left = 3
+	nj.gad_cd = 0.0
+	nj.face_dir = Vector3(0, 0, -1)
+	var np0 = nj.global_position
+	ok(nj.use_gadget() and nj.dash != null, "nova: Raketenstoß startet")
+	await get_tree().create_timer(0.4).timeout
+	ok(nj.global_position.z - np0.z > 3.0, "nova: Raketenstoß schleudert nach hinten (%.1f)" % (nj.global_position.z - np0.z))
+	rm(a, nj)
+	var os_ = _super_at(a, "orbit", Vector3(1, 0, 0), 0.0)
+	var of_ = dummy(a, 1, Vector3(5.0, 0, 0))
+	ok(os_.sat_n == 4 and os_.sat_nodes.size() == 4, "orbit: 3 Satelliten plus Starpower (%d, %d)" % [os_.sat_n, os_.sat_nodes.size()])
+	var oh = os_.hp
+	for q in 4:
+		os_.take_damage(900.0, of_)
+	ok(os_.hp >= oh and os_.sat_n == 0, "orbit: Satelliten fangen Treffer ab")
+	os_.take_damage(500.0, of_)
+	ok(os_.hp < oh, "orbit: danach wieder verwundbar")
+	os_.gad_left = 3
+	os_.gad_cd = 0.0
+	os_.set("stun", 0.0)
+	Game.loadout = {}
+	ok(os_.use_gadget(), "orbit: Gadget Reparaturdrohne benutzbar")
+	rm(a, os_)
+	rm(a, of_)
+	var ors = await _fx_shot(a, "orbit", Vector3(5.0, 0, 0), 0.0)
+	var ally = dummy(a, 0, Vector3(-4.0, 0, 0))
+	ally.hp = 1000.0
+	ors["s"].ammo = 3.0
+	ors["s"].shoot(Vector3(1, 0, 0))
+	await get_tree().create_timer(0.9).timeout
+	ok(ally.hp > 1000.0, "orbit: Ionenpuls heilt Verbündeten (%d)" % int(ally.hp))
+	rm(a, ally)
+	_fx_clean(a, ors)
+	var ks2 = _super_at(a, "kosmo", Vector3(1, 0, 0), 0.0)
+	var kf = dummy(a, 1, Vector3(3.0, 0, 0))
+	ks2.fire_super(ks2.make_super_spec(Vector3(1, 0, 0), 0.0))
+	await get_tree().create_timer(0.7).timeout
+	ok(kf.lift_t > 0.0 and kf.model.position.y > 0.5, "kosmo: Gegner schweben")
+	await get_tree().create_timer(1.3).timeout
+	ok(1.0e9 - kf.hp >= 900.0 and kf.model.position.y < 0.05, "kosmo: Absturz mit Schaden (%d)" % int(1.0e9 - kf.hp))
+	rm(a, ks2)
+	rm(a, kf)
+	var kz2 = await _fx_shot(a, "kosmo", Vector3(5.0, 0, 0), 0.6)
+	ok(kz2["loss"] > 700.0, "kosmo: Asteroid trifft hart (%d)" % int(kz2["loss"]))
+	_fx_clean(a, kz2)
+	Game.loadout = {}
+	Game.cycle_loadout("kosmo", "g")
+	Game.cycle_loadout("kosmo", "s")
+	ok(Game.sel_g("kosmo") == 1 and Game.sel_s("kosmo") == 1, "Loadout: Gadget und Starpower wechseln")
+	Game.loadout = {}
 	a.queue_free()

@@ -43,6 +43,14 @@ func _finish() -> void:
 	if finished:
 		return
 	finished = true
+	if fx.has("split") and arena != null and owner_f != null and is_instance_valid(owner_f):
+		var sm = float(fx["split"]["mult"])
+		var o3 = Vector3(position.x, 0.0, position.z)
+		for k in 3:
+			var dd = dir.rotated(Vector3.UP, deg_to_rad((float(k) - 1.0) * 38.0))
+			var mp = arena.spawn_projectile(owner_f, o3 + Vector3(0, 1.1, 0), dd, 17.0, dmg * sm, 3.6, false, col, maxf(0.2, psize * 0.6))
+			mp.shape = "orb"
+		arena.burst(o3 + Vector3(0, 1.0, 0), col, 8, 3.0)
 	if fx.has("zone") and arena != null:
 		var z = fx["zone"]
 		arena.add_zone("burn", owner_f, Vector3(position.x, 0, position.z), float(z["r"]), float(z["life"]), {"col": col, "dps": float(z["dps"])})
@@ -295,6 +303,33 @@ func _build_shape(root: Node3D) -> Node3D:
 				tl.rotation_degrees = Vector3(90, 0, 0)
 				tl.position = Vector3((float(i) - 1.0) * s * 0.35, 0, s * 1.5)
 				holder.add_child(_glow(tl, 0.6))
+		"plasma":
+			holder.add_child(_glow(Style.sphere(s * 0.9, col, 1.0, 0.04), 0.5))
+			holder.add_child(_glow(Style.sphere(s * 0.5, Color(1.0, 0.95, 0.7), 1.0, 0.0), 1.0))
+			for i in 3:
+				var fl = Style.cylinder(0.0, s * 0.35, s * 1.3, col.darkened(0.1), 0.0)
+				fl.rotation_degrees = Vector3(90, 0, 0)
+				fl.position = Vector3((float(i) - 1.0) * s * 0.35, 0, s * 1.3)
+				holder.add_child(_glow(fl, 0.5))
+		"pulse":
+			for i in 2:
+				var pg = Style.cylinder(s * (1.1 - 0.4 * float(i)), s * (1.1 - 0.4 * float(i)), s * 0.14, col, 0.0)
+				pg.rotation_degrees = Vector3(90, 0, 0)
+				pg.position = Vector3(0, 0, float(i) * s * 0.3)
+				holder.add_child(_glow(pg, 0.8))
+			holder.add_child(_glow(Style.sphere(s * 0.3, Color(1, 1, 1), 1.0, 0.0), 1.0))
+			spin_rate = 5.0
+		"asteroid":
+			holder.add_child(_glow(Style.sphere(s * 0.9, col, 1.0, 0.05), 0.1))
+			for i in 7:
+				var ang = float(i) * 2.399
+				var yy = 1.0 - float(i) / 3.5
+				var rr = sqrt(maxf(0.0, 1.0 - yy * yy))
+				var bump = Style.sphere(s * (0.3 + 0.08 * float(i % 3)), col.darkened(0.15 + 0.05 * float(i % 2)), 1.0, 0.03)
+				bump.position = Vector3(cos(ang) * rr, yy, sin(ang) * rr) * s * 0.8
+				holder.add_child(bump)
+			holder.add_child(_glow(Style.sphere(s * 0.22, Color(0.4, 1.0, 0.8), 1.0, 0.0), 0.9))
+			spin_rate = 2.0
 		"claw":
 			for i in 3:
 				var cb = Style.box(Vector3(s * 0.22, s * 0.22, s * 2.2), col if i != 1 else light, 0.02)
@@ -597,6 +632,16 @@ func _apply_fx(f) -> void:
 		pv.y = 0.0
 		if pv.length() > 0.1:
 			f.knock = pv.normalized() * sqrt(72.0 * minf(float(fx["pullin"]), pv.length()))
+	if fx.has("siphon") and owner_f != null and is_instance_valid(owner_f):
+		var best = null
+		var bl = 1.0e9
+		for e in arena.fighters:
+			if e.alive and e.team == owner_f.team and e.global_position.distance_to(f.global_position) < 8.0 and e.hp < e.max_hp and e.hp < bl:
+				best = e
+				bl = e.hp
+		if best != null:
+			best.heal(dmg * float(fx["siphon"]), true)
+			arena.burst(best.global_position + Vector3(0, 1.3, 0), Color(0.5, 1.0, 0.8), 6, 3.0)
 	if fx.has("chill"):
 		f.add_chill(int(fx["chill"]), owner_f)
 	if fx.has("stick") and owner_f != null:

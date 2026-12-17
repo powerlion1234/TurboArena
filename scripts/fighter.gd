@@ -52,6 +52,17 @@ var armor_t = 0.0
 var store = 0.0
 var burrow_t = 0.0
 var thorn_t = 0.0
+var gad_left = 3
+var gad_cd = 0.0
+var sat_n = 0
+var sat_t = 0.0
+var sat_nodes: Array = []
+var lift_t = 0.0
+var lift_dmg = 0.0
+var lift_src = null
+var jet_t = 0.0
+var heal_t = 0.0
+var heal_rate = 0.0
 var thorn_acc = 0.0
 var oc_t = 0.0
 var hist_t = 0.0
@@ -274,7 +285,7 @@ func make_super_spec(dir: Vector3, dist: float = 0.0) -> Dictionary:
 			spec["lanes"] = [{"o": pos, "d": dir, "len": float(s["range"]), "w": float(s["w"])}]
 		"split":
 			spec["lanes"] = fan_lanes(pos, dir, int(s["n"]), float(s["angle"]), float(s["range"]), lane_width(float(s["psize"])), false)
-		"linkally", "silence", "clone", "stop", "frostnova", "burst", "bloodmoon", "dice", "burrow", "thornaura", "overcharge":
+		"linkally", "silence", "clone", "stop", "frostnova", "burst", "bloodmoon", "dice", "burrow", "thornaura", "overcharge", "jetpack", "satshield", "gravity":
 			spec["circle"] = {"c": pos, "r": float(s["radius"])}
 		"leap", "tele":
 			var dd2 = clampf(dist, 1.0, float(s["range"]))
@@ -337,7 +348,7 @@ func super_needs_aim_point() -> bool:
 
 
 func super_is_self_area() -> bool:
-	return ["slam", "heal", "boost", "shield", "swarm", "fog", "cloak", "focus", "parry", "linkally", "silence", "clone", "stop", "frostnova", "burst", "bloodmoon", "dice", "burrow", "thornaura", "overcharge"].has(String(sup()["type"]))
+	return ["slam", "heal", "boost", "shield", "swarm", "fog", "cloak", "focus", "parry", "linkally", "silence", "clone", "stop", "frostnova", "burst", "bloodmoon", "dice", "burrow", "thornaura", "overcharge", "jetpack", "satshield", "gravity"].has(String(sup()["type"]))
 
 
 func super_color() -> Color:
@@ -368,6 +379,8 @@ func super_color() -> Color:
 			return Color(1.0, 0.85, 0.4)
 		"thornaura":
 			return Color(0.5, 0.95, 0.4)
+		"jetpack", "satshield", "gravity":
+			return Color(0.5, 0.75, 1.0)
 		"frostnova", "portal", "burst":
 			return Color(0.6, 0.9, 1.0)
 		"bloodmoon", "dice", "burrow":
@@ -421,7 +434,7 @@ func _physics_process(delta: float) -> void:
 		velocity = dir * spd + knock
 	knock = knock.move_toward(Vector3.ZERO, 36.0 * delta)
 	var before = global_position
-	collision_mask = 0 if ((dash != null and dash.has("hop")) or burrow_t > 0.0) else 1
+	collision_mask = 0 if ((dash != null and dash.has("hop")) or burrow_t > 0.0 or jet_t > 0.0) else 1
 	move_and_slide()
 	position.y = 0.0
 	var lim = arena.half - 0.7
@@ -706,6 +719,33 @@ func _tick_new(delta: float) -> void:
 				take_damage(bd, last_hit_by if last_hit_by != null else null)
 	if oc_t > 0.0:
 		oc_t = maxf(0.0, oc_t - delta)
+	gad_cd = maxf(0.0, gad_cd - delta)
+	if heal_t > 0.0:
+		heal_t = maxf(0.0, heal_t - delta)
+		heal(heal_rate * delta, false)
+	if jet_t > 0.0:
+		jet_t -= delta
+		model.position.y = lerpf(model.position.y, 1.3, clampf(8.0 * delta, 0.0, 1.0))
+		if jet_t <= 0.0:
+			_land_jet()
+	if sat_nodes.size() > 0:
+		sat_t -= delta
+		_update_sats()
+		if sat_t <= 0.0 or sat_n <= 0:
+			sat_n = 0
+			_clear_sats()
+	if lift_t > 0.0:
+		lift_t -= delta
+		stun = maxf(stun, 0.15)
+		model.position.y = minf(1.9, model.position.y + 7.0 * delta)
+		if lift_t <= 0.0:
+			model.position.y = 0.0
+			arena.burst(global_position + Vector3(0, 0.3, 0), Color(0.7, 0.6, 0.85), 14, 5.0)
+			arena.add_shake(0.5)
+			take_damage(lift_dmg, lift_src if (lift_src != null and is_instance_valid(lift_src)) else null)
+			stun = maxf(stun, 0.5)
+	if brain != null and gad_left > 0 and gad_cd <= 0.0 and alive and stun <= 0.0:
+		_bot_gadget()
 	if thorn_t > 0.0:
 		thorn_t = maxf(0.0, thorn_t - delta)
 		thorn_acc -= delta
@@ -722,6 +762,127 @@ func _tick_new(delta: float) -> void:
 		model.position.y = -0.6
 		if burrow_t <= 0.0:
 			_emerge()
+
+
+func gadget_def() -> Dictionary:
+	var gl: Array = data.get("gadgets", [])
+	if gl.is_empty():
+		return {}
+	var i = Game.sel_g(id) if (arena != null and arena.player == self) else 0
+	return gl[mini(i, gl.size() - 1)]
+
+
+func star_key() -> String:
+	var sl: Array = data.get("stars", [])
+	if sl.is_empty():
+		return ""
+	var i = Game.sel_s(id) if (arena != null and arena.player == self) else 0
+	return String(sl[mini(i, sl.size() - 1)]["key"])
+
+
+func _bot_gadget() -> void:
+	var g = gadget_def()
+	if g.is_empty():
+		return
+	var near = false
+	for e in arena.fighters:
+		if e.alive and is_enemy(e) and e.global_position.distance_to(global_position) < 4.2 and arena.can_see(self, e):
+			near = true
+			break
+	var t = String(g["type"])
+	if t == "hot":
+		if hp < max_hp * 0.6 and randf() < 0.05:
+			use_gadget()
+	elif near and randf() < 0.04:
+		use_gadget()
+
+
+func use_gadget() -> bool:
+	var g = gadget_def()
+	if g.is_empty() or not alive or stun > 0.0 or gad_left <= 0 or gad_cd > 0.0 or dash != null:
+		return false
+	gad_left -= 1
+	gad_cd = 1.0
+	var mult = damage_mult()
+	var pos = global_position
+	match String(g["type"]):
+		"backstep":
+			var bd = -face_dir
+			bd.y = 0.0
+			bd = bd.normalized() if bd.length() > 0.1 else Vector3(0, 0, 1)
+			dash = {"dir": bd, "speed": 26.0, "left": 5.0, "hit": [], "w": 0.0, "dmg": 0.0, "stun": 0.0}
+			arena.burst(pos + Vector3(0, 0.6, 0), Color(1.0, 0.6, 0.2), 10, 4.0)
+		"ring":
+			for i in 8:
+				var dd = Vector3(0, 0, -1).rotated(Vector3.UP, TAU * float(i) / 8.0)
+				var pr = arena.spawn_projectile(self, pos + Vector3(0, 1.1, 0), dd, 20.0, float(g["dmg"]) * mult, 7.0, false, proj_col(), 0.3)
+				pr.shape = "orb"
+		"hot":
+			heal_t = 3.0
+			heal_rate = float(g["heal"]) / 3.0
+			arena.burst(pos + Vector3(0, 1.0, 0), Color(0.5, 1.0, 0.6), 10, 3.0)
+		"emp":
+			arena._flat_ring(pos, 3.2, Color(0.6, 0.9, 1.0), 0.3)
+			for e in arena.fighters:
+				if e.alive and is_enemy(e) and e.global_position.distance_to(pos) < 3.2 + BODY_R * 0.5:
+					e.stun = maxf(e.stun, 0.9)
+					arena.burst(e.global_position + Vector3(0, 1.2, 0), Color(0.6, 0.9, 1.0), 8, 3.0)
+		"push":
+			arena._flat_ring(pos, 4.2, Color(0.7, 0.6, 0.9), 0.3)
+			arena.add_shake(0.5)
+			for e in arena.fighters:
+				if e.alive and is_enemy(e):
+					var off = e.global_position - pos
+					off.y = 0.0
+					if off.length() < 4.2 + BODY_R * 0.5:
+						e.knock = (off.normalized() if off.length() > 0.1 else Vector3(0, 0, -1)) * sqrt(72.0 * 5.0)
+						e.stun = maxf(e.stun, 0.25)
+		"armorgad":
+			shield_t = 3.0
+			shield_reduce = 0.5
+			arena.burst(pos + Vector3(0, 1.0, 0), Color(0.7, 0.6, 0.9), 12, 4.0)
+	arena.floating_text(pos + Vector3(0, 3.3, 0), String(g["name"]), Color(0.8, 0.95, 1.0))
+	return true
+
+
+func _land_jet() -> void:
+	jet_t = 0.0
+	model.position.y = 0.0
+	collision_mask = 1
+	global_position = arena.free_spot(global_position)
+	hist.clear()
+	if star_key() == "tank":
+		heal(800.0)
+	arena.burst(global_position + Vector3(0, 0.3, 0), Color(1.0, 0.6, 0.25), 10, 4.0)
+
+
+func _clear_sats() -> void:
+	for n in sat_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	sat_nodes.clear()
+
+
+func _make_sats(n: int) -> void:
+	_clear_sats()
+	for i in n:
+		var sp = Style.sphere(0.26, Color(0.5, 1.0, 0.95), 1.0, 0.04)
+		sp.material_override.set_shader_parameter("flash", 0.5)
+		add_child(sp)
+		sat_nodes.append(sp)
+	_update_sats()
+
+
+func _update_sats() -> void:
+	var tt = Time.get_ticks_msec() * 0.0035
+	var n = sat_nodes.size()
+	for i in n:
+		var nd = sat_nodes[i]
+		if not is_instance_valid(nd):
+			continue
+		var an = tt + TAU * float(i) / float(maxi(n, 1))
+		nd.position = Vector3(cos(an) * 1.25, 1.2 + sin(an * 2.0) * 0.1, sin(an) * 1.25)
+		nd.visible = i < sat_n
 
 
 func _emerge() -> void:
@@ -748,6 +909,12 @@ func _reset_new() -> void:
 	burrow_t = 0.0
 	thorn_t = 0.0
 	oc_t = 0.0
+	jet_t = 0.0
+	heal_t = 0.0
+	lift_t = 0.0
+	_clear_sats()
+	gad_left = 3
+	gad_cd = 0.0
 	if model != null:
 		model.position.y = 0.0
 
@@ -820,6 +987,12 @@ func _style_proj(pr, d: Dictionary) -> void:
 	pr.ally_fx = String(d.get("ally_fx", ""))
 	pr.trail_zone = bool(d.get("trail_zone", false))
 	pr.fx = d.get("fx", {})
+	if pr.fx.has("split") and star_key() == "hotcore":
+		pr.fx = {"split": {"mult": 0.5}}
+	if star_key() == "suction" and pr.fx.has("knock"):
+		pr.fx = pr.fx.duplicate()
+		pr.fx["pullin"] = 1.5
+		pr.fx.erase("knock")
 	if oc_t > 0.0:
 		pr.fx = {"chain": {"r": float(sup()["chain_r"]), "mult": 0.8}}
 		pr.dmg *= float(sup()["dmg_mult"])
@@ -1090,6 +1263,25 @@ func fire_super(spec: Dictionary) -> bool:
 			boost_t = maxf(boost_t, float(s["dur"]))
 			arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.9, 0.2, 0.3), 16, 5.0)
 			arena.floating_text(global_position + Vector3(0, 3.0, 0), "Blutmond!", Color(1.0, 0.3, 0.4), true)
+		"jetpack":
+			jet_t = float(s["dur"]) + (1.5 if star_key() == "tank" else 0.0)
+			boost_t = maxf(boost_t, jet_t)
+			arena.burst(global_position + Vector3(0, 0.4, 0), Color(1.0, 0.6, 0.2), 16, 6.0)
+			arena.floating_text(global_position + Vector3(0, 3.0, 0), "Jetpack!", Color(1.0, 0.75, 0.3), true)
+		"satshield":
+			sat_n = int(s["sats"]) + (1 if star_key() == "fourth" else 0)
+			sat_t = float(s["dur"])
+			_make_sats(sat_n)
+		"gravity":
+			arena._flat_ring(global_position, float(s["radius"]), Color(0.7, 0.6, 0.9), 0.4)
+			arena.add_shake(0.6)
+			for e in arena.fighters:
+				if e.alive and is_enemy(e) and e.global_position.distance_to(global_position) < float(s["radius"]) + BODY_R * 0.5:
+					e.lift_t = float(s["dur"])
+					e.lift_dmg = float(s["dmg"]) * mult
+					e.lift_src = self
+					e.stun = maxf(e.stun, float(s["dur"]))
+					arena.burst(e.global_position + Vector3(0, 1.0, 0), Color(0.7, 0.6, 0.85), 10, 4.0)
 		"dice":
 			_roll_dice(s, mult)
 		"thornaura":
@@ -1155,6 +1347,15 @@ func take_damage(amount: float, source) -> void:
 		return
 	if source != null and source != self and source.team == team:
 		return
+	if sat_n > 0:
+		sat_n -= 1
+		arena.burst(global_position + Vector3(0, 1.4, 0), Color(0.5, 0.9, 1.0), 8, 4.0)
+		arena.floating_text(global_position + Vector3(0, 3.0, 0), "Abgefangen", Color(0.6, 0.95, 1.0))
+		if star_key() == "feedback":
+			heal(350.0, false)
+		return
+	if star_key() == "dense":
+		amount *= 0.88
 	if bank_t > 0.0:
 		bank += amount
 		arena.burst(global_position + Vector3(0, 1.2, 0), Color(1.0, 0.9, 0.5), 2, 2.0)

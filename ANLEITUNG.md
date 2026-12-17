@@ -115,3 +115,9 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 - Neue Geschossformen: Tika Kralle, Bruno Faust, Rumble Trommel, Dorn Dorn, Lumi Leuchtkäfer, Pogo Feder, Brine Seeigel, Rivet Mutter, Riko Wurfklinge plus eigene Formen für die 9 Neuen.
 - Neu ersetzte Supers: Dorn Dornenkranz (Schadens-Aura), Bolt Überladung (Blitze springen über).
 - Tests: `TEST=kits` enthält die Prüfungen der neuen Mechaniken.
+
+## Stufe 5 (Brawl-Stars-Proportionen, Gadgets, Starpowers, Trio Sternenjäger)
+
+- Alle Modelle bekommen größere Köpfe, dickere Arme und größere Füße.
+- Gadgets (3x pro Match, Knopf neben dem Super, Taste Q) und Starpowers (dauerhaft): Auswahl auf der Brawler-Seite. Bisher nur für Nova, Orbit und Kosmo vorhanden (je 2 Gadgets, 2 Starpowers). Bots benutzen Gadgets automatisch, Starpower 1.
+- Sternenjäger: Nova (Plasmakugel mit Splittern, Jetpack), Orbit (Ionenpuls heilt Verbündete, Satellitenschild), Kosmo (riesige Asteroiden, Schwerkraft-Umkehr).
