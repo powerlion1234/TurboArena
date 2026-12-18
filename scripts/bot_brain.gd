@@ -458,12 +458,12 @@ func _try_super() -> void:
 						spec = f.make_super_spec(dr3, minf(dd3, float(s["range"])))
 					elif low_hp:
 						spec = f.make_super_spec(-dr3, float(s["range"]))
-		"clone", "dice", "bloodmoon", "overcharge", "jetpack", "satshield":
+		"clone", "dice", "bloodmoon", "overcharge", "jetpack", "satshield", "dig":
 			for e in enemies:
 				if e.global_position.distance_to(pos) < float(f.data["range"]) * 1.1:
 					spec = f.make_super_spec(f.face_dir)
 					break
-		"stop", "frostnova", "burst", "burrow", "thornaura", "gravity":
+		"stop", "frostnova", "burst", "burrow", "thornaura", "gravity", "dam":
 			var rr2 = float(s["radius"]) * 0.9
 			var cnt = 0
 			for e in enemies:
@@ -522,7 +522,7 @@ func _try_super() -> void:
 				var dsv = pos.distance_to(tpv)
 				if dsv < float(s["range"]) * 0.95 and dsv > 2.5:
 					spec = f.make_super_spec((tpv - pos).normalized())
-		"bomb", "pull":
+		"bomb", "pull", "nutstorm":
 			if target != null and react_t <= 0.0 and enemies.has(target):
 				var vel = target.vel_est()
 				var ap = target.pos_ago(float(d["lag"])) + vel * (float(s["delay"]) + 0.15) * float(d["lead"])

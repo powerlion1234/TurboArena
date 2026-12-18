@@ -37,7 +37,7 @@ func is_enemy_of(f) -> bool:
 func _ready() -> void:
 	var col: Color = p.get("col", Color(1, 1, 1))
 	match kind:
-		"trap", "shell", "charge", "pad", "watch", "trail", "wind", "line", "burn", "timebubble", "portal":
+		"trap", "shell", "charge", "pad", "watch", "trail", "wind", "line", "burn", "timebubble", "portal", "cheese":
 			vis = Node3D.new()
 			add_child(vis)
 			var ring = Style.cylinder(radius, radius, 0.05, Color(col.r, col.g, col.b), 0.0)
@@ -61,6 +61,16 @@ func _ready() -> void:
 					var lid = Style.sphere(0.55, col, 0.4, 0.03)
 					lid.position.y = 0.5
 					vis.add_child(lid)
+				"cheese":
+					ring.scale = Vector3(1.0, 1.4, 1.0)
+					var hr = RandomNumberGenerator.new()
+					hr.seed = int(position.x * 100.0) + int(position.z * 77.0)
+					for i in 5:
+						var ha = hr.randf() * TAU
+						var hd = hr.randf_range(0.15, 0.7) * radius
+						var hole = Style.cylinder(0.14, 0.14, 0.04, Color(0.85, 0.6, 0.1), 0.0)
+						hole.position = Vector3(cos(ha) * hd, 0.12, sin(ha) * hd)
+						vis.add_child(hole)
 				"burn":
 					for i in 6:
 						var fl = Style.cylinder(0.0, 0.3, 0.9, Color(1.0, 0.55 + 0.08 * float(i % 3), 0.15), 0.0)
@@ -181,6 +191,12 @@ func _physics_process(delta: float) -> void:
 			"trail":
 				if is_enemy_of(f) and off.length() < radius:
 					f.reveal_t = maxf(f.reveal_t, 0.35)
+			"cheese":
+				if is_enemy_of(f) and off.length() < radius + Fighter.BODY_R * 0.3:
+					f.apply_slow(0.3, float(p.get("slow", 0.45)))
+					if p.has("dps") and float(used.get(f, -9.0)) < age - 0.5:
+						used[f] = age
+						f.take_damage(float(p["dps"]) * 0.5, owner_f)
 			"burn":
 				if is_enemy_of(f) and off.length() < radius + Fighter.BODY_R * 0.5 and float(used.get(f, -9.0)) < age - 0.5:
 					used[f] = age

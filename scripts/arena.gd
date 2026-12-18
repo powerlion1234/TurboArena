@@ -698,7 +698,7 @@ const IMPACT_GROUP = {
 	"card": "slice", "shard": "slice", "kunai": "slice", "arrow": "slice", "lance": "slice", "sickle": "slice", "hook": "slice",
 	"bubble": "splash", "wave": "splash", "ribbon": "splash", "boomerang": "splash",
 	"spore": "puff", "claw": "slice", "blade": "slice", "thorn": "slice", "icicle": "slice", "prism": "slice", "bat": "slice",
-	"plasma": "splash", "pulse": "spark", "asteroid": "heavy", "fist": "heavy", "drum": "heavy", "hexnut": "heavy", "clockhand": "heavy", "drill": "heavy", "urchin": "splash",
+	"plasma": "splash", "pulse": "spark", "asteroid": "heavy", "fist": "heavy", "drum": "heavy", "hexnut": "heavy", "clockhand": "heavy", "drill": "heavy", "urchin": "splash", "cheese": "splash", "acorn": "heavy", "log": "heavy",
 }
 
 
@@ -1292,6 +1292,9 @@ func _unhandled_input(event) -> void:
 
 func _start_mouse_super() -> void:
 	if not player.alive or frozen:
+		return
+	if player.dig_t > 0.0:
+		player.do_super(Vector3.ZERO, 0.0)
 		return
 	if player.charge < 100.0:
 		hud.show_hint("Super lädt noch")

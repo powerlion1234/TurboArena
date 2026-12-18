@@ -161,7 +161,7 @@ func t_ui() -> void:
 	for id in Game.order:
 		if lobby.passes_filter(id):
 			cnt += 1
-	ok(cnt == 8, "Rollen-Filter Tank zeigt 8 Brawler (%d)" % cnt)
+	ok(cnt == 9, "Rollen-Filter Tank zeigt 9 Brawler (%d)" % cnt)
 	lobby.filt["role"] = ""
 	Game.favorites = []
 	Game.toggle_fav("kaz")
@@ -2316,6 +2316,84 @@ func t_new() -> void:
 	var kz2 = await _fx_shot(a, "kosmo", Vector3(5.0, 0, 0), 0.6)
 	ok(kz2["loss"] > 700.0, "kosmo: Asteroid trifft hart (%d)" % int(kz2["loss"]))
 	_fx_clean(a, kz2)
+	# ---- Nagerbande ----
+	ok(Game.TRIOS["nagerbande"]["members"].size() == 3 and Game.order.size() == 45, "Nagerbande: Trio mit 3 Mitgliedern, 45 Brawler gesamt (%d)" % Game.order.size())
+	var mz = await _fx_shot(a, "mike", Vector3(5.0, 0, 0), 0.5)
+	var cheese_n = 0
+	for dd in a.deploys:
+		if is_instance_valid(dd) and dd.kind == "cheese":
+			cheese_n += 1
+	ok(cheese_n >= 2, "mike: Kaesespur erzeugt Zonen (%d)" % cheese_n)
+	var mdm = dummy(a, 1, Vector3(3.0, 0, 0))
+	await get_tree().create_timer(0.5).timeout
+	ok(mdm.slow_t > 0.0, "mike: Kaesespur verlangsamt Gegner (%.2f)" % mdm.slow_t)
+	rm(a, mdm)
+	_fx_clean(a, mz)
+	var mk = _super_at(a, "mike", Vector3(1, 0, 0), 0.0)
+	mk.hp = 1000.0
+	var dg = dummy(a, 1, Vector3(1.0, 0, 0))
+	await get_tree().create_timer(0.1).timeout
+	ok(mk.dig_t > 0.0 and mk.collision_mask == 0 and mk.model.position.y < -0.5, "mike: taucht ab, geht durch Waende, versinkt (t %.1f)" % mk.dig_t)
+	var hp0 = mk.hp
+	mk.take_damage(500.0, dg)
+	ok(mk.hp >= hp0 - 1.0, "mike: unter der Erde unverwundbar")
+	ok(not mk.shoot(Vector3(1, 0, 0), 5.0), "mike: kann unter der Erde nicht schiessen")
+	await get_tree().create_timer(1.2).timeout
+	ok(1.0e9 - dg.hp >= 700.0 and mk.hp > 1000.0 and mk.dig_t > 3.0, "mike: Tunnel verletzt, heilt und verlaengert (Schaden %d, hp %d, t %.1f)" % [int(1.0e9 - dg.hp), int(mk.hp), mk.dig_t])
+	mk.global_position = Vector3(5.0, 0, 5.0)
+	mk.do_super(Vector3.ZERO, 0.0)
+	await get_tree().create_timer(0.1).timeout
+	ok(mk.dig_t == 0.0 and mk.collision_mask == 1 and mk.dig_fin == null, "mike: Super nochmal druecken taucht auf")
+	await get_tree().create_timer(0.5).timeout
+	ok(absf(mk.model.position.y) < 0.05, "mike: Auftauch-Animation endet am Boden")
+	mk.charge = 100.0
+	mk.fire_super(mk.make_super_spec(Vector3(1, 0, 0), 0.0))
+	mk.dig_t = 0.15
+	await get_tree().create_timer(0.4).timeout
+	ok(mk.dig_t <= 0.0 and mk.dig_fin == null, "mike: taucht nach Ablauf der Zeit von selbst auf")
+	# Auftauchen unter einer Wand: nie in der Wand stecken
+	var wb = null
+	for b in a.blocks:
+		if String(b["kind"]) != "":
+			wb = b
+			break
+	if wb != null:
+		mk.charge = 100.0
+		mk.fire_super(mk.make_super_spec(Vector3(1, 0, 0), 0.0))
+		mk.global_position = Vector3(wb["pos"].x, 0, wb["pos"].z)
+		mk.do_super(Vector3.ZERO, 0.0)
+		await get_tree().create_timer(0.2).timeout
+		ok(a.block_at(mk.global_position) == null, "mike: taucht nie in einer Wand auf")
+	mk.gad_left = 3
+	mk.gad_cd = 0.0
+	Game.loadout = {}
+	ok(mk.use_gadget(), "mike: Gadget Kaesefalle")
+	var pad_n = 0
+	for dd in a.deploys:
+		if is_instance_valid(dd) and dd.kind == "cheese" and dd.radius > 2.0:
+			pad_n += 1
+	ok(pad_n == 1, "mike: Kaesefalle legt grosse Pfuetze")
+	rm(a, dg)
+	rm(a, mk)
+	var nk = _super_at(a, "nuss", Vector3(1, 0, 0), 5.0)
+	var nd = dummy(a, 1, Vector3(5.0, 0, 0))
+	await get_tree().create_timer(2.6).timeout
+	ok(1.0e9 - nd.hp >= 500.0, "nuss: Nussregen trifft den Zielkreis (%d)" % int(1.0e9 - nd.hp))
+	rm(a, nk)
+	rm(a, nd)
+	var bk = _super_at(a, "bibo", Vector3(1, 0, 0), 0.0)
+	var cov = 0
+	for b in a.blocks:
+		if String(b["kind"]) == "cover":
+			cov += 1
+	ok(cov >= 5 and bk.heal_t > 0.0, "bibo: Staudamm baut Wallring und heilt (%d Waende)" % cov)
+	rm(a, bk)
+	var bz = await _fx_shot(a, "bibo", Vector3(4.0, 0, 0), 0.6)
+	ok(bz["loss"] > 600.0, "bibo: Baumstamm trifft (%d)" % int(bz["loss"]))
+	_fx_clean(a, bz)
+	var nz = await _fx_shot(a, "nuss", Vector3(5.0, 0, 0), 0.6)
+	ok(nz["loss"] > 400.0, "nuss: Eichel trifft (%d)" % int(nz["loss"]))
+	_fx_clean(a, nz)
 	Game.loadout = {}
 	Game.cycle_loadout("kosmo", "g")
 	Game.cycle_loadout("kosmo", "s")

@@ -738,6 +738,12 @@ func _super_info(id: String) -> String:
 			return "Sprung über Wände, Landekreis Radius %.1f, %.0f Felder" % [float(s["radius"]), float(s["range"])]
 		"tele":
 			return "Teleport durch Wände, %.0f Felder" % float(s["range"])
+		"nutstorm":
+			return "Zielkreis Radius %.1f, %d Eicheln, Wurfweite %.0f" % [float(s["radius"]), int(s["n"]), float(s["range"])]
+		"dam":
+			return "Wallring um dich aus %d Holzwänden, %.0f s, heilt %.0f" % [int(s["n"]), float(s["life"]), float(s["heal"])]
+		"dig":
+			return "Tunnel %.1f s, durch Wände, unverwundbar, Treffer verlängern, erneut drücken = auftauchen" % float(s["dur"])
 		"bomb":
 			return "Zielkreis Radius %.1f, Wurfweite %.0f" % [float(s["radius"]), float(s["range"])]
 		"pull":
@@ -929,7 +935,7 @@ func _refresh_detail() -> void:
 		var gb = Style.button("Gadget: " + String(gd["name"]) + "  (wechseln)", Color(0.2, 0.65, 0.4), 18, Vector2(350, 40))
 		gb.pressed.connect(_cycle_loadout.bind(id, "g"))
 		detail.add_child(gb)
-		var gl = _label(String(gd["desc"]) + " (3x pro Match)", 14, Color(0.8, 1.0, 0.85), 4)
+		var gl = _label(String(gd["desc"]) + " (unbegrenzt, 16 s Abklingzeit)", 14, Color(0.8, 1.0, 0.85), 4)
 		gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		gl.custom_minimum_size = Vector2(350, 0)
 		detail.add_child(gl)

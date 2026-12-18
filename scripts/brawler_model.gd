@@ -175,6 +175,12 @@ func build(id: String) -> void:
 			_build_orbit(c1, c2)
 		"kosmo":
 			_build_kosmo(c1, c2)
+		"mike":
+			_build_mike(c1, c2)
+		"nuss":
+			_build_nuss(c1, c2)
+		"bibo":
+			_build_bibo(c1, c2)
 	_bs_style(id)
 	_trio_detail(id)
 
@@ -1045,6 +1051,87 @@ func _build_orbit(c1: Color, c2: Color) -> void:
 	arm_l = _arm(Vector3(-0.55, 1.35, 0), c1, c2, 0.17, 0.5, 0.16)
 	arm_r = _arm(Vector3(0.55, 1.35, 0), c1, c2, 0.17, 0.5, 0.16)
 	_feet(c2.darkened(0.3), Vector3(0.3, 0.2, 0.42), 0.22)
+
+
+func _whiskers(par, y: float, z: float, spread: float, col: Color) -> void:
+	for sx in [-1.0, 1.0]:
+		for k in 3:
+			var w = _box(par, Vector3(0.5, 0.025, 0.025), col, Vector3(sx * (spread + 0.22), y + (float(k) - 1.0) * 0.07, z), 0.0)
+			w.rotation_degrees = Vector3(0, sx * (-8.0 + float(k) * 8.0), sx * (float(k) - 1.0) * -10.0)
+
+
+func _build_mike(c1: Color, c2: Color) -> void:
+	# weisse Maus auf zwei Beinen: rosa Nase, Innenohren, Schwanz und Finger
+	_cap(rig, 0.42, 1.0, c1, Vector3(0, 0.8, 0))
+	_sph(rig, 0.3, c1.darkened(0.04), Vector3(0, 0.78, -0.22), 0.95)
+	# Schwanz: dünn, rosa, nach hinten geschwungen
+	for k in 5:
+		var tf = float(k) / 4.0
+		_sph(rig, 0.07 - 0.01 * tf, c2, Vector3(0, 0.4 + 0.12 * sin(tf * 3.2), 0.4 + tf * 0.55), 1.0)
+	_head(1.7)
+	_sph(head, 0.5, c1, Vector3.ZERO, 0.95)
+	_sph(head, 0.2, c1, Vector3(0, -0.12, -0.38), 0.8)
+	for sx in [-1.0, 1.0]:
+		_sph(head, 0.27, c1, Vector3(sx * 0.38, 0.4, 0.04), 1.0).scale = Vector3(1.0, 1.0, 0.4)
+		var inn = _sph(head, 0.17, c2, Vector3(sx * 0.38, 0.4, -0.04), 1.0)
+		inn.scale = Vector3(1.0, 1.0, 0.3)
+		_sph(head, 0.075, Color(0.3, 0.17, 0.1), Vector3(sx * 0.19, 0.08, -0.43))
+		_sph(head, 0.025, Color(1, 1, 1), Vector3(sx * 0.17, 0.11, -0.5))
+	_sph(head, 0.1, c2.darkened(0.1), Vector3(0, -0.08, -0.55))
+	_box(head, Vector3(0.1, 0.12, 0.05), Color(1, 0.98, 0.92), Vector3(-0.045, -0.26, -0.5), 0.02)
+	_box(head, Vector3(0.1, 0.12, 0.05), Color(1, 0.98, 0.92), Vector3(0.045, -0.26, -0.5), 0.02)
+	_whiskers(head, -0.14, -0.45, 0.12, Color(1, 1, 1))
+	arm_l = _arm(Vector3(-0.5, 1.1, 0), c1, c2, 0.17, 0.5, 0.12)
+	arm_r = _arm(Vector3(0.5, 1.1, 0), c1, c2, 0.17, 0.5, 0.12)
+	for a in [arm_l, arm_r]:
+		for k in 3:
+			_cyl(a, 0.03, 0.045, 0.2, c2, Vector3((float(k) - 1.0) * 0.08, -0.62, -0.12)).rotation_degrees = Vector3(-70, 0, 0)
+	_feet(c2.lightened(0.3), Vector3(0.28, 0.16, 0.5), 0.2)
+
+
+func _build_nuss(c1: Color, c2: Color) -> void:
+	_cap(rig, 0.4, 0.95, c1, Vector3(0, 0.78, 0))
+	_sph(rig, 0.3, c2, Vector3(0, 0.76, -0.25), 0.95)
+	# buschiger Schwanz
+	var tl = _sph(rig, 0.45, c1.lightened(0.1), Vector3(0, 1.15, 0.55), 1.3)
+	tl.scale = Vector3(0.7, 1.5, 0.8)
+	_sph(rig, 0.3, c2, Vector3(0, 1.75, 0.5), 1.0)
+	_head(1.65)
+	_sph(head, 0.48, c1, Vector3.ZERO, 0.95)
+	_sph(head, 0.22, c2, Vector3(0, -0.14, -0.36), 0.8)
+	for sx in [-1.0, 1.0]:
+		_cyl(head, 0.0, 0.17, 0.45, c1, Vector3(sx * 0.3, 0.55, 0.0))
+		_sph(head, 0.07, Color(0.1, 0.07, 0.05), Vector3(sx * 0.19, 0.1, -0.42))
+		_sph(head, 0.03, Color(1, 1, 1), Vector3(sx * 0.17, 0.13, -0.48))
+	_sph(head, 0.07, Color(0.2, 0.1, 0.08), Vector3(0, -0.06, -0.52))
+	_box(head, Vector3(0.09, 0.12, 0.05), Color(1, 0.98, 0.9), Vector3(-0.04, -0.25, -0.46), 0.02)
+	_box(head, Vector3(0.09, 0.12, 0.05), Color(1, 0.98, 0.9), Vector3(0.04, -0.25, -0.46), 0.02)
+	arm_l = _arm(Vector3(-0.48, 1.05, 0), c1, c2, 0.15, 0.45, 0.11)
+	arm_r = _arm(Vector3(0.48, 1.05, 0), c1, c2, 0.15, 0.45, 0.11)
+	# Eichel in der Hand
+	_sph(arm_r, 0.14, Color(0.7, 0.45, 0.2), Vector3(0, -0.52, -0.16))
+	_feet(c1.darkened(0.2), Vector3(0.3, 0.16, 0.5), 0.2)
+
+
+func _build_bibo(c1: Color, c2: Color) -> void:
+	_sph(rig, 0.68, c1, Vector3(0, 0.9, 0), 0.95)
+	_sph(rig, 0.45, c2, Vector3(0, 0.82, -0.35), 0.9)
+	# flacher breiter Schwanz
+	var tl = _box(rig, Vector3(0.55, 0.1, 0.85), c1.darkened(0.3), Vector3(0, 0.4, 0.8), 0.04)
+	tl.rotation_degrees = Vector3(-12, 0, 0)
+	_head(1.75)
+	_sph(head, 0.5, c1, Vector3.ZERO, 0.95)
+	_sph(head, 0.22, c1.lightened(0.1), Vector3(0, -0.14, -0.38), 0.8)
+	_sph(head, 0.1, Color(0.15, 0.1, 0.08), Vector3(0, -0.04, -0.56))
+	for sx in [-1.0, 1.0]:
+		_sph(head, 0.15, c1.darkened(0.1), Vector3(sx * 0.38, 0.38, 0.0))
+		_sph(head, 0.075, Color(0.1, 0.07, 0.05), Vector3(sx * 0.2, 0.1, -0.44))
+		_sph(head, 0.03, Color(1, 1, 1), Vector3(sx * 0.18, 0.13, -0.5))
+	for sx in [-1.0, 1.0]:
+		_box(head, Vector3(0.14, 0.2, 0.06), Color(1, 0.98, 0.9), Vector3(sx * 0.07, -0.34, -0.5), 0.02)
+	arm_l = _arm(Vector3(-0.7, 1.15, 0), c1, c2, 0.2, 0.5, 0.17)
+	arm_r = _arm(Vector3(0.7, 1.15, 0), c1, c2, 0.2, 0.5, 0.17)
+	_feet(c1.darkened(0.25), Vector3(0.38, 0.2, 0.55), 0.3)
 
 
 func _build_kosmo(c1: Color, c2: Color) -> void:

@@ -22,7 +22,8 @@ const SERIES = {
 	"chronos": {"name": "Uhrmacher", "kit": "chrom", "hue": 0.05},
 	"kristall": {"name": "Eisblume", "kit": "mond", "hue": 0.25},
 	"sterne": {"name": "Weltraum", "kit": "pilot", "hue": 0.1},
-	"nachtmarkt": {"name": "Karneval", "kit": "masken", "hue": -0.15}
+	"nachtmarkt": {"name": "Karneval", "kit": "masken", "hue": -0.15},
+	"nagerbande": {"name": "Käsefabrik", "kit": "chrom", "hue": 0.12}
 }
 const UNCOMMON_NAMES = ["Dämmerung", "Sorbet", "Frost", "Glut"]
 const UNCOMMON_HUES = [0.33, -0.25, 0.5, -0.1]

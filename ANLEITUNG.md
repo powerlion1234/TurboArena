@@ -119,5 +119,11 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 ## Stufe 5 (Brawl-Stars-Proportionen, Gadgets, Starpowers, Trio Sternenjäger)
 
 - Alle Modelle bekommen größere Köpfe, dickere Arme und größere Füße.
-- Gadgets (3x pro Match, Knopf neben dem Super, Taste Q) und Starpowers (dauerhaft): Auswahl auf der Brawler-Seite. Bisher nur für Nova, Orbit und Kosmo vorhanden (je 2 Gadgets, 2 Starpowers). Bots benutzen Gadgets automatisch, Starpower 1.
+- Gadgets (unbegrenzt, 16 s Abklingzeit, grüner Knopf links vom Super, Taste Q) und Starpowers (dauerhaft): Auswahl auf der Brawler-Seite. Bisher nur für Nova, Orbit und Kosmo vorhanden (je 2 Gadgets, 2 Starpowers). Bots benutzen Gadgets automatisch, Starpower 1.
 - Sternenjäger: Nova (Plasmakugel mit Splittern, Jetpack), Orbit (Ionenpuls heilt Verbündete, Satellitenschild), Kosmo (riesige Asteroiden, Schwerkraft-Umkehr).
+
+## Stufe 6: Nagerbande (Mike, Nuss, Bibo)
+
+- **Mike** (Schadensverursacher): weiße Maus. Käsekugeln hinterlassen eine klebrige Spur (verlangsamt). Super "Haifisch-Tunnel": Er taucht unter, nur die Nase ragt heraus, unverwundbar, durch Wände, Treffer verlängern die Zeit und heilen ihn. Super nochmal drücken = auftauchen (immer an einer freien Stelle, nie in der Wand). Gadgets: Käsefalle, Schwanzpeitsche. Starpowers: Stinkkäse, Hungriger Hai.
+- **Nuss** (Artillerie): abprallende Eicheln, Super "Nussregen" (7 Eicheln in einen Zielkreis). Gadgets: Flinker Satz, Eichelhaufen. Starpowers: Querschläger, Dichter Pelz.
+- **Bibo** (Tank): rollende Baumstämme mit Rückstoß, Super "Staudamm" (Wallring aus 8 Holzwänden plus Heilung). Gadgets: Biberpelz, Schwanzklatscher. Starpowers: Meisterbau, Dicke Rinde.

@@ -3,7 +3,7 @@ extends Node
 
 const SAVE_PATH = "user://turbo_arena.cfg"
 
-var order = ["bolt", "rocko", "mira", "dorn", "flare", "brutus", "vex", "moss", "riko", "nyx", "pip", "tika", "bruno", "gus", "lumi", "kaz", "marlo", "sumi", "rivet", "pogo", "torque", "morrow", "klink", "velvet", "skiff", "mica", "rumble", "nori", "brine", "astra", "tempus", "echo", "kronos", "frost", "prisma", "geode", "vesper", "joker", "mull", "nova", "orbit", "kosmo"]
+var order = ["bolt", "rocko", "mira", "dorn", "flare", "brutus", "vex", "moss", "riko", "nyx", "pip", "tika", "bruno", "gus", "lumi", "kaz", "marlo", "sumi", "rivet", "pogo", "torque", "morrow", "klink", "velvet", "skiff", "mica", "rumble", "nori", "brine", "astra", "tempus", "echo", "kronos", "frost", "prisma", "geode", "vesper", "joker", "mull", "nova", "orbit", "kosmo", "mike", "nuss", "bibo"]
 var selected = "bolt"
 var trophies = {}
 var owned = {}
@@ -103,6 +103,8 @@ const TRIOS = {
 		"story": "Die Sternenjäger reisen zwischen den Planeten. Sie haben Düsen, Satelliten und die Schwerkraft selbst an ihrer Seite."},
 	"nachtmarkt": {"name": "Nachtmarkt", "emblem": "moon", "color": Color(0.78, 0.35, 0.78), "members": ["vesper", "joker", "mull"],
 		"story": "Der Nachtmarkt öffnet nur bei Mondschein. Händler handeln mit Blut, Glück und Verstecken unter der Erde."},
+	"nagerbande": {"name": "Nagerbande", "emblem": "leaf", "color": Color(0.9, 0.62, 0.25), "members": ["mike", "nuss", "bibo"],
+		"story": "Die Nagerbande haust unter der Käsefabrik. Mike gräbt Tunnel, Nuss wirft mit Eicheln und Bibo baut Dämme, wo keiner sie braucht."},
 	"schattenpfad": {"name": "Schattenpfad", "emblem": "shuriken", "color": Color(0.85, 0.3, 0.55), "members": ["tika", "kaz", "sumi"],
 		"story": "Der Schattenpfad ist ein Orden lautloser Jäger, die nur im Verborgenen kämpfen."}
 }
@@ -118,7 +120,8 @@ const ROLE_OF = {
 	"skiff": "Schadensverursacher", "mica": "Scharfschütze", "rumble": "Tank", "nori": "Assassine", "brine": "Kontrolleur", "astra": "Unterstützer",
 	"tempus": "Kontrolleur", "echo": "Scharfschütze", "kronos": "Tank", "frost": "Kontrolleur", "prisma": "Unterstützer", "geode": "Tank",
 	"vesper": "Assassine", "joker": "Schadensverursacher", "mull": "Kontrolleur",
-	"nova": "Schadensverursacher", "orbit": "Unterstützer", "kosmo": "Tank"
+	"nova": "Schadensverursacher", "orbit": "Unterstützer", "kosmo": "Tank",
+	"mike": "Schadensverursacher", "nuss": "Artillerie", "bibo": "Tank"
 }
 var tut_seen = {}
 var loadout = {}
@@ -643,6 +646,54 @@ var BRAWLERS = {
 		"stars": [
 			{"key": "dense", "name": "Dichter Kern", "desc": "Du nimmst dauerhaft 12% weniger Schaden."},
 			{"key": "suction", "name": "Sog", "desc": "Asteroiden ziehen getroffene Gegner zu dir heran."}]
+	},
+	"mike": {
+		"name": "Mike", "role": "Käse-Maus", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "ranged",
+		"desc": "Weiße Maus auf zwei Beinen. Seine Käsekugeln hinterlassen eine klebrige Spur, die Gegner verlangsamt. Im Boden schwimmt er wie ein Hai.",
+		"hp": 3100.0, "speed": 5.6, "damage": 430.0, "count": 1, "spread": 0.0,
+		"range": 9.0, "pspeed": 17.0, "psize": 0.4, "pierce": false, "reload": 1.3,
+		"color": Color(0.96, 0.96, 0.98), "accent": Color(1.0, 0.6, 0.72), "proj_color": Color(1.0, 0.85, 0.25),
+		"shape": "cheese", "fx": {"cheese": {"slow": 0.45, "r": 1.0, "life": 3.5}},
+		"sup": {"type": "dig", "name": "Haifisch-Tunnel", "desc": "Du tauchst unter den Boden, nur deine Nase ragt heraus. Du bist unverwundbar, läufst schneller und durch Wände. Gegner in der Nähe nehmen Schaden und du heilst dich; jeder Treffer verlängert die Zeit. Super nochmal drücken zum Auftauchen.",
+			"radius": 1.5, "dur": 4.0, "dmg": 380.0, "ext": 0.6, "cap": 9.0, "slam_r": 2.2, "slam_dmg": 600.0},
+		"gadgets": [
+			{"key": "cheesepad", "name": "Käsefalle", "type": "cheesepad", "radius": 2.2, "desc": "Legt 5 s lang eine große Käsepfütze (Radius 2,2), die Gegner stark verlangsamt."},
+			{"key": "tailwhip", "name": "Schwanzpeitsche", "type": "tailwhip", "dmg": 600.0, "desc": "Peitscht alle Gegner im Radius 2,6 weg und verursacht Schaden."}],
+		"stars": [
+			{"key": "stink", "name": "Stinkkäse", "desc": "Die Käsespur verursacht zusätzlich 300 Schaden pro Sekunde."},
+			{"key": "shark", "name": "Hungriger Hai", "desc": "Im Tunnel gibt jeder Treffer 60% mehr Extra-Zeit und du heilst 80% statt 50% des Schadens."}]
+	},
+	"nuss": {
+		"name": "Nuss", "role": "Eicheln-Werferin", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "ranged",
+		"desc": "Flinkes Eichhörnchen. Ihre Eicheln prallen einmal von Wänden ab. Der Nussregen lässt Eicheln in einem Kreis einschlagen.",
+		"hp": 2900.0, "speed": 5.7, "damage": 520.0, "count": 1, "spread": 0.0,
+		"range": 9.5, "pspeed": 17.0, "psize": 0.34, "pierce": false, "reload": 1.2, "bounce": 1,
+		"color": Color(0.75, 0.45, 0.22), "accent": Color(0.95, 0.85, 0.6), "proj_color": Color(0.7, 0.45, 0.2),
+		"shape": "acorn", "fx": {},
+		"sup": {"type": "nutstorm", "name": "Nussregen", "desc": "Sieben Eicheln regnen nacheinander in einen Zielkreis und explodieren. Wurfweite 9, Kreis Radius 3,6.",
+			"range": 9.0, "radius": 3.6, "n": 7, "blast": 1.3, "dmg": 520.0, "delay": 0.7, "step": 0.15},
+		"gadgets": [
+			{"key": "dash", "name": "Flinker Satz", "type": "backstep", "desc": "Springt 5 Felder nach hinten."},
+			{"key": "pile", "name": "Eichelhaufen", "type": "acornpile", "dmg": 450.0, "desc": "Legt 3 Eichelfallen um dich, die Gegner verlangsamen."}],
+		"stars": [
+			{"key": "ricochet", "name": "Querschläger", "desc": "Eicheln prallen zweimal statt einmal ab."},
+			{"key": "dense", "name": "Dichter Pelz", "desc": "Du nimmst dauerhaft 12% weniger Schaden."}]
+	},
+	"bibo": {
+		"name": "Bibo", "role": "Damm-Baumeister", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "tank",
+		"desc": "Dicker Biber. Seine Baumstämme rollen durch Gegner hindurch und schieben sie zurück. Der Staudamm baut einen Wallring um ihn und heilt.",
+		"hp": 5000.0, "speed": 4.3, "damage": 720.0, "count": 1, "spread": 0.0,
+		"range": 7.0, "pspeed": 13.0, "psize": 0.6, "pierce": true, "reload": 1.8,
+		"color": Color(0.58, 0.38, 0.22), "accent": Color(0.95, 0.85, 0.6), "proj_color": Color(0.6, 0.4, 0.22),
+		"shape": "log", "fx": {"knock": 2.5},
+		"sup": {"type": "dam", "name": "Staudamm", "desc": "Baut einen Ring aus 8 Holzwänden um dich (hält 6 s, blockt Schüsse) und heilt dich in dieser Zeit um 1800.",
+			"radius": 3.0, "n": 8, "hp": 1800.0, "life": 6.0, "heal": 1800.0},
+		"gadgets": [
+			{"key": "skin", "name": "Biberpelz", "type": "armorgad", "desc": "3 s lang 50% weniger Schaden."},
+			{"key": "slap", "name": "Schwanzklatscher", "type": "push", "desc": "Stößt alle Gegner im Radius 4,2 weg."}],
+		"stars": [
+			{"key": "mason", "name": "Meisterbau", "desc": "Die Dammwände halten 60% mehr aus und die Heilung ist 50% größer."},
+			{"key": "dense", "name": "Dicke Rinde", "desc": "Du nimmst dauerhaft 12% weniger Schaden."}]
 	}
 }
 

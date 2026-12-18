@@ -51,7 +51,11 @@ var armor_stacks = 0
 var armor_t = 0.0
 var store = 0.0
 var burrow_t = 0.0
+var dig_t = 0.0
+var dig_acc = 0.0
+var dig_fin = null
 var thorn_t = 0.0
+const GADGET_CD = 16.0
 var gad_left = 3
 var gad_cd = 0.0
 var sat_n = 0
@@ -285,7 +289,7 @@ func make_super_spec(dir: Vector3, dist: float = 0.0) -> Dictionary:
 			spec["lanes"] = [{"o": pos, "d": dir, "len": float(s["range"]), "w": float(s["w"])}]
 		"split":
 			spec["lanes"] = fan_lanes(pos, dir, int(s["n"]), float(s["angle"]), float(s["range"]), lane_width(float(s["psize"])), false)
-		"linkally", "silence", "clone", "stop", "frostnova", "burst", "bloodmoon", "dice", "burrow", "thornaura", "overcharge", "jetpack", "satshield", "gravity":
+		"linkally", "silence", "clone", "stop", "frostnova", "burst", "bloodmoon", "dice", "burrow", "thornaura", "overcharge", "jetpack", "satshield", "gravity", "dig", "dam":
 			spec["circle"] = {"c": pos, "r": float(s["radius"])}
 		"leap", "tele":
 			var dd2 = clampf(dist, 1.0, float(s["range"]))
@@ -316,7 +320,7 @@ func make_super_spec(dir: Vector3, dist: float = 0.0) -> Dictionary:
 			spec["target"] = tg
 		"dash":
 			spec["lanes"] = [{"o": pos, "d": dir, "len": float(s["range"]), "w": float(s["width"])}]
-		"bomb", "pull":
+		"bomb", "pull", "nutstorm":
 			var dd = clampf(dist, 0.0, float(s["range"]))
 			spec["circle"] = {"c": pos + dir * dd, "r": float(s["radius"])}
 			spec["ring"] = {"c": pos, "r": float(s["range"])}
@@ -344,11 +348,11 @@ func strike_target(dir: Vector3):
 
 
 func super_needs_aim_point() -> bool:
-	return ["bomb", "pull", "leap", "tele", "cover", "pad", "swap", "watch", "relocate", "wind", "timebubble", "portal"].has(String(sup()["type"]))
+	return ["bomb", "pull", "leap", "tele", "cover", "pad", "swap", "watch", "relocate", "wind", "timebubble", "portal", "nutstorm"].has(String(sup()["type"]))
 
 
 func super_is_self_area() -> bool:
-	return ["slam", "heal", "boost", "shield", "swarm", "fog", "cloak", "focus", "parry", "linkally", "silence", "clone", "stop", "frostnova", "burst", "bloodmoon", "dice", "burrow", "thornaura", "overcharge", "jetpack", "satshield", "gravity"].has(String(sup()["type"]))
+	return ["slam", "heal", "boost", "shield", "swarm", "fog", "cloak", "focus", "parry", "linkally", "silence", "clone", "stop", "frostnova", "burst", "bloodmoon", "dice", "burrow", "thornaura", "overcharge", "jetpack", "satshield", "gravity", "dig", "dam"].has(String(sup()["type"]))
 
 
 func super_color() -> Color:
@@ -385,6 +389,10 @@ func super_color() -> Color:
 			return Color(0.6, 0.9, 1.0)
 		"bloodmoon", "dice", "burrow":
 			return Color(0.9, 0.4, 0.8)
+		"dig":
+			return Color(1.0, 0.85, 0.35)
+		"nutstorm", "dam":
+			return Color(0.85, 0.6, 0.35)
 	return Color(data["proj_color"]).lightened(0.2)
 
 
@@ -434,7 +442,7 @@ func _physics_process(delta: float) -> void:
 		velocity = dir * spd + knock
 	knock = knock.move_toward(Vector3.ZERO, 36.0 * delta)
 	var before = global_position
-	collision_mask = 0 if ((dash != null and dash.has("hop")) or burrow_t > 0.0 or jet_t > 0.0) else 1
+	collision_mask = 0 if ((dash != null and dash.has("hop")) or burrow_t > 0.0 or jet_t > 0.0 or dig_t > 0.0) else 1
 	move_and_slide()
 	position.y = 0.0
 	var lim = arena.half - 0.7
@@ -615,7 +623,7 @@ func _dash_step(_delta: float) -> void:
 # ---------------- Aktionen ----------------
 
 func shoot(dir: Vector3, dist: float = 0.0) -> bool:
-	if not alive or stun > 0.0 or ammo < 1.0 or dash != null:
+	if not alive or stun > 0.0 or ammo < 1.0 or dash != null or dig_t > 0.0:
 		return false
 	dir = _norm_dir(dir)
 	ammo -= 1.0
@@ -744,7 +752,7 @@ func _tick_new(delta: float) -> void:
 			arena.add_shake(0.5)
 			take_damage(lift_dmg, lift_src if (lift_src != null and is_instance_valid(lift_src)) else null)
 			stun = maxf(stun, 0.5)
-	if brain != null and gad_left > 0 and gad_cd <= 0.0 and alive and stun <= 0.0:
+	if brain != null and gad_cd <= 0.0 and alive and stun <= 0.0:
 		_bot_gadget()
 	if thorn_t > 0.0:
 		thorn_t = maxf(0.0, thorn_t - delta)
@@ -757,11 +765,123 @@ func _tick_new(delta: float) -> void:
 				if e.alive and is_enemy(e) and e.global_position.distance_to(global_position) < float(ts["radius"]) + BODY_R * 0.5:
 					e.take_damage(float(ts["dps"]) * 0.5 * damage_mult(), self)
 					e.apply_slow(0.8, float(ts["slow"]))
+	if dig_t > 0.0:
+		_tick_dig(delta)
 	if burrow_t > 0.0:
 		burrow_t -= delta
 		model.position.y = -0.6
 		if burrow_t <= 0.0:
 			_emerge()
+
+
+func _start_dig(s: Dictionary) -> void:
+	dig_t = float(s["dur"])
+	dig_acc = 0.4
+	cloak_t = 0.3
+	boost_t = maxf(boost_t, dig_t)
+	arena.burst(global_position + Vector3(0, 0.4, 0), Color(0.6, 0.45, 0.3), 18, 6.0)
+	arena.burst(global_position + Vector3(0, 0.8, 0), Color(1.0, 0.85, 0.35), 8, 4.0)
+	arena._flat_ring(global_position, 1.8, Color(0.6, 0.45, 0.3), 0.4)
+	arena.add_shake(0.4)
+	arena.floating_text(global_position + Vector3(0, 3.0, 0), "Abgetaucht!", Color(1.0, 0.85, 0.4), true)
+	if dig_fin == null or not is_instance_valid(dig_fin):
+		dig_fin = Node3D.new()
+		var nose = Style.cylinder(0.0, 0.34, 0.8, Color(1.0, 0.6, 0.7), 0.03)
+		nose.position.y = 0.4
+		dig_fin.add_child(nose)
+		for sx in [-1.0, 1.0]:
+			var wh = Style.box(Vector3(0.7, 0.03, 0.03), Color(1, 1, 1), 0.0)
+			wh.position = Vector3(sx * 0.4, 0.3, 0.0)
+			wh.rotation_degrees = Vector3(0, 0, sx * -12.0)
+			dig_fin.add_child(wh)
+		add_child(dig_fin)
+	dig_fin.visible = true
+
+
+func _end_dig() -> void:
+	dig_t = 0.0
+	if dig_fin != null and is_instance_valid(dig_fin):
+		dig_fin.queue_free()
+	dig_fin = null
+	if model != null:
+		model.position.y = 0.0
+
+
+func _tick_dig(delta: float) -> void:
+	dig_t -= delta
+	cloak_t = maxf(cloak_t, 0.25)
+	model.position.y = lerpf(model.position.y, -2.4, clampf(14.0 * delta, 0.0, 1.0))
+	if dig_fin != null and is_instance_valid(dig_fin):
+		dig_fin.rotation.y = model.rotation.y
+		dig_fin.position.y = 0.05 + 0.04 * sin(Time.get_ticks_msec() * 0.012)
+	dig_acc -= delta
+	if randf() < delta * 14.0:
+		arena.burst(global_position + Vector3(randf_range(-0.4, 0.4), 0.15, randf_range(-0.4, 0.4)), Color(0.6, 0.45, 0.3), 2, 2.5)
+	if dig_acc <= 0.0:
+		dig_acc = 0.45
+		var s = sup()
+		var shark = star_key() == "shark"
+		var hit_any = false
+		for e in arena.fighters:
+			if e.alive and is_enemy(e) and e.global_position.distance_to(global_position) < float(s["radius"]) + BODY_R * 0.5:
+				var dm = float(s["dmg"]) * damage_mult()
+				var before = e.hp
+				e.take_damage(dm, self)
+				var dealt = maxf(0.0, before - e.hp)
+				if dealt > 0.0:
+					hit_any = true
+					heal(dealt * (0.8 if shark else 0.5), false)
+					arena.burst(e.global_position + Vector3(0, 1.0, 0), Color(1.0, 0.85, 0.4), 6, 3.0)
+		if hit_any:
+			dig_t = minf(dig_t + float(s["ext"]) * (1.6 if shark else 1.0), float(s["cap"]))
+			boost_t = maxf(boost_t, dig_t)
+			arena.floating_text(global_position + Vector3(0, 2.2, 0), "+Zeit", Color(1.0, 0.85, 0.4))
+	if dig_t <= 0.0:
+		_surface()
+
+
+func _surface() -> void:
+	if dig_t <= 0.0 and (dig_fin == null):
+		return
+	var s = sup()
+	_end_dig()
+	boost_t = 0.0
+	collision_mask = 1
+	global_position = arena.free_spot(global_position)
+	cloak_t = 0.0
+	hist.clear()
+	model.position.y = -2.4
+	var tw = create_tween()
+	tw.tween_property(model, "position:y", 0.9, 0.16)
+	tw.tween_property(model, "position:y", 0.0, 0.2)
+	arena.burst(global_position + Vector3(0, 0.4, 0), Color(0.6, 0.45, 0.3), 22, 7.0)
+	arena.burst(global_position + Vector3(0, 1.0, 0), Color(1.0, 0.85, 0.35), 10, 5.0)
+	arena.slam(self, global_position, float(s["slam_r"]), float(s["slam_dmg"]) * damage_mult(), 0.4)
+	arena.floating_text(global_position + Vector3(0, 3.0, 0), "Aufgetaucht!", Color(1.0, 0.85, 0.4), true)
+
+
+func _build_dam(s: Dictionary) -> void:
+	var c = global_position
+	var n = int(s["n"])
+	var mason = star_key() == "mason"
+	for i in n:
+		var ang = TAU * (float(i) + 0.5) / float(n)
+		var dv = Vector3(cos(ang), 0, sin(ang))
+		var pos = c + dv * float(s["radius"])
+		if arena.block_at(pos) != null or absf(pos.x) > arena.half - 1.5 or absf(pos.z) > arena.half - 1.5:
+			continue
+		var tang = Vector3(-dv.z, 0, dv.x)
+		var size = Vector3(1.5, 1.5, 0.8) if absf(tang.x) > absf(tang.z) else Vector3(0.8, 1.5, 1.5)
+		var b = arena._add_block(pos, size, Color(0.55, 0.38, 0.22), "cover", float(s["hp"]) * (1.6 if mason else 1.0))
+		b["node"].scale = Vector3(1, 0.1, 1)
+		var tw = create_tween()
+		tw.tween_property(b["node"], "scale", Vector3.ONE, 0.2)
+		var bb = b
+		get_tree().create_timer(float(s["life"])).timeout.connect(func(): arena._drop_cover(bb))
+	heal_t = float(s["life"])
+	heal_rate = float(s["heal"]) * (1.5 if mason else 1.0) / float(s["life"])
+	arena.burst(c + Vector3(0, 0.6, 0), Color(0.7, 0.5, 0.3), 16, 5.0)
+	arena.floating_text(c + Vector3(0, 3.0, 0), "Staudamm!", Color(0.85, 0.65, 0.4), true)
 
 
 func gadget_def() -> Dictionary:
@@ -799,10 +919,9 @@ func _bot_gadget() -> void:
 
 func use_gadget() -> bool:
 	var g = gadget_def()
-	if g.is_empty() or not alive or stun > 0.0 or gad_left <= 0 or gad_cd > 0.0 or dash != null:
+	if g.is_empty() or not alive or stun > 0.0 or gad_cd > 0.0 or dash != null:
 		return false
-	gad_left -= 1
-	gad_cd = 1.0
+	gad_cd = GADGET_CD
 	var mult = damage_mult()
 	var pos = global_position
 	match String(g["type"]):
@@ -837,6 +956,23 @@ func use_gadget() -> bool:
 					if off.length() < 4.2 + BODY_R * 0.5:
 						e.knock = (off.normalized() if off.length() > 0.1 else Vector3(0, 0, -1)) * sqrt(72.0 * 5.0)
 						e.stun = maxf(e.stun, 0.25)
+		"cheesepad":
+			arena.add_zone("cheese", self, pos, float(g["radius"]), 5.0, {"slow": 0.55, "col": Color(1.0, 0.85, 0.25)})
+			arena.burst(pos + Vector3(0, 0.4, 0), Color(1.0, 0.85, 0.25), 12, 3.0)
+		"tailwhip":
+			arena._flat_ring(pos, 2.6, Color(1.0, 0.65, 0.75), 0.25)
+			for e in arena.fighters:
+				if e.alive and is_enemy(e):
+					var off2 = e.global_position - pos
+					off2.y = 0.0
+					if off2.length() < 2.6 + BODY_R * 0.5:
+						e.take_damage(float(g["dmg"]) * mult, self)
+						e.knock = (off2.normalized() if off2.length() > 0.1 else Vector3(0, 0, -1)) * sqrt(72.0 * 3.0)
+						e.stun = maxf(e.stun, 0.2)
+		"acornpile":
+			for k in 3:
+				var an = TAU * float(k) / 3.0 + randf()
+				arena.add_deploy("trap", self, pos + Vector3(cos(an), 0, sin(an)) * 2.0, 1.2, 10.0, {"col": Color(0.85, 0.6, 0.3), "dmg": float(g["dmg"]) * mult, "stun": 0.5, "slow": 0.4, "slow_t": 1.5, "max": 3})
 		"armorgad":
 			shield_t = 3.0
 			shield_reduce = 0.5
@@ -907,6 +1043,7 @@ func _reset_new() -> void:
 	armor_t = 0.0
 	store = 0.0
 	burrow_t = 0.0
+	_end_dig()
 	thorn_t = 0.0
 	oc_t = 0.0
 	jet_t = 0.0
@@ -989,6 +1126,11 @@ func _style_proj(pr, d: Dictionary) -> void:
 	pr.fx = d.get("fx", {})
 	if pr.fx.has("split") and star_key() == "hotcore":
 		pr.fx = {"split": {"mult": 0.5}}
+	if star_key() == "stink" and pr.fx.has("cheese"):
+		pr.fx = pr.fx.duplicate(true)
+		pr.fx["cheese"]["dps"] = 300.0
+	if star_key() == "ricochet":
+		pr.bounces += 1
 	if star_key() == "suction" and pr.fx.has("knock"):
 		pr.fx = pr.fx.duplicate()
 		pr.fx["pullin"] = 1.5
@@ -1049,6 +1191,9 @@ func _melee(dir: Vector3, mult: float) -> void:
 
 
 func do_super(dir: Vector3, dist: float = 0.0) -> bool:
+	if alive and dig_t > 0.0:
+		_surface()
+		return true
 	if not alive or stun > 0.0 or charge < 100.0 or dash != null:
 		return false
 	var spec = make_super_spec(dir, dist)
@@ -1083,6 +1228,20 @@ func fire_super(spec: Dictionary) -> bool:
 			dash = {"dir": lane["d"], "left": float(lane["len"]), "speed": float(s["speed"]), "w": float(lane["w"]),
 				"dmg": float(s["dmg"]) * mult, "stun": float(s["stun"]), "hit": []}
 			arena.burst(global_position + Vector3(0, 0.5, 0), Color(1, 0.4, 0.4), 8, 4.0)
+		"nutstorm":
+			var nc = Vector3(spec["circle"]["c"])
+			var nr = float(spec["circle"]["r"])
+			arena._flat_ring(nc, nr, Color(0.85, 0.6, 0.3), float(s["delay"]) + 1.5)
+			for i in int(s["n"]):
+				var ang = TAU * float(i) / float(s["n"]) + randf() * 0.6
+				var rr = nr * 0.95 * sqrt(float(i) / float(s["n"]))
+				var np = nc + Vector3(cos(ang), 0, sin(ang)) * rr
+				arena.bomb(self, np, float(s["blast"]), float(s["dmg"]) * mult, float(s["delay"]) + float(i) * float(s["step"]), Color(0.85, 0.6, 0.3))
+			arena.floating_text(global_position + Vector3(0, 3.0, 0), "Nussregen!", Color(0.95, 0.75, 0.4), true)
+		"dam":
+			_build_dam(s)
+		"dig":
+			_start_dig(s)
 		"bomb":
 			arena.bomb(self, spec["circle"]["c"], float(spec["circle"]["r"]), float(s["dmg"]) * mult, float(s["delay"]), data["proj_color"])
 		"pull":
@@ -1343,7 +1502,7 @@ func set_power(p: int, mine: bool) -> void:
 
 
 func take_damage(amount: float, source) -> void:
-	if not alive or invuln > 0.0:
+	if not alive or invuln > 0.0 or dig_t > 0.0:
 		return
 	if source != null and source != self and source.team == team:
 		return

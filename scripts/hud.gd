@@ -227,7 +227,9 @@ func _input(event) -> void:
 				gadget_pressed.emit()
 			elif sup_id == -1 and _in_circle(p, sup_c, sup_r + 20.0):
 				var pl = arena.player
-				if pl != null and pl.alive and pl.charge >= 100.0:
+				if pl != null and pl.alive and pl.dig_t > 0.0:
+					super_released.emit(Vector2.ZERO, true, false)
+				elif pl != null and pl.alive and pl.charge >= 100.0:
 					sup_id = event.index
 					sup_live = true
 					sup_vec = Vector2.ZERO
@@ -289,7 +291,7 @@ func _process(delta: float) -> void:
 	else:
 		atk_c = Vector2(size.x - 170.0, size.y - 150.0)
 		sup_c = Vector2(size.x - 345.0, size.y - 100.0)
-	gad_c = sup_c + (Vector2(100.0, -95.0) if not Game.left_hand else Vector2(-100.0, -95.0))
+	gad_c = sup_c + (Vector2(-125.0, -5.0) if not Game.left_hand else Vector2(125.0, -5.0))
 	cancel_c = sup_c + Vector2(-30.0, -200.0)
 	queue_redraw()
 
@@ -495,11 +497,13 @@ func _draw_controls(s: Vector2, pl) -> void:
 		draw_arc(sup_c, sr - 4.0, -PI * 0.5, -PI * 0.5 + TAU * pl.charge / 100.0, 40, Color(1.0, 0.8, 0.15), 8.0)
 	Glyph.paint(self, "bolt", sup_c, 44)
 	if pl.data.has("gadgets"):
-		var gr = pl.gad_left > 0 and pl.gad_cd <= 0.0
+		var gr = pl.gad_cd <= 0.0
 		draw_circle(gad_c, gad_r + 4.0, Style.OUTLINE)
 		draw_circle(gad_c, gad_r, Color(0.3, 0.85, 0.45) if gr else Color(0.28, 0.25, 0.4))
 		Glyph.paint(self, "gear", gad_c, 30)
-		_text(gad_c + Vector2(0, 52), "%d" % pl.gad_left, 20, Color(1, 1, 1))
+		if not gr:
+			draw_arc(gad_c, gad_r - 3.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - pl.gad_cd / Fighter.GADGET_CD), 32, Color(0.3, 0.85, 0.45), 6.0)
+			_text(gad_c + Vector2(0, 52), "%d s" % int(ceil(pl.gad_cd)), 20, Color(1, 1, 1))
 	if sup_live and sup_vec.length() > 0.05:
 		var kp2 = sup_c + sup_vec * sup_r * 3.4
 		draw_circle(kp2, 24.0, Color(1.0, 0.9, 0.4, 0.75))

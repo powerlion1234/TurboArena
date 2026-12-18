@@ -413,6 +413,30 @@ func _build_shape(root: Node3D) -> Node3D:
 				holder.add_child(_glow(cn, 0.35))
 			holder.add_child(_glow(Style.sphere(s * 0.22, Color(1.0, 0.95, 0.6), 1.0, 0.0), 1.0))
 			spin_rate = 3.0
+		"cheese":
+			var wedge = Style.cylinder(s * 1.0, s * 1.0, s * 0.8, Color(1.0, 0.85, 0.25), 0.03)
+			wedge.rotation_degrees = Vector3(90, 0, 0)
+			holder.add_child(_glow(wedge, 0.3))
+			for hk in 3:
+				var hol = Style.sphere(s * 0.22, Color(0.9, 0.65, 0.1), 1.0, 0.0)
+				hol.position = Vector3(cos(float(hk) * 2.1) * s * 0.55, sin(float(hk) * 2.1) * s * 0.55, -s * 0.4)
+				holder.add_child(hol)
+			spin_rate = 4.0
+		"acorn":
+			holder.add_child(_glow(Style.sphere(s * 0.8, Color(0.7, 0.45, 0.2), 1.0, 0.03), 0.2))
+			var cap = Style.sphere(s * 0.82, Color(0.45, 0.3, 0.15), 1.0, 0.03)
+			cap.position = Vector3(0, s * 0.35, 0)
+			cap.scale = Vector3(1.0, 0.6, 1.0)
+			holder.add_child(cap)
+			spin_rate = 9.0
+		"log":
+			var lg = Style.cylinder(s * 0.55, s * 0.55, s * 2.4, Color(0.6, 0.4, 0.22), 0.03)
+			lg.rotation_degrees = Vector3(0, 0, 90)
+			holder.add_child(_glow(lg, 0.15))
+			var endc = Style.cylinder(s * 0.45, s * 0.45, s * 2.5, Color(0.85, 0.7, 0.45), 0.0)
+			endc.rotation_degrees = Vector3(0, 0, 90)
+			holder.add_child(endc)
+			spin_rate = 7.0
 		"echo":
 			for i in 3:
 				var er = Style.cylinder(s * (1.2 - 0.3 * float(i)), s * (1.2 - 0.3 * float(i)), s * 0.1, col.lightened(0.15 * float(i)), 0.0)
@@ -496,7 +520,16 @@ func _physics_process(delta: float) -> void:
 		var prev = position
 		position += sub
 		traveled += sub.length()
-		if trail_zone:
+		if fx.has("cheese"):
+			trail_acc += sub.length()
+			if trail_acc >= 1.1:
+				trail_acc = 0.0
+				var ch = fx["cheese"]
+				var chp = {"slow": float(ch["slow"]), "col": Color(1.0, 0.85, 0.25)}
+				if ch.has("dps"):
+					chp["dps"] = float(ch["dps"])
+				arena.add_zone("cheese", owner_f, Vector3(position.x, 0, position.z), float(ch["r"]), float(ch["life"]), chp)
+		elif trail_zone:
 			trail_acc += sub.length()
 			if trail_acc >= 1.4:
 				trail_acc = 0.0
