@@ -154,3 +154,24 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 - Code: `scripts/creator.gd` (Daten, Bewertung, Speichern), `scripts/creator_page.gd` (Menüseite), `BrawlerModel._build_custom` (Modell). Test: `TEST=creator`.
 - Die Profilseite zeigt jetzt "Version: Stufe 8, Build N" (N = GitHub-Lauf-Nummer), damit du erkennst, welche APK läuft.
 - **Nicht getestet:** Auch dieser Stand lief noch nicht in Godot. Bitte nach dem Build `TEST=creator` oder den Creator am Handy prüfen.
+
+## Stufe 9: Drei neue Modi
+- **Brawlball** (3 gegen 3): Ball ins gegnerische Tor schießen (Schüsse und Rempeln bewegen ihn). Wer zuerst 2 Tore hat, gewinnt, sonst zählt der Stand nach 3 Minuten. Nach jedem Tor Anstoß.
+- **Kopfgeld** (3 gegen 3): Jeder Abschuss gibt 1 Stern plus das Kopfgeld des Opfers (wächst mit jedem Abschuss, max. 5). Wer zuerst 12 Sterne hat oder nach 3 Minuten vorne liegt, gewinnt.
+- **Zonenkontrolle** (3 gegen 3): Zone in der Mitte; nur wenn ein Team allein drin steht, sammelt es Punkte. 100 Punkte oder bester Stand nach 3 Minuten gewinnt.
+- Bots spielen alle drei Modi. Neuer Test: `TEST=newmodes`; die Modi sind auch in den Karten-/Modus-Tests enthalten.
+- **Nicht getestet**: Es gab keine Godot-Umgebung. Bitte zuerst Brawlball prüfen (Tore, Ball-Physik, Anstoß).
+
+## Stufe 10: Knockout, neue Gadgets, besserer Creator
+- **Knockout** (3 gegen 3): Runden ohne Respawn, wer zuerst 2 Runden gewinnt. Nach 75 s entscheidet das Leben der Überlebenden. Test: `TEST=newmodes`.
+- **5 neue Gadget-Typen** für 10 Brawler (zweites Gadget getauscht): Blitzgewitter/Funkenregen (zufällige Salve), Felsenschutz/Eisenwall (heilen + Schild), Sternenfrost/Frostschatten (Schaden + Verlangsamung), Blutdurst/Wurzelsog (Schaden + Lebensraub), Überdrehen/Nachtrausch (Tempo + volle Munition).
+- **Creator**: Beschreibung unter Effekt, Super, Gadgets und Starpowers; Buttons Links/Rechts drehen und Zufall; neue Optionen: Körper Fass, Augen Müde/Böse, Mund Grinsen/Fangzähne, 4 neue Kopfschmuck-Teile, Panzer auf dem Rücken, Muster Herz/Blitz, neue Zeilen Augenbrauen, Gesicht, Gürtel. Test: `TEST=creator`.
+- **Nicht getestet** (keine Godot-Umgebung). Neue Modelle bitte im Creator durchklicken.
+- **Creator-Vorschau**: Buttons "Angriff zeigen" und "Super zeigen" spielen in der Vorschau eine schematische Animation ab (Geschossform, Anzahl, Streuung, Reichweite; beim Super Strahl/Fächer oder Ring je nach Art). Es ist keine echte Kampfwirkung.
+- **Modelle**: Alle 45 Standard-Brawler hatten schon eigene Modelle. Die 8 schlichtesten (Geode, Tempus, Kronos, Echo, Mica, Nova, Prisma, Rumble) bekamen zusätzliche Details. Ungeprüft, bitte ansehen.
+
+## Stufe 11: Neues Menü-Layout (nach den Konzeptbildern, nicht 1:1)
+- **Hauptmenü**: Seitenspalten (links Shop, Brawler, Creator, Trios; rechts Quests, Profil, Einstellungen), Namensschild mit Pokalen über dem Brawler, unten Modus-Leiste und SPIELEN. Tippen auf die Modus-Leiste öffnet die Modus- und Arena-Auswahl (mit "Fertig"). Die untere Reiter-Leiste ist weg; auf den anderen Seiten gibt es oben links "Zurück". Hinter der Bühne stehen jetzt Tribünen mit Lichtleisten und Bannern.
+- **Brawler**: erst ein Raster mit Karten (5 Spalten, Filter oben). Antippen öffnet die Detailseite: links Name, Rolle, Seltenheit, Trio, Beschreibung und Knöpfe (Auswählen, Ausprob., Favorit, Skins); rechts Gadget- und Starpower-Symbole zum Auswählen mit Beschreibung, darunter die Werte. "Zurück" geht von der Detailseite zum Raster, vom Raster ins Hauptmenü.
+- Kein Feuerwerk und kein Konfetti (wie gewünscht).
+- **Nicht getestet** (keine Godot-Umgebung). Bitte Hauptmenü und Brawler-Seite ansehen; Abstände und Größen sind geschätzt.

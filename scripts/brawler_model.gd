@@ -743,6 +743,10 @@ func _build_mica(c1: Color, c2: Color) -> void:
 	_box(arm_r, Vector3(0.08, 0.1, 1.3), Color(0.3, 0.32, 0.4), Vector3(0, -0.5, -0.55), 0.02)
 	_cyl(arm_r, 0.1, 0.1, 0.4, c2, Vector3(0, -0.4, -0.5), 0.02).rotation_degrees = Vector3(90, 0, 0)
 	_feet(Color(0.25, 0.27, 0.35), Vector3(0.26, 0.22, 0.44), 0.2)
+	_box(rig, Vector3(0.9, 0.08, 0.56), Color(0.45, 0.35, 0.25), Vector3(0, 0.62, 0.02), 0.02)
+	_sph(rig, 0.1, c2, Vector3(0, 0.62, -0.3), 0.8)
+	var sc = _box(rig, Vector3(0.18, 0.5, 0.06), c2, Vector3(0.28, 1.18, 0.42), 0.02)
+	sc.rotation_degrees = Vector3(10, 0, 8)
 
 
 func _build_rumble(c1: Color, c2: Color) -> void:
@@ -761,6 +765,10 @@ func _build_rumble(c1: Color, c2: Color) -> void:
 	_sph(arm_r, 0.34, Color(0.25, 0.1, 0.1), Vector3(0, -0.6, -0.3))
 	_sph(arm_r, 0.06, Color(1, 1, 1), Vector3(0.1, -0.45, -0.58))
 	_feet(Color(0.25, 0.15, 0.1), Vector3(0.4, 0.26, 0.56), 0.3)
+	for kx in [-0.2, 0.0, 0.2]:
+		_cyl(head, 0.0, 0.07, 0.2, c2.lightened(0.2), Vector3(kx, 0.46, 0), 0.01)
+	for gx in [-0.4, 0.0, 0.4]:
+		_box(rig, Vector3(0.18, 0.1, 0.06), c2.darkened(0.2), Vector3(gx, 0.55, -0.62), 0.01)
 
 
 func _build_nori(c1: Color, c2: Color) -> void:
@@ -855,6 +863,10 @@ func _build_tempus(c1: Color, c2: Color) -> void:
 	_cyl(head, 0.0, 0.2, 0.35, c2, Vector3(0, 0.55, 0))
 	arm_l = _fhand(Vector3(-0.7, 1.7, 0), c2)
 	arm_r = _fhand(Vector3(0.7, 1.7, 0), c2)
+	for i in 4:
+		var tan_ = TAU * float(i) / 4.0
+		_glow(rig, _box(rig, Vector3(0.08, 0.2, 0.05), Color(1.0, 0.95, 0.6), Vector3(cos(tan_) * 0.95, 1.02, sin(tan_) * 0.95), 0.0), 0.9)
+	_glow(rig, _cyl(rig, 0.95, 0.95, 0.03, c2.lightened(0.2), Vector3(0, 1.02, 0), 0.0), 0.5)
 
 
 func _build_echo(c1: Color, c2: Color) -> void:
@@ -873,6 +885,9 @@ func _build_echo(c1: Color, c2: Color) -> void:
 		_glow(head, rg, 0.6)
 	arm_l = _fhand(Vector3(-0.62, 1.55, 0), c1.lightened(0.3))
 	arm_r = _fhand(Vector3(0.62, 1.55, 0), c1.lightened(0.3))
+	for i in 3:
+		var er = _cyl(rig, 0.62 + 0.14 * float(i), 0.62 + 0.14 * float(i), 0.025, c2, Vector3(0, 0.55 + 0.35 * float(i), 0), 0.0)
+		_glow(rig, er, 0.5)
 
 
 func _build_kronos(c1: Color, c2: Color) -> void:
@@ -890,6 +905,12 @@ func _build_kronos(c1: Color, c2: Color) -> void:
 	arm_l = _arm(Vector3(-0.7, 1.7, 0), c1, c2, 0.24, 0.55, 0.16)
 	arm_r = _arm(Vector3(0.7, 1.7, 0), c1, c2, 0.24, 0.55, 0.16)
 	_feet(Color(0.25, 0.2, 0.15), Vector3(0.4, 0.22, 0.55), 0.3)
+	for sx in [-1.0, 1.0]:
+		var gr = _cyl(rig, 0.3, 0.3, 0.12, c2, Vector3(sx * 0.66, 1.9, 0), 0.02)
+		gr.rotation_degrees = Vector3(0, 0, 90)
+		_cyl(rig, 0.1, 0.1, 0.16, c1.darkened(0.3), Vector3(sx * 0.66, 1.9, 0), 0.0).rotation_degrees = Vector3(0, 0, 90)
+	_cyl(rig, 0.03, 0.03, 0.7, c2, Vector3(0, 0.55, -0.1), 0.0)
+	_glow(rig, _sph(rig, 0.14, c2, Vector3(0, 0.2, -0.1)), 0.8)
 
 
 func _build_frost(c1: Color, c2: Color) -> void:
@@ -929,6 +950,10 @@ func _build_prisma(c1: Color, c2: Color) -> void:
 		_glow(rig, _sph(rig, 0.18, cols[i], Vector3((float(i) - 1.0) * 0.5, 2.0 - absf(float(i) - 1.0) * 0.2, 0.5)), 1.0)
 	arm_l = _fhand(Vector3(-0.8, 1.7, 0), c2)
 	arm_r = _fhand(Vector3(0.8, 1.7, 0), c2)
+	for i in 3:
+		var tr_ = _cyl(rig, 0.16, 0.16, 0.05, cols[i], Vector3((float(i) - 1.0) * 0.55, 3.0 + 0.1 * float(i % 2), 0.0), 0.0)
+		tr_.mesh.radial_segments = 3
+		_glow(rig, tr_, 0.9)
 
 
 func _build_geode(c1: Color, c2: Color) -> void:
@@ -945,6 +970,12 @@ func _build_geode(c1: Color, c2: Color) -> void:
 	arm_l = _arm(Vector3(-0.85, 1.3, 0), c1, c2, 0.3, 0.55, 0.2)
 	arm_r = _arm(Vector3(0.85, 1.3, 0), c1, c2, 0.3, 0.55, 0.2)
 	_feet(Color(0.3, 0.4, 0.55), Vector3(0.45, 0.25, 0.55), 0.35)
+	for i in 5:
+		var gan = TAU * float(i) / 5.0 + 0.3
+		var sh = _cyl(rig, 0.0, 0.12, 0.45, Color(0.6, 0.95, 1.0), Vector3(cos(gan) * 0.7, 0.35, sin(gan) * 0.6), 0.02)
+		sh.rotation_degrees = Vector3(sin(gan) * 25.0, 0, -cos(gan) * 25.0)
+		_glow(rig, sh, 0.5)
+	_glow(rig, _cyl(rig, 0.82, 0.82, 0.06, c2, Vector3(0, 0.62, 0), 0.0), 0.6)
 
 
 func _build_vesper(c1: Color, c2: Color) -> void:
@@ -1036,6 +1067,10 @@ func _build_nova(c1: Color, c2: Color) -> void:
 	arm_l = _arm(Vector3(-0.62, 1.3, 0), c1, c2, 0.2, 0.5, 0.18)
 	arm_r = _arm(Vector3(0.62, 1.3, 0), c1, c2, 0.2, 0.5, 0.18)
 	_feet(c2.darkened(0.2), Vector3(0.34, 0.24, 0.5), 0.25)
+	_glow(rig, _sph(rig, 0.1, c2, Vector3(0, 1.1, -0.5)), 0.9)
+	_glow(head, _sph(head, 0.07, Color(0.6, 0.85, 1.0), Vector3(0.35, 1.0, 0)), 1.0)
+	for sx in [-1.0, 1.0]:
+		_box(rig, Vector3(0.24, 0.1, 0.5), c2, Vector3(sx * 0.62, 0.95, 0.0), 0.02)
 
 
 func _build_orbit(c1: Color, c2: Color) -> void:
@@ -1417,10 +1452,10 @@ func _extra_anim(delta: float, sf: float) -> void:
 
 # ---------------- Eigene Brawler (Creator) ----------------
 
-const CB_TOP = [1.55, 1.45, 1.42, 1.4, 1.4, 1.42]
-const CB_SHX = [0.58, 0.55, 0.55, 0.8, 0.5, 0.55]
-const CB_SHY = [1.15, 1.2, 1.1, 1.1, 1.15, 1.15]
-const CB_FRONT = [0.48, 0.32, 0.4, 0.42, 0.45, 0.32]
+const CB_TOP = [1.55, 1.45, 1.42, 1.4, 1.4, 1.42, 1.42]
+const CB_SHX = [0.58, 0.55, 0.55, 0.8, 0.5, 0.55, 0.62]
+const CB_SHY = [1.15, 1.2, 1.1, 1.1, 1.15, 1.15, 1.15]
+const CB_FRONT = [0.48, 0.32, 0.4, 0.42, 0.45, 0.32, 0.5]
 
 
 func _build_custom(c1: Color, c2: Color, lk: Dictionary) -> void:
@@ -1430,7 +1465,7 @@ func _build_custom(c1: Color, c2: Color, lk: Dictionary) -> void:
 	var sz = float(lk.get("size", 1.0))
 	var bw = float(lk.get("bodyw", 1.0))
 	var hs = float(lk.get("headsz", 1.0))
-	var body = clampi(int(lk.get("body", 0)), 0, 5)
+	var body = clampi(int(lk.get("body", 0)), 0, 6)
 	var top = float(CB_TOP[body])
 	var front = float(CB_FRONT[body]) * bw
 	var bn = null
@@ -1448,6 +1483,10 @@ func _build_custom(c1: Color, c2: Color, lk: Dictionary) -> void:
 		5:
 			bn = _box(rig, Vector3(0.8, 0.9, 0.6), c1, Vector3(0, 0.92, 0))
 			_box(rig, Vector3(0.5, 0.4, 0.06), c2, Vector3(0, 1.0, -0.31), 0.02)
+		6:
+			bn = _cyl(rig, 0.5, 0.5, 1.0, c1, Vector3(0, 0.92, 0))
+			for by in [0.6, 1.25]:
+				_cyl(rig, 0.53, 0.53, 0.1, c2, Vector3(0, by, 0), 0.02)
 	bn.scale = Vector3(bw, 1.0, bw)
 	# Muster
 	match int(lk.get("mark", 0)):
@@ -1462,6 +1501,16 @@ func _build_custom(c1: Color, c2: Color, lk: Dictionary) -> void:
 			_glow(rig, _box(rig, Vector3(0.16, 0.14, 0.06), gold, Vector3(0, 0.62, -0.4), 0.01), 0.7)
 		4:
 			_glow(rig, _sph(rig, 0.11, c2.lightened(0.3), Vector3(0, 1.1, -front - 0.02), 1.0), 0.9)
+		5:
+			for hx in [-0.09, 0.09]:
+				var hb = _sph(rig, 0.1, Color(1.0, 0.3, 0.4), Vector3(hx * bw, 1.12, -front - 0.01), 0.5)
+				hb.scale = Vector3(1.0, 1.0, 0.4)
+			var hp = _box(rig, Vector3(0.16, 0.16, 0.04), Color(1.0, 0.3, 0.4), Vector3(0, 1.02, -front - 0.01), 0.0)
+			hp.rotation_degrees = Vector3(0, 0, 45)
+		6:
+			var bl = _box(rig, Vector3(0.1, 0.5, 0.04), gold, Vector3(0, 1.0, -front - 0.01), 0.0)
+			bl.rotation_degrees = Vector3(0, 0, 25)
+			_glow(rig, bl, 0.8)
 	# Rücken
 	match int(lk.get("back", 0)):
 		1:
@@ -1481,6 +1530,10 @@ func _build_custom(c1: Color, c2: Color, lk: Dictionary) -> void:
 			for sx in [-1.0, 1.0]:
 				_cyl(rig, 0.12, 0.14, 0.5, dark, Vector3(sx * 0.25, 1.0, 0.42), 0.02)
 				_glow(rig, _sph(rig, 0.1, c2, Vector3(sx * 0.25, 0.7, 0.42)), 1.0)
+		6:
+			var shell = _sph(rig, 0.55, c2.darkened(0.1), Vector3(0, 1.0, 0.45), 0.6)
+			shell.scale = Vector3(1.0 * bw, 1.0, 0.55)
+			_sph(rig, 0.3, c2.lightened(0.2), Vector3(0, 1.0, 0.62), 0.6)
 	# Schal (gehört zu Schultern)
 	if int(lk.get("shoulder", 0)) == 3:
 		_cyl(rig, 0.36 * bw, 0.4 * bw, 0.16, c2, Vector3(0, top - 0.15, 0), 0.02)
@@ -1518,6 +1571,37 @@ func _build_custom(c1: Color, c2: Color, lk: Dictionary) -> void:
 		5:
 			_sph(head, 0.16 * hs, Color(1, 1, 1), Vector3(0, ey + 0.02, zf))
 			_sph(head, 0.09 * hs, dark, Vector3(0, ey + 0.01, zf - 0.1))
+		6:
+			_eyes(head, ey, zf, 0.17 * hs, 0.1 * hs)
+			for sx in [-1.0, 1.0]:
+				_box(head, Vector3(0.24 * hs, 0.09 * hs, 0.06), skin_c, Vector3(sx * 0.17 * hs, ey + 0.06 * hs, zf - 0.07 * hs), 0.0)
+		7:
+			_glow_eyes(head, ey, zf - 0.02, 0.17 * hs, Color(1.0, 0.2, 0.2), 0.12 * hs)
+	# Augenbrauen und Gesicht
+	var by2 = ey + 0.18 * hs
+	match int(lk.get("brow", 0)):
+		1:
+			for sx in [-1.0, 1.0]:
+				_box(head, Vector3(0.26 * hs, 0.08 * hs, 0.05), dark, Vector3(sx * 0.17 * hs, by2, zf - 0.02), 0.0)
+		2:
+			for sx in [-1.0, 1.0]:
+				var brw = _box(head, Vector3(0.26 * hs, 0.07 * hs, 0.05), dark, Vector3(sx * 0.17 * hs, by2, zf - 0.02), 0.0)
+				brw.rotation_degrees = Vector3(0, 0, sx * 22.0)
+		3:
+			_box(head, Vector3(0.7 * hs, 0.05 * hs, 0.05), dark, Vector3(0, by2, zf - 0.02), 0.0)
+	match int(lk.get("cheek", 0)):
+		1:
+			for sx in [-1.0, 1.0]:
+				var ck = _sph(head, 0.07 * hs, Color(1.0, 0.5, 0.55), Vector3(sx * 0.27 * hs, -0.1 * hs, zf + 0.03), 0.5)
+				ck.scale = Vector3(1.0, 0.7, 0.4)
+		2:
+			for sx in [-1.0, 1.0]:
+				for fy in [-0.08, -0.14]:
+					for fo in [0.2, 0.28]:
+						_sph(head, 0.02 * hs, Color(0.55, 0.3, 0.2), Vector3(sx * fo * hs, fy * hs, zf + 0.02))
+		3:
+			var sc = _box(head, Vector3(0.04 * hs, 0.3 * hs, 0.04), Color(0.7, 0.25, 0.3), Vector3(0.2 * hs, 0.0, zf), 0.0)
+			sc.rotation_degrees = Vector3(0, 0, 20)
 	match int(lk.get("mouth", 0)):
 		1:
 			_box(head, Vector3(0.22 * hs, 0.05 * hs, 0.05), dark, Vector3(0, -0.2 * hs, zf), 0.0)
@@ -1527,6 +1611,14 @@ func _build_custom(c1: Color, c2: Color, lk: Dictionary) -> void:
 		3:
 			var beak = _cyl(head, 0.0, 0.14 * hs, 0.3 * hs, c2, Vector3(0, -0.08 * hs, zf - 0.1), 0.02)
 			beak.rotation_degrees = Vector3(-90, 0, 0)
+		4:
+			_box(head, Vector3(0.34 * hs, 0.05 * hs, 0.05), dark, Vector3(0, -0.2 * hs, zf), 0.0)
+			for sx in [-1.0, 1.0]:
+				_box(head, Vector3(0.05 * hs, 0.09 * hs, 0.05), dark, Vector3(sx * 0.19 * hs, -0.17 * hs, zf), 0.0)
+		5:
+			_box(head, Vector3(0.26 * hs, 0.05 * hs, 0.05), dark, Vector3(0, -0.2 * hs, zf), 0.0)
+			for sx in [-1.0, 1.0]:
+				_cyl(head, 0.04 * hs, 0.0, 0.12 * hs, Color(1, 1, 1), Vector3(sx * 0.09 * hs, -0.26 * hs, zf), 0.0)
 	# Kopfschmuck
 	match int(lk.get("hat", 0)):
 		1:
@@ -1563,6 +1655,28 @@ func _build_custom(c1: Color, c2: Color, lk: Dictionary) -> void:
 			_cyl(head, 0.6 * hs, 0.6 * hs, 0.06 * hs, c2.darkened(0.3), Vector3(0, 0.38 * hs, 0), 0.02)
 		10:
 			_glow(head, _cyl(head, 0.3 * hs, 0.3 * hs, 0.05 * hs, gold, Vector3(0, 0.8 * hs, 0), 0.0), 0.9)
+		11:
+			_sph(head, 0.55 * hs, dark, Vector3(0, 0.25 * hs, 0.0), 0.6)
+			_box(head, Vector3(0.9 * hs, 0.08 * hs, 0.5 * hs), dark, Vector3(0, 0.3 * hs, 0.0), 0.02)
+			_box(head, Vector3(0.14 * hs, 0.14 * hs, 0.04), Color(1, 1, 1), Vector3(0, 0.34 * hs, -0.27 * hs), 0.0)
+		12:
+			_cyl(head, 0.28 * hs, 0.28 * hs, 0.5 * hs, dark, Vector3(0, 0.66 * hs, 0), 0.02)
+			_cyl(head, 0.42 * hs, 0.42 * hs, 0.05 * hs, dark, Vector3(0, 0.42 * hs, 0), 0.02)
+			_cyl(head, 0.29 * hs, 0.29 * hs, 0.1 * hs, c2, Vector3(0, 0.5 * hs, 0), 0.0)
+		13:
+			_sph(head, 0.48 * hs, c2, Vector3(0, 0.2 * hs, 0.0), 0.65)
+			_cyl(head, 0.03, 0.03, 0.12 * hs, dark, Vector3(0, 0.55 * hs, 0), 0.0)
+			for pa in [0.0, 90.0]:
+				var pr = _box(head, Vector3(0.7 * hs, 0.03, 0.12 * hs), c1, Vector3(0, 0.62 * hs, 0), 0.0)
+				pr.rotation_degrees = Vector3(0, pa, 0)
+		14:
+			_cyl(head, 0.32 * hs, 0.32 * hs, 0.25 * hs, Color(0.98, 0.98, 1.0), Vector3(0, 0.45 * hs, 0), 0.02)
+			_sph(head, 0.4 * hs, Color(0.98, 0.98, 1.0), Vector3(0, 0.68 * hs, 0), 1.0)
+	# Gürtel
+	if int(lk.get("belt", 0)) > 0:
+		_cyl(rig, 0.45 * bw, 0.47 * bw, 0.1, dark, Vector3(0, 0.74, 0), 0.02)
+		if int(lk.get("belt", 0)) == 2:
+			_glow(rig, _box(rig, Vector3(0.18, 0.14, 0.06), gold, Vector3(0, 0.74, -front), 0.01), 0.7)
 	# Arme und Hände
 	var ax = float(CB_SHX[body]) * bw
 	var ay = float(CB_SHY[body])

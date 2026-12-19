@@ -67,6 +67,26 @@ const MODES = {
 		"name": "Tresorraub", "short": "Tresor", "teams": 2, "color": Color(0.95, 0.35, 0.35),
 		"goal": "Zerstöre den gegnerischen Tresor",
 		"desc": "3 gegen 3. Beschütze deinen Tresor und knacke den der Gegner. Tresore halten viel aus. Nach 3 Minuten gewinnt der Tresor mit mehr Leben."
+	},
+	"ball": {
+		"name": "Brawlball", "short": "Ball", "teams": 2, "color": Color(0.3, 0.85, 0.45),
+		"goal": "Schieße zuerst 2 Tore",
+		"desc": "3 gegen 3. Bring den Ball ins gegnerische Tor: lauf gegen ihn oder triff ihn mit Angriffen. Wer zuerst 2 Tore hat oder nach 3 Minuten vorn liegt, gewinnt. Nach jedem Tor geht es von vorn los."
+	},
+	"bounty": {
+		"name": "Kopfgeld", "short": "Kopfgeld", "teams": 2, "color": Color(1.0, 0.8, 0.2),
+		"goal": "Sammle mehr Sterne als die Gegner",
+		"desc": "3 gegen 3. Jeder Abschuss bringt einen Stern. Wer mehrere Abschüsse am Stück schafft, trägt ein Kopfgeld: Besiegst du ihn, gibt es Extra-Sterne. Wer zuerst 12 Sterne hat oder nach 3 Minuten vorn liegt, gewinnt."
+	},
+	"knock": {
+		"name": "Knockout", "short": "Knockout", "teams": 2, "color": Color(0.9, 0.3, 0.75),
+		"goal": "Gewinne 2 Runden",
+		"desc": "3 gegen 3 in Runden, ohne Respawn. Ist ein ganzes Team besiegt, gewinnt das andere die Runde. Nach 75 Sekunden entscheidet das Leben der Überlebenden. Wer zuerst 2 Runden gewinnt, siegt."
+	},
+	"zone": {
+		"name": "Zonenkontrolle", "short": "Zone", "teams": 2, "color": Color(0.35, 0.75, 1.0),
+		"goal": "Halte die Zone in der Mitte",
+		"desc": "3 gegen 3. Steht nur dein Team in der Zone, sammelst du Punkte. Stehen beide Teams drin, zählt nichts. Wer zuerst 100 Punkte hat oder nach 3 Minuten vorn liegt, gewinnt."
 	}
 }
 
@@ -239,7 +259,7 @@ var BRAWLERS = {
 			"radius": 1.6, "dur": 5.0, "chain_r": 5.0, "dmg_mult": 1.2},
 		"gadgets": [
 			{"key": "sprint", "name": "Funkenlauf", "type": "haste", "dur": 3.0, "f": 0.4, "desc": "Du bist 3 s lang 40% schneller."},
-			{"key": "ring", "name": "Blitzring", "type": "ring", "n": 8, "dmg": 400.0, "desc": "Feuert 8 Geschosse in alle Richtungen (je 400 Schaden)."}],
+			{"key": "storm", "name": "Blitzgewitter", "type": "storm", "n": 14, "dmg": 260.0, "desc": "Feuert 14 Blitze in zufällige Richtungen (je 260 Schaden)."}],
 		"stars": [
 			{"key": "hv", "name": "Hochspannung", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
 			{"key": "akku", "name": "Blitzakku", "eff": "charge", "v": 0.35, "desc": "Dein Super lädt 35% schneller auf."}]
@@ -254,7 +274,7 @@ var BRAWLERS = {
 			"radius": 5.2, "dmg": 2000.0, "stun": 0.35},
 		"gadgets": [
 			{"key": "skin", "name": "Steinhaut", "type": "armorgad", "dur": 3.0, "reduce": 0.5, "desc": "3 s lang 50% weniger Schaden."},
-			{"key": "wave", "name": "Geröllwelle", "type": "push", "radius": 4.0, "desc": "Stößt alle Gegner im Radius 4 weg."}],
+			{"key": "bul", "name": "Felsenschutz", "type": "bulwark", "heal": 900.0, "dur": 2.5, "reduce": 0.4, "desc": "Heilt 900 Leben und schützt 2,5 s mit 40% weniger Schaden."}],
 		"stars": [
 			{"key": "heart", "name": "Felsenherz", "eff": "dr", "v": 0.1, "desc": "Du nimmst dauerhaft 10% weniger Schaden."},
 			{"key": "quake", "name": "Bergbeben", "eff": "gadpow", "v": 0.4, "desc": "Dein Gadget wirkt 40% stärker (Schaden, Heilung, Dauer)."}]
@@ -269,7 +289,7 @@ var BRAWLERS = {
 			"range": 22.0, "speed": 34.0, "psize": 0.7, "dmg": 2300.0},
 		"gadgets": [
 			{"key": "shoot", "name": "Sternschnuppe", "type": "backstep", "dist": 5.5, "desc": "Schleudert dich 5,5 Felder nach hinten."},
-			{"key": "gaze", "name": "Sternenblick", "type": "mark", "radius": 6.0, "dur": 3.0, "desc": "Markiert alle Gegner im Radius 6 für 3 s: sie nehmen 25% mehr Schaden."}],
+			{"key": "chill", "name": "Sternenfrost", "type": "chill", "radius": 5.0, "dur": 2.5, "amount": 0.6, "dmg": 300.0, "desc": "Gegner im Radius 5 verlieren 300 Leben und sind 2,5 s um 60% langsamer."}],
 		"stars": [
 			{"key": "sharp", "name": "Scharfer Blick", "eff": "dmg", "v": 0.1, "desc": "Deine Angriffe machen dauerhaft 10% mehr Schaden."},
 			{"key": "watch", "name": "Nachtwache", "eff": "reload", "v": 0.12, "desc": "Du lädst 12% schneller nach."}]
@@ -284,7 +304,7 @@ var BRAWLERS = {
 			"radius": 3.2, "dur": 4.5, "dps": 900.0, "slow": 0.35},
 		"gadgets": [
 			{"key": "leap", "name": "Dornensprung", "type": "fwddash", "dist": 4.5, "dmg": 700.0, "desc": "Stürmt 4,5 Felder nach vorn und verursacht 700 Schaden."},
-			{"key": "trap", "name": "Dornenfalle", "type": "traps", "n": 3, "dmg": 500.0, "desc": "Legt 3 Fallen um dich: 500 Schaden, kurze Betäubung und Verlangsamung."}],
+			{"key": "sip", "name": "Blutdurst", "type": "siphon", "radius": 3.6, "dmg": 700.0, "leech": 0.7, "desc": "Verletzt Gegner im Radius 3,6 (700) und heilt dich um 70% des Schadens."}],
 		"stars": [
 			{"key": "spike", "name": "Stachelhaut", "eff": "dr", "v": 0.08, "desc": "Du nimmst dauerhaft 8% weniger Schaden."},
 			{"key": "blood", "name": "Blutdorn", "eff": "leech", "v": 0.12, "desc": "Du heilst dich um 12% des verursachten Schadens."}]
@@ -299,7 +319,7 @@ var BRAWLERS = {
 			"n": 9, "angle": 70.0, "range": 9.0, "speed": 21.0, "psize": 0.28, "dmg": 380.0},
 		"gadgets": [
 			{"key": "wave", "name": "Glutwelle", "type": "blast", "radius": 3.4, "dmg": 600.0, "stun": 0.4, "desc": "Schlägt im Radius 3,4 zu: 600 Schaden, Rückstoß und 0,4 s Betäubung."},
-			{"key": "sparks", "name": "Funkenregen", "type": "ring", "n": 10, "dmg": 350.0, "desc": "Feuert 10 Geschosse in alle Richtungen (je 350 Schaden)."}],
+			{"key": "od", "name": "Überdrehen", "type": "overdrive", "dur": 4.0, "f": 0.3, "desc": "4 s lang 30% schneller und sofort volle Munition."}],
 		"stars": [
 			{"key": "hot", "name": "Heißer Kopf", "eff": "lowhp", "v": 0.2, "desc": "Unter 50% Leben machst du 20% mehr Schaden."},
 			{"key": "fuel", "name": "Zündstoff", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."}]
@@ -314,7 +334,7 @@ var BRAWLERS = {
 			"range": 7.5, "speed": 20.0, "width": 2.6, "dmg": 1200.0, "stun": 0.5},
 		"gadgets": [
 			{"key": "plate", "name": "Panzerplatte", "type": "armorgad", "dur": 3.5, "reduce": 0.6, "desc": "3,5 s lang 60% weniger Schaden."},
-			{"key": "stomp", "name": "Stampfer", "type": "blast", "radius": 3.2, "dmg": 700.0, "stun": 0.5, "desc": "Schlägt im Radius 3,2 zu: 700 Schaden, Rückstoß und 0,5 s Betäubung."}],
+			{"key": "bul", "name": "Eisenwall", "type": "bulwark", "heal": 700.0, "dur": 3.0, "reduce": 0.5, "desc": "Heilt 700 Leben und schützt 3 s mit 50% weniger Schaden."}],
 		"stars": [
 			{"key": "iron", "name": "Eisenfleisch", "eff": "dr", "v": 0.12, "desc": "Du nimmst dauerhaft 12% weniger Schaden."},
 			{"key": "rush", "name": "Rausch", "eff": "killheal", "v": 0.25, "desc": "Besiegst du einen Gegner, heilst du 25% deines Lebens."}]
@@ -329,7 +349,7 @@ var BRAWLERS = {
 			"range": 9.0, "radius": 1.8, "dmg": 1300.0, "cloak": 2.5},
 		"gadgets": [
 			{"key": "step", "name": "Schattenschritt", "type": "cloak", "dur": 2.5, "desc": "Du bist 2,5 s unsichtbar. Dein nächster Angriff enttarnt dich."},
-			{"key": "smoke", "name": "Rauchflucht", "type": "backstep", "dist": 6.0, "desc": "Schleudert dich 6 Felder nach hinten."}],
+			{"key": "chill", "name": "Frostschatten", "type": "chill", "radius": 4.5, "dur": 2.0, "amount": 0.5, "dmg": 250.0, "desc": "Gegner im Radius 4,5 verlieren 250 Leben und sind 2 s um 50% langsamer."}],
 		"stars": [
 			{"key": "night", "name": "Nachtjäger", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
 			{"key": "fingers", "name": "Flinke Finger", "eff": "reload", "v": 0.15, "desc": "Du lädst 15% schneller nach."}]
@@ -344,7 +364,7 @@ var BRAWLERS = {
 			"radius": 5.0, "heal": 2600.0},
 		"gadgets": [
 			{"key": "bandage", "name": "Moosverband", "type": "hot", "heal": 1800.0, "desc": "Heilt dich 3 s lang um insgesamt 1800."},
-			{"key": "spore", "name": "Sporenpuls", "type": "healpulse", "radius": 4.0, "heal": 1200.0, "desc": "Heilt dich und Verbündete im Radius 4 um je 1200."}],
+			{"key": "sip", "name": "Wurzelsog", "type": "siphon", "radius": 4.0, "dmg": 500.0, "leech": 1.0, "desc": "Verletzt Gegner im Radius 4 (500) und heilt dich um den ganzen Schaden."}],
 		"stars": [
 			{"key": "thumb", "name": "Grüner Daumen", "eff": "gadpow", "v": 0.4, "desc": "Dein Gadget wirkt 40% stärker (Schaden, Heilung, Dauer)."},
 			{"key": "root", "name": "Wurzelkraft", "eff": "dr", "v": 0.1, "desc": "Du nimmst dauerhaft 10% weniger Schaden."}]
@@ -359,7 +379,7 @@ var BRAWLERS = {
 			"range": 9.0, "speed": 26.0, "width": 3.0, "dmg": 1700.0, "stun": 0.5},
 		"gadgets": [
 			{"key": "surge", "name": "Wasserschub", "type": "fwddash", "dist": 5.0, "dmg": 600.0, "desc": "Stürmt 5 Felder nach vorn und verursacht 600 Schaden."},
-			{"key": "scales", "name": "Schuppenpanzer", "type": "armorgad", "dur": 3.0, "reduce": 0.45, "desc": "3 s lang 45% weniger Schaden."}],
+			{"key": "storm", "name": "Funkenregen", "type": "storm", "n": 12, "dmg": 300.0, "desc": "Feuert 12 Geschosse in zufällige Richtungen (je 300 Schaden)."}],
 		"stars": [
 			{"key": "slick", "name": "Glatte Haut", "eff": "speed", "v": 0.08, "desc": "Du bist dauerhaft 8% schneller."},
 			{"key": "greed", "name": "Beutegier", "eff": "killheal", "v": 0.25, "desc": "Besiegst du einen Gegner, heilst du 25% deines Lebens."}]
@@ -374,7 +394,7 @@ var BRAWLERS = {
 			"range": 12.0, "radius": 3.2, "delay": 0.7, "dmg": 3300.0},
 		"gadgets": [
 			{"key": "dust", "name": "Sternenstaub", "type": "pool", "radius": 2.4, "slow": 0.45, "life": 4.0, "desc": "Legt 4 s lang eine Pfütze (Radius 2,4), die Gegner um 45% verlangsamt."},
-			{"key": "comet", "name": "Kometensprung", "type": "backstep", "dist": 5.5, "desc": "Schleudert dich 5,5 Felder nach hinten."}],
+			{"key": "od", "name": "Nachtrausch", "type": "overdrive", "dur": 3.5, "f": 0.35, "desc": "3,5 s lang 35% schneller und sofort volle Munition."}],
 		"stars": [
 			{"key": "light", "name": "Sternenlicht", "eff": "charge", "v": 0.35, "desc": "Dein Super lädt 35% schneller auf."},
 			{"key": "glass", "name": "Glasauge", "eff": "dmg", "v": 0.1, "desc": "Deine Angriffe machen dauerhaft 10% mehr Schaden."}]

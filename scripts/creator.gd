@@ -65,20 +65,23 @@ const SWATCHES = [
 
 # Aussehen: k = Schlüssel, o = Optionen
 const LOOK = [
-	{"k": "body", "n": "Körper", "o": ["Rund", "Eckig", "Kapsel", "Breit", "Birne", "Roboter"]},
+	{"k": "body", "n": "Körper", "o": ["Rund", "Eckig", "Kapsel", "Breit", "Birne", "Roboter", "Fass"]},
 	{"k": "head", "n": "Kopf", "o": ["Kugel", "Würfel", "Zylinder", "Ei", "Spitz"]},
-	{"k": "eyes", "n": "Augen", "o": ["Normal", "Groß", "Punkte", "Leuchtend", "Visier", "Zyklop"]},
-	{"k": "mouth", "n": "Mund", "o": ["Keiner", "Lächeln", "Zähne", "Schnabel"]},
-	{"k": "hat", "n": "Kopfschmuck", "o": ["Keiner", "Kappe", "Hörner", "Krone", "Katzenohren", "Hasenohren", "Antenne", "Helm", "Irokese", "Hexenhut", "Heiligenschein"]},
-	{"k": "back", "n": "Rücken", "o": ["Keiner", "Umhang", "Rucksack", "Flügel", "Schwanz", "Düsen"]},
+	{"k": "eyes", "n": "Augen", "o": ["Normal", "Groß", "Punkte", "Leuchtend", "Visier", "Zyklop", "Müde", "Böse"]},
+	{"k": "mouth", "n": "Mund", "o": ["Keiner", "Lächeln", "Zähne", "Schnabel", "Grinsen", "Fangzähne"]},
+	{"k": "hat", "n": "Kopfschmuck", "o": ["Keiner", "Kappe", "Hörner", "Krone", "Katzenohren", "Hasenohren", "Antenne", "Helm", "Irokese", "Hexenhut", "Heiligenschein", "Piratenhut", "Zylinder", "Propeller", "Kochmütze"]},
+	{"k": "back", "n": "Rücken", "o": ["Keiner", "Umhang", "Rucksack", "Flügel", "Schwanz", "Düsen", "Panzer"]},
 	{"k": "shoulder", "n": "Schultern", "o": ["Keine", "Stacheln", "Polster", "Schal"]},
 	{"k": "arms", "n": "Arme", "o": ["Normal", "Dick", "Dünn"]},
 	{"k": "hands", "n": "Hände", "o": ["Rund", "Fäuste", "Klauen"]},
 	{"k": "feet", "n": "Füße", "o": ["Stiefel", "Schuhe", "Klobig"]},
-	{"k": "mark", "n": "Muster", "o": ["Keins", "Bauchfleck", "Streifen", "Gürtel", "Sternemblem"]},
-	{"k": "glow", "n": "Leuchtring", "o": ["Aus", "An"]}
+	{"k": "mark", "n": "Muster", "o": ["Keins", "Bauchfleck", "Streifen", "Gürtel", "Sternemblem", "Herz", "Blitz"]},
+	{"k": "glow", "n": "Leuchtring", "o": ["Aus", "An"]},
+	{"k": "brow", "n": "Augenbrauen", "o": ["Keine", "Buschig", "Wütend", "Streng"]},
+	{"k": "cheek", "n": "Gesicht", "o": ["Schlicht", "Rosa Wangen", "Sommersprossen", "Narbe"]},
+	{"k": "belt", "n": "Gürtel", "o": ["Keiner", "Einfach", "Mit Schnalle"]}
 ]
-const LOOK_KEYS = ["body", "head", "eyes", "mouth", "hat", "back", "shoulder", "arms", "hands", "feet", "mark", "glow",
+const LOOK_KEYS = ["body", "head", "eyes", "mouth", "hat", "back", "shoulder", "arms", "hands", "feet", "mark", "glow", "brow", "cheek", "belt",
 	"size", "bodyw", "headsz", "c_main", "c_acc", "c_head"]
 
 static var customs: Dictionary = {}
@@ -93,7 +96,7 @@ static func default_draft() -> Dictionary:
 		"shape": 0, "fx": 0, "sup_from": 0, "sup_scale": 1.0, "g1": 0, "g2": 1, "s1": 0, "s2": 1,
 		"c_main": 7, "c_acc": 19, "c_head": 17, "c_proj": 6,
 		"body": 0, "head": 0, "eyes": 0, "mouth": 1, "hat": 0, "back": 0, "shoulder": 0, "arms": 0, "hands": 0, "feet": 0,
-		"mark": 0, "glow": 0, "size": 1.0, "bodyw": 1.0, "headsz": 1.0}
+		"mark": 0, "glow": 0, "brow": 0, "cheek": 0, "belt": 0, "size": 1.0, "bodyw": 1.0, "headsz": 1.0}
 
 
 # Fehlende Werte ergänzen, Werte in gültige Grenzen bringen
@@ -143,6 +146,41 @@ static func _ensure_pools() -> void:
 		for j in sl.size():
 			if sl[j].has("eff"):
 				_spool.append({"id": id, "i": j, "label": "%s (%s)" % [sl[j]["name"], bd["name"]]})
+
+
+const FX_DESC = ["Normale Schüsse ohne Zusatzwirkung.", "Treffer stoßen Gegner zurück.", "Treffer verlangsamen Gegner kurz.",
+	"Treffer betäuben Gegner kurz.", "Treffer vergiften: Schaden über 3 Sekunden.", "Treffer markieren: Gegner nehmen mehr Schaden.",
+	"Geschosse lenken sich auf Gegner in der Nähe.", "Treffer zerspringen in Splitter.", "Du heilst dich mit einem Teil des Schadens.",
+	"Treffer frieren Gegner ein und machen sie langsamer.", "Treffer ziehen Gegner zu dir heran.", "Treffer springen auf einen zweiten Gegner über.",
+	"Treffer decken Gegner in Büschen auf.", "Auf kurze Distanz stärker, auf große schwächer.", "Auf große Distanz stärker, auf kurze schwächer."]
+
+
+static func gadget_desc(idx: int) -> String:
+	var g = _gadget(idx)
+	return "%s: %s" % [g["name"], g.get("desc", "")]
+
+
+static func star_desc(idx: int) -> String:
+	var s = _star(idx)
+	return "%s: %s" % [s["name"], s.get("desc", "")]
+
+
+static func super_desc(idx: int) -> String:
+	var bids = base_ids()
+	var sp = Game.BRAWLERS[bids[clampi(idx, 0, bids.size() - 1)]]["sup"]
+	return "%s: %s" % [sp["name"], sp.get("desc", "")]
+
+
+# Zufälliges Aussehen (nur Optik, keine Werte)
+static func randomize_look(d: Dictionary) -> void:
+	for l in LOOK:
+		d[l["k"]] = randi() % l["o"].size()
+	for ck in ["c_main", "c_acc", "c_head"]:
+		d[ck] = randi() % SWATCHES.size()
+	d["glow"] = randi() % 2
+	d["size"] = snappedf(randf_range(0.9, 1.15), 0.05)
+	d["bodyw"] = snappedf(randf_range(0.9, 1.25), 0.05)
+	d["headsz"] = snappedf(randf_range(0.9, 1.2), 0.05)
 
 
 static func gadget_labels() -> Array:
@@ -250,7 +288,7 @@ static func build_entry(src: Dictionary, cid: String) -> Dictionary:
 		"sup": sp, "gadgets": gl, "stars": sl, "custom": true, "role_type": role,
 		"look": {"body": int(d["body"]), "head": int(d["head"]), "eyes": int(d["eyes"]), "mouth": int(d["mouth"]),
 			"hat": int(d["hat"]), "back": int(d["back"]), "shoulder": int(d["shoulder"]), "arms": int(d["arms"]),
-			"hands": int(d["hands"]), "feet": int(d["feet"]), "mark": int(d["mark"]), "glow": int(d["glow"]),
+			"hands": int(d["hands"]), "feet": int(d["feet"]), "mark": int(d["mark"]), "glow": int(d["glow"]), "brow": int(d["brow"]), "cheek": int(d["cheek"]), "belt": int(d["belt"]),
 			"size": float(d["size"]), "bodyw": float(d["bodyw"]), "headsz": float(d["headsz"]),
 			"head_col": SWATCHES[int(d["c_head"])]}
 	}

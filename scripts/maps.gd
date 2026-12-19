@@ -197,7 +197,7 @@ static func validate(id: String, mode: String) -> Array:
 	if kind == "solo":
 		spawns = spawn_ring()
 	else:
-		var x = 20.5 if mode == "gems" else 16.5
+		var x = 20.5 if (mode == "gems" or mode == "bounty" or mode == "zone") else 16.5
 		for t in 2:
 			for k in 3:
 				spawns.append(Vector3(-x if t == 0 else x, 0, (float(k) - 1.0) * 6.0))

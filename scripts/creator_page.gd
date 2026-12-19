@@ -8,6 +8,10 @@ signal saved(id)
 signal deleted(id)
 signal train_requested(id)
 signal message(text)
+signal rotate_preview(amount)
+signal demo_requested(kind)
+
+var desc_labels: Dictionary = {}
 
 var d: Dictionary = {}
 var labels: Dictionary = {}
@@ -113,6 +117,14 @@ func _choice(text: String, key: String, options: Array, jump: int = 0) -> void:
 		h.add_child(_small("»", _step.bind(key, jump)))
 
 
+func _desc(key: String) -> void:
+	var l = Style.label("", 14, Color(0.7, 0.95, 0.8), 3)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(520, 0)
+	desc_labels[key] = l
+	rows.add_child(l)
+
+
 func _step(key: String, delta: int) -> void:
 	if key == "role_i":
 		var ri = Creator.ROLES.find(String(d["role"]))
@@ -171,18 +183,24 @@ func _build_rows() -> void:
 	for f in Creator.FX:
 		fxn.append(String(f["n"]))
 	_choice("Effekt", "fx", fxn, 5)
+	_desc("fx")
 	_choice("Durchschlagend", "pierce", ["Nein", "Ja"])
 	_header("Super")
 	_choice("Super wie bei", "sup_from", Creator.base_names(), 5)
+	_desc("sup_from")
 	for s in Creator.STATS:
 		if String(s["k"]) == "sup_scale":
 			_num(s)
 	_header("Gadgets")
 	_choice("Gadget 1", "g1", gadget_opts, 10)
+	_desc("g1")
 	_choice("Gadget 2", "g2", gadget_opts, 10)
+	_desc("g2")
 	_header("Starpowers")
 	_choice("Starpower 1", "s1", star_opts, 10)
+	_desc("s1")
 	_choice("Starpower 2", "s2", star_opts, 10)
+	_desc("s2")
 	_header("Farben")
 	_choice("Hauptfarbe", "c_main", Creator.SWATCH_NAMES, 5)
 	_choice("Zweitfarbe", "c_acc", Creator.SWATCH_NAMES, 5)
@@ -199,6 +217,30 @@ func _build_rows() -> void:
 
 func _build_right(rv: VBoxContainer) -> void:
 	rv.add_child(Style.label("Dein Brawler", 26, Color(1.0, 0.85, 0.2), 6))
+	var vh = Style.label("Vorschau: in der Mitte ziehen oder drehen", 14, Color(0.7, 0.85, 1.0), 3)
+	rv.add_child(vh)
+	var rot = HBoxContainer.new()
+	rot.add_theme_constant_override("separation", 6)
+	var rl = Style.button("Links drehen", Color(0.3, 0.35, 0.75), 16, Vector2(110, 40))
+	rl.pressed.connect(func(): rotate_preview.emit(-0.8))
+	rot.add_child(rl)
+	var rr = Style.button("Rechts drehen", Color(0.3, 0.35, 0.75), 16, Vector2(110, 40))
+	rr.pressed.connect(func(): rotate_preview.emit(0.8))
+	rot.add_child(rr)
+	var rz = Style.button("Zufall", Color(0.75, 0.45, 0.2), 16, Vector2(110, 40))
+	rz.pressed.connect(_on_random)
+	rot.add_child(rz)
+	rv.add_child(rot)
+	var dm = HBoxContainer.new()
+	dm.add_theme_constant_override("separation", 6)
+	var da = Style.button("Angriff zeigen", Color(0.85, 0.5, 0.15), 17, Vector2(170, 44))
+	da.pressed.connect(func(): demo_requested.emit("atk"))
+	dm.add_child(da)
+	var ds = Style.button("Super zeigen", Color(0.8, 0.3, 0.7), 17, Vector2(170, 44))
+	ds.pressed.connect(func(): demo_requested.emit("sup"))
+	dm.add_child(ds)
+	rv.add_child(dm)
+	rv.add_child(_note("Schematische Vorschau: Form, Zahl, Streuung und Reichweite des Angriffs; beim Super die Art der Wirkung."))
 	summary_label = Style.label("", 15, Color(0.9, 0.93, 1.0), 4)
 	summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary_label.custom_minimum_size = Vector2(350, 0)
@@ -257,6 +299,19 @@ func _changed(key: String) -> void:
 	_refresh()
 	if Creator.LOOK_KEYS.has(key):
 		preview_changed.emit()
+
+
+func _note(text: String) -> Label:
+	var l = Style.label(text, 13, Color(0.7, 0.8, 1.0), 3)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(350, 0)
+	return l
+
+
+func _on_random() -> void:
+	Creator.randomize_look(d)
+	_refresh()
+	preview_changed.emit()
 
 
 func _on_new() -> void:
@@ -334,6 +389,17 @@ func _refresh() -> void:
 		elif opts.has(k):
 			var o: Array = opts[k]
 			l.text = String(o[clampi(int(d[k]), 0, o.size() - 1)])
+	for dk in desc_labels:
+		var dl: Label = desc_labels[dk]
+		match String(dk):
+			"fx":
+				dl.text = Creator.FX_DESC[clampi(int(d["fx"]), 0, Creator.FX_DESC.size() - 1)]
+			"sup_from":
+				dl.text = Creator.super_desc(int(d["sup_from"]))
+			"g1", "g2":
+				dl.text = Creator.gadget_desc(int(d[String(dk)]))
+			"s1", "s2":
+				dl.text = Creator.star_desc(int(d[String(dk)]))
 	_refresh_info()
 	_rebuild_list()
 

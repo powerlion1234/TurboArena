@@ -30,6 +30,7 @@ var spin_rate = 0.0
 var ts = 1.0
 var fx = {}
 var finished = false
+var ball_done = false
 
 
 func cur_psize() -> float:
@@ -534,6 +535,12 @@ func _physics_process(delta: float) -> void:
 			if trail_acc >= 1.4:
 				trail_acc = 0.0
 				arena.add_zone("trail", owner_f, Vector3(position.x, 0, position.z), 1.5, 3.2, {})
+		if arena.ball != null and not ball_done and arena.ball_hit_by(position, dir, speed):
+			ball_done = true
+			if not pierce:
+				arena.impact_fx(position, shape, col, dir)
+				_finish()
+				return
 		var b = arena.block_at(position)
 		if b != null:
 			arena.hit_block(b, dmg, owner_f)

@@ -85,7 +85,7 @@ func _build_ui() -> void:
 	vb.add_theme_constant_override("separation", 14)
 	hb.add_child(vb)
 
-	var team_mode = String(res.get("mode", "solo")) in ["gems", "heist"]
+	var team_mode = int(Game.MODES.get(String(res.get("mode", "solo")), {}).get("teams", 6)) == 2
 	var head = "SIEG!" if win else "Platz %d" % place
 	if bool(res.get("draw", false)):
 		head = "Unentschieden"

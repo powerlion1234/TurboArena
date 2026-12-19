@@ -80,7 +80,7 @@ func _think() -> void:
 		var dist = e.global_position.distance_to(f.global_position)
 		if dist > 17.0 or not arena.can_see(f, e):
 			continue
-		var score = dist - float(e.gems) * 1.5
+		var score = dist - float(e.gems) * 1.5 - float(e.bounty) * 1.5
 		if arena.team_mode():
 			score -= (1.0 - e.hp / e.max_hp) * 3.0
 			for al in arena.fighters:
@@ -97,6 +97,34 @@ func _think() -> void:
 	_try_super()
 
 
+func _pick_goal_ball(pos: Vector3) -> void:
+	if arena.ball == null:
+		return
+	if target != null and not low_hp and target.global_position.distance_to(pos) < float(f.data["range"]) * 0.7:
+		return
+	var bp = arena.ball.position
+	bp.y = 0.0
+	var side = -1.0 if f.team == 0 else 1.0
+	var own_goal = Vector3(side * (arena.half - 1.5), 0, 0)
+	var foe_goal = -own_goal
+	if low_hp:
+		goal = Vector3(f.get_meta("spawn"))
+		return
+	var to_goal = (foe_goal - bp)
+	to_goal.y = 0.0
+	to_goal = to_goal.normalized()
+	if f.hrole == "def" and (bp.x * side) < 0.0:
+		# Ball in der Gegnerhälfte: zwischen Ball und eigenem Tor bleiben
+		goal = Vector3((own_goal.x + bp.x) * 0.5, 0, bp.z * 0.5)
+		return
+	var rel = pos - bp
+	rel.y = 0.0
+	if rel.dot(to_goal) > -0.5:
+		goal = bp - to_goal * 2.2
+	else:
+		goal = bp + to_goal * 4.0
+
+
 func _pick_goal() -> void:
 	crate_t = null
 	safe_goal = false
@@ -106,6 +134,35 @@ func _pick_goal() -> void:
 		return
 	var role = String(f.data["ai"])
 	match arena.mode:
+		"ball":
+			_pick_goal_ball(pos)
+			return
+		"bounty", "knock":
+			if target != null and not low_hp:
+				return
+			if low_hp:
+				goal = Vector3(f.get_meta("spawn"))
+				return
+			var prey = null
+			var bd = 9999.0
+			for e in arena.fighters:
+				if not f.is_enemy(e) or not e.alive:
+					continue
+				var sc = e.global_position.distance_to(pos) - float(e.bounty) * 3.0
+				if sc < bd:
+					bd = sc
+					prey = e
+			if prey != null:
+				goal = prey.global_position
+			return
+		"zone":
+			if target != null and not low_hp and target.global_position.distance_to(pos) < float(f.data["range"]):
+				return
+			if low_hp:
+				goal = Vector3(f.get_meta("spawn"))
+			elif goal.length() > 3.5 or randf() < 0.1:
+				goal = Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5))
+			return
 		"gems":
 			if target != null and not low_hp:
 				return

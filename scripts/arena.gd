@@ -10,6 +10,12 @@ const SAFE_MULT = 0.6
 const GEM_GOAL = 10
 const GEM_COUNTDOWN = 15.0
 const TEAM_TIME = 180.0
+const BALL_GOALS = 2
+const KNOCK_WIN = 2
+const KNOCK_ROUND_T = 75.0
+const BOUNTY_GOAL = 12
+const ZONE_GOAL = 100.0
+const ZONE_R = 4.5
 const CAM_H = 23.5
 const CAM_PITCH = 68.0
 const CAM_LOOK = 2.4
@@ -55,6 +61,15 @@ var rng = RandomNumberGenerator.new()
 var anim_t = 0.0
 var gem_t = 2.0
 var countdown_team = -1
+var ball = null
+var ball_vel = Vector3.ZERO
+var ball_spin = null
+var mode_score = [0.0, 0.0]
+var kick_t = 0.0
+var knock_next = 0.0
+var round_t = 0.0
+var zone_owner = -2
+var zone_discs = []
 var countdown = 0.0
 
 # Zielzustand (Touch kommt vom HUD, Maus/Tastatur von hier)
@@ -103,6 +118,10 @@ func _ready() -> void:
 	if mode == "gems":
 		for i in 4:
 			spawn_gem(Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0)))
+	elif mode == "ball":
+		_setup_ball()
+	elif mode == "zone":
+		_setup_zone()
 
 
 func team_mode() -> bool:
@@ -110,7 +129,7 @@ func team_mode() -> bool:
 
 
 func respawn_mode() -> bool:
-	return mode == "gems" or mode == "heist"
+	return mode == "gems" or mode == "heist" or mode == "ball" or mode == "bounty" or mode == "zone"
 
 
 func time_limit() -> float:
@@ -186,9 +205,17 @@ func _build_obstacles() -> void:
 			_team_spawns(20.5)
 			avoid_pts = spawn_points.duplicate()
 			avoid_pts.append(Vector3.ZERO)
-		"heist":
+		"heist", "knock":
 			_team_spawns(16.5)
 			avoid_pts = spawn_points.duplicate()
+		"ball":
+			_team_spawns(16.5)
+			avoid_pts = spawn_points.duplicate()
+			avoid_pts.append(Vector3.ZERO)
+		"bounty", "zone":
+			_team_spawns(20.5)
+			avoid_pts = spawn_points.duplicate()
+			avoid_pts.append(Vector3.ZERO)
 	_build_border()
 	if mode == "heist":
 		for t in 2:
@@ -251,14 +278,20 @@ func _rock_color() -> Color:
 
 func _build_layout() -> void:
 	for r in map_layout["r"]:
+		if _in_goal_zone(float(r[0]), float(r[1]), float(r[2]), float(r[3])):
+			continue
 		var h = 1.4
 		_add_block(Vector3(float(r[0]), 0, float(r[1])), Vector3(float(r[2]), h, float(r[3])), _rock_color(), "rock")
 	for c in map_layout["c"]:
+		if _in_goal_zone(float(c[0]), float(c[1]), 3.0, 3.0):
+			continue
 		var offs = [Vector3(0, 0, 0), Vector3(1.4, 0, 0), Vector3(0, 0, 1.4), Vector3(1.4, 0, 1.4)]
 		var base = Vector3(float(c[0]), 0, float(c[1]))
 		for i in int(c[2]):
 			_add_block(base + offs[i], Vector3(1.3, 1.3, 1.3), Color(theme["crate"]), "crate", 2600.0)
 	for b in map_layout["b"]:
+		if _in_goal_zone(float(b[0]), float(b[1]), 2.0, 2.0):
+			continue
 		_add_bush(Vector3(float(b[0]), 0, float(b[1])))
 	var dr = RandomNumberGenerator.new()
 	dr.seed = hash(theme_id) + 7
@@ -340,7 +373,7 @@ func _team_layout() -> Array:
 	match mode:
 		"duo":
 			return [0, 0, 1, 1, 2, 2]
-		"gems", "heist":
+		"gems", "heist", "ball", "bounty", "zone", "knock":
 			return [0, 0, 0, 1, 1, 1]
 	return [0, 1, 2, 3, 4, 5]
 
@@ -1197,8 +1230,9 @@ func on_fighter_died(f, killer) -> void:
 	burst(f.global_position + Vector3(0, 1.0, 0), f.data["color"], 14, 6.0)
 	if not respawn_mode():
 		elim_order.append(f)
-		for i in team_cube_drop(f):
-			spawn_cube(f.global_position)
+		if mode != "knock":
+			for i in team_cube_drop(f):
+				spawn_cube(f.global_position)
 	if f.gems > 0:
 		for i in f.gems:
 			spawn_gem(f.global_position + Vector3(rng.randf_range(-1.5, 1.5), 0, rng.randf_range(-1.5, 1.5)))
@@ -1206,10 +1240,18 @@ func on_fighter_died(f, killer) -> void:
 	if killer != null and killer != f:
 		hud.add_feed("%s besiegt %s" % [killer.display_name, f.display_name], Color(1, 1, 1))
 		killer.kills += 1
+		if mode == "bounty" and killer.team != f.team and end_timer < 0.0:
+			var reward = 1 + f.bounty
+			mode_score[killer.team] += float(reward)
+			killer.bounty = mini(killer.bounty + 1, 5)
+			floating_text(killer.global_position + Vector3(0, 2.8, 0), "+%d Sterne" % reward if reward > 1 else "+1 Stern", Color(1.0, 0.85, 0.2))
+			if mode_score[killer.team] >= float(BOUNTY_GOAL):
+				_end_team_match(killer.team, "KOPFGELD KASSIERT!")
 	else:
 		hud.add_feed("%s hat das Gas erwischt" % f.display_name, Color(0.6, 1.0, 0.4))
+	f.bounty = 0
 	if respawn_mode():
-		respawns.append({"f": f, "t": 4.0 if mode == "gems" else 5.0})
+		respawns.append({"f": f, "t": 4.0 if mode == "gems" else (3.0 if mode == "ball" else 5.0)})
 		if f == player:
 			Sfx.play("lose")
 			hud.show_banner("BESIEGT")
@@ -1559,6 +1601,168 @@ func _update_gems(delta: float) -> void:
 				_end_team_match(countdown_team, "JUWELEN GESICHERT!")
 
 
+# ---------------- Neue Modi: Brawlball, Kopfgeld, Zonenkontrolle ----------------
+
+func _in_goal_zone(x: float, z: float, w: float, h: float) -> bool:
+	return mode == "ball" and absf(x) + w * 0.5 > 17.0 and absf(z) - h * 0.5 < 7.5
+
+
+func _setup_ball() -> void:
+	for t in 2:
+		var sx = -(half - 1.3) if t == 0 else (half - 1.3)
+		var col = Color(0.3, 0.55, 0.95) if t == 0 else Color(0.95, 0.35, 0.3)
+		var pad = Style.box(Vector3(2.6, 0.05, 9.2), col, 0.0)
+		pad.position = Vector3(sx, 0.03, 0)
+		add_child(pad)
+		for pz in [-4.7, 4.7]:
+			var post = Style.box(Vector3(0.4, 2.2, 0.4), Color(0.95, 0.95, 1.0), 0.04)
+			post.position = Vector3(sx, 1.1, pz)
+			add_child(post)
+	var mid = Style.cylinder(0.12, 0.12, 0.04, Color(1, 1, 1), 0.0)
+	mid.scale = Vector3(1.0, 1.0, 1.0)
+	mid.position = Vector3(0, 0.03, 0)
+	add_child(mid)
+	ball = Node3D.new()
+	ball.position = Vector3(0, 0.8, 0)
+	ball_spin = Node3D.new()
+	ball.add_child(ball_spin)
+	ball_spin.add_child(Style.sphere(0.75, Color(0.97, 0.97, 1.0), 1.0, 0.05))
+	for i in 6:
+		var dirs = [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, -1, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]
+		var patch = Style.sphere(0.26, Color(0.12, 0.12, 0.18), 1.0, 0.0)
+		patch.position = dirs[i] * 0.62
+		ball_spin.add_child(patch)
+	var sh = Style.blob_shadow(0.8, 0.3)
+	sh.position = Vector3(0, -0.76, 0)
+	ball.add_child(sh)
+	add_child(ball)
+
+
+func _update_ball(delta: float) -> void:
+	if ball == null or kick_t > 0.0:
+		return
+	var prev = ball.position
+	for f in fighters:
+		if not f.alive:
+			continue
+		var d = ball.position - f.global_position
+		d.y = 0.0
+		var dist = d.length()
+		if dist < 1.5:
+			var n = Vector3(f.face_dir.x, 0, f.face_dir.z).normalized()
+			if dist > 0.05:
+				n = d.normalized()
+			var closing = Vector3(f.velocity.x, 0, f.velocity.z).dot(n)
+			var want = maxf(closing * 1.5, 2.5)
+			var cur = ball_vel.dot(n)
+			if cur < want:
+				ball_vel += n * (want - cur)
+			ball.position = Vector3(f.global_position.x + n.x * 1.5, ball.position.y, f.global_position.z + n.z * 1.5)
+	if block_at(Vector3(ball.position.x, 0, ball.position.z)) != null:
+		ball.position = prev
+	ball_vel.y = 0.0
+	if ball_vel.length() > 20.0:
+		ball_vel = ball_vel.normalized() * 20.0
+	var nx = ball.position.x + ball_vel.x * delta
+	if block_at(Vector3(nx + signf(ball_vel.x) * 0.6, 0, ball.position.z)) != null:
+		ball_vel.x = -ball_vel.x * 0.6
+		nx = ball.position.x
+	var nz = ball.position.z + ball_vel.z * delta
+	if block_at(Vector3(nx, 0, nz + signf(ball_vel.z) * 0.6)) != null:
+		ball_vel.z = -ball_vel.z * 0.6
+		nz = ball.position.z
+	ball.position = Vector3(nx, 0.8, nz)
+	ball_vel *= pow(0.35, delta)
+	if ball_vel.length() < 0.2:
+		ball_vel = Vector3.ZERO
+	elif ball_spin != null:
+		var axis = Vector3.UP.cross(ball_vel).normalized()
+		ball_spin.global_rotate(axis, ball_vel.length() * delta / 0.75)
+	if absf(ball.position.z) < 4.6 and absf(ball.position.x) > half - 2.6 and end_timer < 0.0:
+		_ball_goal(0 if ball.position.x > 0.0 else 1)
+
+
+func ball_hit_by(p: Vector3, d: Vector3, spd: float) -> bool:
+	if ball == null or kick_t > 0.0:
+		return false
+	if Vector2(p.x - ball.position.x, p.z - ball.position.z).length() > 1.2:
+		return false
+	var dd = Vector3(d.x, 0, d.z).normalized()
+	ball_vel = dd * clampf(spd * 0.8, 8.0, 18.0)
+	burst(ball.position, Color(1, 1, 1), 6, 4.0)
+	sfx_at(ball.position, "pickup", -4.0)
+	return true
+
+
+func _ball_goal(team: int) -> void:
+	mode_score[team] += 1.0
+	ball_vel = Vector3.ZERO
+	burst(ball.position, Color(1.0, 0.9, 0.4), 24, 8.0)
+	add_shake(0.8)
+	var mine = team == player.team
+	hud.show_banner("TOR!" if mine else "GEGENTOR!")
+	Sfx.play("win" if mine else "lose")
+	if mode_score[team] >= float(BALL_GOALS):
+		_end_team_match(team, "TOR ZUM SIEG!")
+		return
+	kick_t = 2.2
+	frozen = true
+
+
+func _ball_kickoff() -> void:
+	ball.position = Vector3(0, 0.8, 0)
+	ball_vel = Vector3.ZERO
+	respawns.clear()
+	for f in fighters:
+		var sp = Vector3(f.get_meta("spawn"))
+		f.respawn(sp, (-sp).normalized())
+		f.global_position = sp
+	frozen = false
+	hud.show_banner("LOS!")
+
+
+func _setup_zone() -> void:
+	var outer = Style.cylinder(ZONE_R, ZONE_R, 0.05, Color(0.7, 0.7, 0.8), 0.0)
+	outer.position = Vector3(0, 0.03, 0)
+	add_child(outer)
+	var inner = Style.cylinder(ZONE_R - 0.5, ZONE_R - 0.5, 0.07, Color(0.45, 0.45, 0.55), 0.0)
+	inner.position = Vector3(0, 0.035, 0)
+	add_child(inner)
+	zone_discs = [outer, inner]
+
+
+func _update_zone(delta: float) -> void:
+	var cnt = [0, 0]
+	for f in fighters:
+		if f.alive and Vector2(f.global_position.x, f.global_position.z).length() < ZONE_R:
+			cnt[f.team] += 1
+	var st = -1
+	if cnt[0] > 0 and cnt[1] == 0:
+		st = 0
+	elif cnt[1] > 0 and cnt[0] == 0:
+		st = 1
+	elif cnt[0] > 0 and cnt[1] > 0:
+		st = 2
+	if st == 0 or st == 1:
+		mode_score[st] += delta * 1.5
+	if st != zone_owner:
+		zone_owner = st
+		var col = Color(0.7, 0.7, 0.8)
+		if st == 0:
+			col = Color(0.3, 0.6, 1.0)
+		elif st == 1:
+			col = Color(1.0, 0.4, 0.35)
+		elif st == 2:
+			col = Color(1.0, 0.85, 0.3)
+		if zone_discs.size() == 2:
+			zone_discs[0].material_override.set_shader_parameter("albedo", col.lightened(0.2))
+			zone_discs[1].material_override.set_shader_parameter("albedo", col.darkened(0.3))
+	for t in 2:
+		if mode_score[t] >= ZONE_GOAL and end_timer < 0.0:
+			_end_team_match(t, "ZONE GEHALTEN!")
+			return
+
+
 func _check_time() -> void:
 	if end_timer >= 0.0 or time_limit() <= 0.0 or match_time < time_limit():
 		return
@@ -1567,13 +1771,70 @@ func _check_time() -> void:
 	if mode == "gems":
 		a = float(team_gems(0))
 		b = float(team_gems(1))
-	else:
+	elif mode == "heist":
 		a = safe_ratio(0)
 		b = safe_ratio(1)
+	else:
+		a = mode_score[0]
+		b = mode_score[1]
 	if is_equal_approx(a, b):
 		_end_team_match(-1, "UNENTSCHIEDEN")
 	else:
 		_end_team_match(0 if a > b else 1, "ZEIT ABGELAUFEN")
+
+
+func _team_hp(t: int) -> float:
+	var s = 0.0
+	for f in fighters:
+		if f.alive and f.team == t:
+			s += f.hp
+	return s
+
+
+func _check_knock(delta: float) -> void:
+	if knock_next > 0.0:
+		knock_next -= delta
+		if knock_next <= 0.0:
+			_knock_new_round()
+		return
+	round_t += delta
+	var a0 = team_alive(0)
+	var a1 = team_alive(1)
+	var win = -2
+	if a0 == 0 and a1 == 0:
+		win = -1
+	elif a0 == 0:
+		win = 1
+	elif a1 == 0:
+		win = 0
+	elif round_t >= KNOCK_ROUND_T:
+		var h0 = _team_hp(0)
+		var h1 = _team_hp(1)
+		win = -1 if is_equal_approx(h0, h1) else (0 if h0 > h1 else 1)
+	if win == -2:
+		return
+	if win >= 0:
+		mode_score[win] += 1.0
+		if mode_score[win] >= float(KNOCK_WIN):
+			_end_team_match(win, "K.O.-SIEG!")
+			return
+	var mine = win == player.team
+	hud.show_banner("RUNDE GEWONNEN" if mine else ("UNENTSCHIEDEN" if win == -1 else "RUNDE VERLOREN"))
+	frozen = true
+	knock_next = 2.6
+
+
+func _knock_new_round() -> void:
+	round_t = 0.0
+	respawns.clear()
+	elim_order.clear()
+	for f in fighters:
+		var sp = Vector3(f.get_meta("spawn"))
+		f.respawn(sp, (-sp).normalized())
+		f.global_position = sp
+	follow = player
+	frozen = false
+	hud.show_banner("LOS!")
 
 
 func _end_team_match(winner: int, text: String) -> void:
@@ -1652,6 +1913,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if training:
 		_update_training()
+	if kick_t > 0.0:
+		kick_t -= delta
+		if kick_t <= 0.0 and end_timer < 0.0:
+			_ball_kickoff()
 	if not frozen:
 		match_time += delta
 		if gas_active:
@@ -1661,6 +1926,10 @@ func _physics_process(delta: float) -> void:
 			_check_time()
 		if mode == "gems":
 			_update_gems(delta)
+		elif mode == "ball":
+			_update_ball(delta)
+		elif mode == "zone":
+			_update_zone(delta)
 	_collect_cubes()
 	_collect_gems()
 	vis_t -= delta
@@ -1690,7 +1959,9 @@ func _check_end(delta: float) -> void:
 	if training:
 		return
 	if end_timer < 0.0:
-		if autoplay and not respawn_mode():
+		if mode == "knock":
+			_check_knock(delta)
+		elif autoplay and not respawn_mode():
 			if teams_alive_except(-1) <= 1:
 				var w = _any_alive()
 				_begin_end(w != null and w.team == player.team, false, 1, "SIEG!", true)

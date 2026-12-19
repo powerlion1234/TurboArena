@@ -21,6 +21,7 @@ var max_hp = 3000.0
 var ammo = 3.0
 var power = 0
 var gems = 0
+var bounty = 0
 var charge = 0.0
 var kills = 0
 var damage_done = 0.0
@@ -1048,6 +1049,42 @@ func use_gadget() -> bool:
 			for k in tn:
 				var an = TAU * float(k) / float(tn) + randf()
 				arena.add_deploy("trap", self, pos + Vector3(cos(an), 0, sin(an)) * 2.0, 1.2, 10.0, {"col": tcol, "dmg": float(g["dmg"]) * mult, "stun": 0.5, "slow": 0.4, "slow_t": 1.5, "max": tn})
+		"storm":
+			var sn = int(g.get("n", 12))
+			for i in sn:
+				var sd = Vector3(0, 0, -1).rotated(Vector3.UP, randf() * TAU)
+				var sp2 = arena.spawn_projectile(self, pos + Vector3(0, 1.1, 0), sd, 18.0 + randf() * 6.0, float(g["dmg"]) * mult, 6.0 + randf() * 3.0, false, proj_col(), 0.3)
+				sp2.shape = "orb"
+		"bulwark":
+			heal(float(g.get("heal", 800.0)) * gp)
+			shield_t = float(g.get("dur", 3.0)) * gp
+			shield_reduce = float(g.get("reduce", 0.5))
+			arena.burst(pos + Vector3(0, 1.0, 0), Color(0.6, 0.9, 1.0), 12, 4.0)
+		"chill":
+			var cr = float(g.get("radius", 4.5))
+			arena._flat_ring(pos, cr, Color(0.55, 0.85, 1.0), 0.35)
+			for e in arena.fighters:
+				if e.alive and is_enemy(e) and e.global_position.distance_to(pos) < cr + BODY_R * 0.5:
+					e.take_damage(float(g.get("dmg", 250.0)) * mult, self)
+					e.apply_slow(float(g.get("dur", 2.0)) * gp, float(g.get("amount", 0.5)))
+					arena.burst(e.global_position + Vector3(0, 1.2, 0), Color(0.55, 0.85, 1.0), 8, 3.0)
+		"siphon":
+			var sr = float(g.get("radius", 3.6))
+			arena._flat_ring(pos, sr, Color(0.9, 0.2, 0.35), 0.3)
+			var dealt = 0.0
+			for e in arena.fighters:
+				if e.alive and is_enemy(e) and e.global_position.distance_to(pos) < sr + BODY_R * 0.5:
+					var dm = float(g.get("dmg", 600.0)) * mult
+					e.take_damage(dm, self)
+					dealt += dm
+					arena.burst(e.global_position + Vector3(0, 1.2, 0), Color(0.9, 0.2, 0.35), 8, 3.0)
+			if dealt > 0.0:
+				heal(dealt * float(g.get("leech", 0.6)))
+		"overdrive":
+			haste_t = float(g.get("dur", 3.5)) * gp
+			haste_f = float(g.get("f", 0.3))
+			ammo = 3.0
+			arena.burst(pos + Vector3(0, 0.6, 0), gcol, 12, 4.0)
 		"armorgad":
 			shield_t = float(g.get("dur", 3.0)) * gp
 			shield_reduce = float(g.get("reduce", 0.5))

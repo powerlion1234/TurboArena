@@ -37,6 +37,9 @@ func _ready() -> void:
 		await t_new()
 	if which in ["all", "creator"]:
 		await t_creator()
+		await t_looks()
+	if which in ["all", "newmodes"]:
+		await t_newmodes()
 	if which in ["all", "touch"]:
 		await t_touch()
 	if which in ["all", "modes"]:
@@ -937,7 +940,7 @@ func t_maps() -> void:
 	ok(MapDefs.IDS.size() >= 5, "mindestens 5 Welten")
 	var sigs = {}
 	for id in MapDefs.IDS:
-		for m in ["solo", "gems", "heist"]:
+		for m in ["solo", "gems", "heist", "ball", "bounty", "zone", "knock"]:
 			var errs = MapDefs.validate(id, m)
 			for e in errs:
 				ok(false, e)
@@ -951,17 +954,17 @@ func t_maps() -> void:
 		sigs[str(tl["r"])] = true
 	# Erreichbarkeit: von jedem Startpunkt aus muss man alle anderen und die Mitte erreichen
 	for id in MapDefs.IDS:
-		for m in ["solo", "gems", "heist"]:
+		for m in ["solo", "gems", "heist", "ball", "bounty", "zone", "knock"]:
 			var spawns = []
 			if m == "solo":
 				spawns = MapDefs.spawn_ring()
 			else:
-				var x = 20.5 if m == "gems" else 16.5
+				var x = 20.5 if (m == "gems" or m == "bounty" or m == "zone") else 16.5
 				spawns = [Vector3(-x, 0, 0), Vector3(x, 0, 0), Vector3(-x, 0, 6), Vector3(x, 0, -6)]
 			ok(_reachable(id, m, spawns), "%s/%s: alle Startpunkte und Mitte verbunden" % [id, m])
 	# jede Welt in jedem Modus bauen, Bilder der Welt unterscheiden sich
 	for id in MapDefs.IDS:
-		for m in ["solo", "duo", "gems", "heist"]:
+		for m in ["solo", "duo", "gems", "heist", "ball", "bounty", "zone", "knock"]:
 			Game.map_id = id
 			var a = new_arena(m)
 			await get_tree().physics_frame
@@ -1210,7 +1213,7 @@ func t_modes() -> void:
 	print("== Modi und Schwierigkeiten ==")
 	var only = OS.get_environment("ONLY")
 	var dl = ["easy", "normal", "hard"] if OS.get_environment("DIFF") == "" else [OS.get_environment("DIFF")]
-	for mode in ["solo", "duo", "gems", "heist"]:
+	for mode in ["solo", "duo", "gems", "heist", "ball", "bounty", "zone", "knock"]:
 		if only != "" and only != mode:
 			continue
 		for diff in dl:
@@ -2264,7 +2267,7 @@ func t_new() -> void:
 	rm(a, ms)
 	rm(a, mfoe)
 	# Alle Brawler: 2 Gadgets, 2 Starpowers, Gadgets laufen ohne Fehler, Abklingzeit 16 s, unbegrenzt
-	var gtypes = ["backstep", "fwddash", "ring", "hot", "healpulse", "emp", "push", "blast", "pool", "mark", "haste", "reload", "supercharge", "cloak", "cheesepad", "tailwhip", "acornpile", "traps", "armorgad"]
+	var gtypes = ["backstep", "fwddash", "ring", "hot", "healpulse", "emp", "push", "blast", "pool", "mark", "haste", "reload", "supercharge", "cloak", "cheesepad", "tailwhip", "acornpile", "traps", "armorgad", "storm", "bulwark", "chill", "siphon", "overdrive"]
 	var seffs = ["dr", "dmg", "speed", "reload", "leech", "charge", "gcd", "lowhp", "killheal", "gadpow"]
 	for id in Game.order:
 		var gl = Game.gadgets_of(id)
@@ -2514,3 +2517,120 @@ func t_creator() -> void:
 	big["reload"] = 0.5
 	ok(Creator.score(big) > Creator.SCORE_LIMIT, "creator: zu starker Entwurf über der Grenze")
 	a.queue_free()
+
+
+func t_newmodes() -> void:
+	print("== Neue Modi: Brawlball, Kopfgeld, Zonenkontrolle ==")
+	# Brawlball
+	var a = new_arena("ball")
+	await get_tree().physics_frame
+	ok(a.ball != null and a.respawn_mode() and a.time_limit() > 0.0, "ball: Ball und Zeitlimit vorhanden")
+	for f in a.fighters:
+		f.brain = null
+		f.global_position = Vector3(0, 0, -20.0 + float(a.fighters.find(f)))
+	a.ball.position = Vector3(5.0, 0.8, 0.0)
+	ok(a.ball_hit_by(Vector3(5.0, 0, 0), Vector3(1, 0, 0), 20.0) and a.ball_vel.x > 8.0, "ball: Geschoss schießt den Ball an")
+	for i in 30:
+		await get_tree().physics_frame
+	ok(a.ball.position.x > 7.0, "ball: Ball rollt weiter (x %.1f)" % a.ball.position.x)
+	a.ball.position = Vector3(a.half - 1.0, 0.8, 0.0)
+	a.ball_vel = Vector3.ZERO
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	ok(a.mode_score[0] == 1.0 and a.kick_t > 0.0 and a.frozen, "ball: Tor zählt für das Team links (%s)" % str(a.mode_score))
+	await get_tree().create_timer(2.6).timeout
+	ok(a.kick_t <= 0.0 and not a.frozen and a.ball.position.length() < 0.5, "ball: Anstoß nach dem Tor")
+	a.ball.position = Vector3(-(a.half - 1.0), 0.8, 0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	ok(a.mode_score[1] == 1.0, "ball: Tor für das Team rechts")
+	await get_tree().create_timer(2.6).timeout
+	a.ball.position = Vector3(a.half - 1.0, 0.8, 0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	ok(a.end_timer >= 0.0 and a.end_won, "ball: zweites Tor beendet das Match mit Sieg")
+	a.queue_free()
+	await get_tree().physics_frame
+	# Kopfgeld
+	var b2 = new_arena("bounty")
+	await get_tree().physics_frame
+	var killer = b2.fighters[0]
+	var v1 = b2.fighters[3]
+	v1.take_damage(1.0e9, killer)
+	await get_tree().physics_frame
+	ok(b2.mode_score[0] >= 1.0 and killer.bounty == 1, "kopfgeld: Abschuss bringt einen Stern (%s, Kopfgeld %d)" % [str(b2.mode_score), killer.bounty])
+	var v2 = b2.fighters[4]
+	v2.bounty = 2
+	v2.take_damage(1.0e9, killer)
+	await get_tree().physics_frame
+	ok(b2.mode_score[0] >= 4.0, "kopfgeld: Kopfgeld des Opfers zählt extra (%s)" % str(b2.mode_score))
+	ok(v2.bounty == 0, "kopfgeld: Opfer verliert sein Kopfgeld")
+	b2.queue_free()
+	await get_tree().physics_frame
+	# Zonenkontrolle
+	var z = new_arena("zone")
+	await get_tree().physics_frame
+	for f in z.fighters:
+		f.brain = null
+		f.global_position = Vector3(-20.0, 0, float(z.fighters.find(f)) * 2.0 - 5.0)
+	z.fighters[0].global_position = Vector3(1.0, 0, 0)
+	for i in 60:
+		await get_tree().physics_frame
+	ok(z.mode_score[0] > 1.0 and z.mode_score[1] == 0.0, "zone: nur Team 1 in der Zone sammelt Punkte (%s)" % str(z.mode_score))
+	z.fighters[3].global_position = Vector3(-1.0, 0, 1.0)
+	var before = float(z.mode_score[0])
+	for i in 60:
+		await get_tree().physics_frame
+	ok(absf(float(z.mode_score[0]) - before) < 0.01 and z.mode_score[1] == 0.0, "zone: umkämpft zählt niemand")
+	z.queue_free()
+	await get_tree().physics_frame
+
+	# Knockout: Rundenlogik
+	var k = new_arena("knock")
+	await get_tree().physics_frame
+	for f in k.fighters:
+		f.brain = null
+	for f in k.fighters:
+		if f.team == 1:
+			f.take_damage(1.0e9, k.fighters[0])
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	ok(k.mode_score[0] == 1.0 and k.knock_next > 0.0, "knockout: Runde geht an das Team mit Überlebenden (%s)" % str(k.mode_score))
+	await get_tree().create_timer(3.0).timeout
+	var alive_n = 0
+	for f in k.fighters:
+		if f.alive:
+			alive_n += 1
+	ok(alive_n == 6 and not k.frozen, "knockout: neue Runde mit allen sechs Kämpfern")
+	for f in k.fighters:
+		if f.team == 1:
+			f.take_damage(1.0e9, k.fighters[0])
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	ok(k.mode_score[0] == 2.0 and k.end_timer >= 0.0 and k.end_won, "knockout: zweite Runde beendet das Match mit Sieg")
+	k.queue_free()
+	await get_tree().physics_frame
+
+
+func t_looks() -> void:
+	print("== Creator: alle Aussehen-Optionen bauen ==")
+	for l in Creator.LOOK:
+		for i in l["o"].size():
+			var d = Creator.default_draft()
+			d[l["k"]] = i
+			var e = Creator.build_entry(d, "c_look")
+			Game.BRAWLERS["c_look"] = e
+			var m = BrawlerModel.new()
+			add_child(m)
+			m.build("c_look")
+			ok(m.head != null and m.arm_l != null, "Look %s=%s baut ein Modell" % [l["k"], l["o"][i]])
+			m.queue_free()
+	Game.BRAWLERS.erase("c_look")
+	for i in Creator.FX.size():
+		ok(Creator.FX_DESC.size() == Creator.FX.size(), "Effekt-Beschreibungen vollständig")
+		break
+	var d2 = Creator.default_draft()
+	Creator.randomize_look(d2)
+	ok(Creator.norm(d2)["body"] == d2["body"], "Zufallsaussehen bleibt gültig")
+	for gi in range(Creator.gadget_labels().size()):
+		ok(Creator.gadget_desc(gi) != "", "Gadget-Beschreibung %d" % gi)

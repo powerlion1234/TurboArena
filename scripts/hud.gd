@@ -397,6 +397,9 @@ func _draw_fighter_bars(pl) -> void:
 		if f.gems > 0:
 			_gem(Vector2(r.position.x - 16.0, r.position.y + 8.0), 12.0)
 			_text(Vector2(r.position.x - 16.0, r.position.y + 14.0), str(f.gems), 14)
+		if f.bounty > 0:
+			Glyph.paint(self, "star", Vector2(r.position.x - 16.0, r.position.y + 8.0), 22)
+			_text(Vector2(r.position.x - 16.0, r.position.y + 14.0), str(f.bounty), 14)
 		if f.invuln > 0.0:
 			draw_arc(sp + Vector2(0, 90), 6.0, 0.0, TAU, 12, Color(1, 1, 1, 0.8), 2.0)
 	if pl.alive and pl.visible:
@@ -535,6 +538,14 @@ func _draw_topbar(s: Vector2, pl) -> void:
 			_gem_scores(s, pl)
 		"heist":
 			_safe_scores(s, pl)
+		"ball":
+			_two_scores(s, pl, "%d", "")
+		"bounty":
+			_two_scores(s, pl, "%d/%d", "star")
+		"zone":
+			_two_scores(s, pl, "%d/%d", "")
+		"knock":
+			_two_scores(s, pl, "%d/%d", "")
 
 
 func _gem_scores(s: Vector2, pl) -> void:
@@ -552,6 +563,25 @@ func _gem_scores(s: Vector2, pl) -> void:
 		_text(Vector2(s.x * 0.5, 160.0), "%d" % int(ceil(arena.countdown)), 64, c)
 
 
+func _two_scores(s: Vector2, pl, fmt: String, glyph: String) -> void:
+	for k in 2:
+		var tm = pl.team if k == 0 else 1 - pl.team
+		var x = s.x * 0.5 - 210.0 if k == 0 else s.x * 0.5 + 210.0
+		var col = TEAM_COL[0] if k == 0 else TEAM_COL[1]
+		draw_rect(Rect2(x - 70.0, 20.0, 140.0, 48.0), Style.OUTLINE)
+		draw_rect(Rect2(x - 66.0, 24.0, 132.0, 40.0), col.darkened(0.2))
+		var v = int(arena.mode_score[tm])
+		var txt = fmt % v
+		if arena.mode == "bounty":
+			txt = fmt % [v, Arena.BOUNTY_GOAL]
+			Glyph.paint(self, glyph, Vector2(x - 44.0, 44.0), 24)
+		elif arena.mode == "zone":
+			txt = fmt % [v, int(Arena.ZONE_GOAL)]
+		elif arena.mode == "knock":
+			txt = fmt % [v, Arena.KNOCK_WIN]
+		_text(Vector2(x + 10.0, 58.0), txt, 28)
+
+
 func _safe_scores(s: Vector2, pl) -> void:
 	for k in 2:
 		var tm = pl.team if k == 0 else 1 - pl.team
@@ -564,7 +594,7 @@ func _safe_scores(s: Vector2, pl) -> void:
 func _draw_minimap(s: Vector2, pl) -> void:
 	var sz = 130.0
 	var r = Rect2(s.x - sz - 20.0, 150.0, sz, sz)
-	if arena.mode == "gems" or arena.mode == "heist":
+	if arena.respawn_mode():
 		r = Rect2(s.x - sz - 20.0, 20.0, sz, sz)
 	draw_rect(r.grow(4.0), Style.OUTLINE)
 	draw_rect(r, Color(0.2, 0.5, 0.3, 0.75))
@@ -583,6 +613,11 @@ func _draw_minimap(s: Vector2, pl) -> void:
 		draw_circle(c + Vector2(cu.position.x, cu.position.z) * k, 2.0, Color(0.4, 1.0, 0.5))
 	for g in arena.gems:
 		draw_circle(c + Vector2(g.position.x, g.position.z) * k, 2.2, Color(0.85, 0.4, 1.0))
+	if arena.ball != null:
+		draw_circle(c + Vector2(arena.ball.position.x, arena.ball.position.z) * k, 3.6, Style.OUTLINE)
+		draw_circle(c + Vector2(arena.ball.position.x, arena.ball.position.z) * k, 2.6, Color(1, 1, 1))
+	if arena.mode == "zone":
+		draw_arc(c, Arena.ZONE_R * k, 0.0, TAU, 24, Color(1.0, 0.9, 0.4), 2.0)
 	for f in arena.fighters:
 		if not f.alive:
 			continue
