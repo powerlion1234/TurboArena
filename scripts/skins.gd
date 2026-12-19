@@ -32,8 +32,8 @@ const UNCOMMON_HUES = [0.33, -0.25, 0.5, -0.1]
 static func list(bid: String) -> Array:
 	var d = Game.BRAWLERS[bid]
 	var tk = Game.trio_of(bid)
-	var ser = SERIES[tk]
-	var idx = Game.order.find(bid)
+	var ser = SERIES[tk] if SERIES.has(tk) else SERIES[SERIES.keys()[0]]
+	var idx = maxi(0, Game.order.find(bid))
 	var nm = String(d["name"])
 	var out = []
 	out.append({"id": "basis", "name": nm + " (Basis)", "rarity": "Basis", "hue": 0.0, "sat": 1.0, "val": 1.0, "kit": "",

@@ -25,6 +25,10 @@ jobs:
             cp -r /root/.local/share/godot/export_templates/* ~/.local/share/godot/export_templates/
           fi
 
+      - name: Build-Nummer eintragen
+        run: |
+          sed -i 's/BUILD = "dev"/BUILD = "${{ github.run_number }}"/' scripts/version.gd
+
       - name: Ressourcen importieren
         run: godot --headless --verbose --import || true
 

@@ -55,9 +55,9 @@ var dig_t = 0.0
 var dig_acc = 0.0
 var dig_fin = null
 var thorn_t = 0.0
-const GADGET_CD = 16.0
-var gad_left = 3
 var gad_cd = 0.0
+var haste_t = 0.0
+var haste_f = 0.0
 var sat_n = 0
 var sat_t = 0.0
 var sat_nodes: Array = []
@@ -132,6 +132,9 @@ func damage_mult() -> float:
 	var m = 1.0 + 0.1 * float(power)
 	if buff_t > 0.0:
 		m *= 1.2
+	m *= 1.0 + star_val("dmg")
+	if hp < max_hp * 0.5:
+		m *= 1.0 + star_val("lowhp")
 	return m
 
 
@@ -422,6 +425,7 @@ func _physics_process(delta: float) -> void:
 		reload_time /= 2.2
 	if focus_t > 0.0:
 		reload_time /= 1.4
+	reload_time /= 1.0 + star_val("reload")
 	if ammo < 3.0:
 		ammo = minf(3.0, ammo + delta / reload_time)
 	if brain != null and not arena.frozen:
@@ -429,6 +433,9 @@ func _physics_process(delta: float) -> void:
 	var spd = float(data["speed"])
 	if boost_t > 0.0:
 		spd *= 1.45
+	if haste_t > 0.0:
+		spd *= 1.0 + haste_f
+	spd *= 1.0 + star_val("speed")
 	if slow_t > 0.0:
 		spd *= (1.0 - slow_f)
 	var dir = move_dir
@@ -688,7 +695,7 @@ func leech_frac() -> float:
 	var l = float(data.get("leech", 0.0))
 	if leech_t > 0.0:
 		l = maxf(l, float(sup().get("leech", 0.7)))
-	return l
+	return l + star_val("leech")
 
 
 func add_chill(n: int, src) -> void:
@@ -728,6 +735,7 @@ func _tick_new(delta: float) -> void:
 	if oc_t > 0.0:
 		oc_t = maxf(0.0, oc_t - delta)
 	gad_cd = maxf(0.0, gad_cd - delta)
+	haste_t = maxf(0.0, haste_t - delta)
 	if heal_t > 0.0:
 		heal_t = maxf(0.0, heal_t - delta)
 		heal(heal_rate * delta, false)
@@ -892,6 +900,22 @@ func gadget_def() -> Dictionary:
 	return gl[mini(i, gl.size() - 1)]
 
 
+func star_def() -> Dictionary:
+	var sl: Array = data.get("stars", [])
+	if sl.is_empty():
+		return {}
+	var i = Game.sel_s(id) if (arena != null and arena.player == self) else 0
+	return sl[mini(i, sl.size() - 1)]
+
+
+# Wert der gewählten Starpower, wenn sie vom Typ "eff" ist (sonst 0)
+func star_val(kind: String) -> float:
+	var sd = star_def()
+	if sd.is_empty() or String(sd.get("eff", "")) != kind:
+		return 0.0
+	return float(sd.get("v", 0.0))
+
+
 func star_key() -> String:
 	var sl: Array = data.get("stars", [])
 	if sl.is_empty():
@@ -910,8 +934,14 @@ func _bot_gadget() -> void:
 			near = true
 			break
 	var t = String(g["type"])
-	if t == "hot":
+	if t == "hot" or t == "healpulse":
 		if hp < max_hp * 0.6 and randf() < 0.05:
+			use_gadget()
+	elif t == "reload":
+		if ammo < 1.0 and near and randf() < 0.05:
+			use_gadget()
+	elif t == "supercharge":
+		if charge < 70.0 and randf() < 0.01:
 			use_gadget()
 	elif near and randf() < 0.04:
 		use_gadget()
@@ -921,41 +951,84 @@ func use_gadget() -> bool:
 	var g = gadget_def()
 	if g.is_empty() or not alive or stun > 0.0 or gad_cd > 0.0 or dash != null:
 		return false
-	gad_cd = GADGET_CD
-	var mult = damage_mult()
+	gad_cd = Game.GAD_COOLDOWN * (1.0 - clampf(star_val("gcd"), 0.0, 0.8))
+	var gp = 1.0 + star_val("gadpow")
+	var mult = damage_mult() * gp
 	var pos = global_position
+	var gcol: Color = data.get("accent", Color(1, 1, 1))
 	match String(g["type"]):
 		"backstep":
 			var bd = -face_dir
 			bd.y = 0.0
 			bd = bd.normalized() if bd.length() > 0.1 else Vector3(0, 0, 1)
-			dash = {"dir": bd, "speed": 26.0, "left": 5.0, "hit": [], "w": 0.0, "dmg": 0.0, "stun": 0.0}
+			dash = {"dir": bd, "speed": 26.0, "left": float(g.get("dist", 5.0)), "hit": [], "w": 0.0, "dmg": 0.0, "stun": 0.0}
 			arena.burst(pos + Vector3(0, 0.6, 0), Color(1.0, 0.6, 0.2), 10, 4.0)
+		"fwddash":
+			var fdir = face_dir
+			fdir.y = 0.0
+			fdir = fdir.normalized() if fdir.length() > 0.1 else Vector3(0, 0, -1)
+			dash = {"dir": fdir, "speed": 25.0, "left": float(g.get("dist", 5.0)), "hit": [], "w": 1.8, "dmg": float(g["dmg"]) * mult, "stun": 0.3}
+			arena.burst(pos + Vector3(0, 0.6, 0), gcol, 10, 4.0)
 		"ring":
-			for i in 8:
-				var dd = Vector3(0, 0, -1).rotated(Vector3.UP, TAU * float(i) / 8.0)
+			var rn = int(g.get("n", 8))
+			for i in rn:
+				var dd = Vector3(0, 0, -1).rotated(Vector3.UP, TAU * float(i) / float(rn))
 				var pr = arena.spawn_projectile(self, pos + Vector3(0, 1.1, 0), dd, 20.0, float(g["dmg"]) * mult, 7.0, false, proj_col(), 0.3)
 				pr.shape = "orb"
 		"hot":
 			heal_t = 3.0
-			heal_rate = float(g["heal"]) / 3.0
+			heal_rate = float(g["heal"]) * gp / 3.0
 			arena.burst(pos + Vector3(0, 1.0, 0), Color(0.5, 1.0, 0.6), 10, 3.0)
-		"emp":
-			arena._flat_ring(pos, 3.2, Color(0.6, 0.9, 1.0), 0.3)
+		"healpulse":
+			var hr = float(g.get("radius", 4.0))
+			arena._flat_ring(pos, hr, Color(0.5, 1.0, 0.6), 0.3)
 			for e in arena.fighters:
-				if e.alive and is_enemy(e) and e.global_position.distance_to(pos) < 3.2 + BODY_R * 0.5:
-					e.stun = maxf(e.stun, 0.9)
+				if e.alive and e.team == team and e.global_position.distance_to(pos) < hr + BODY_R * 0.5:
+					e.heal(float(g["heal"]) * gp)
+					arena.burst(e.global_position + Vector3(0, 1.2, 0), Color(0.5, 1.0, 0.6), 8, 3.0)
+		"emp":
+			var er = float(g.get("radius", 3.2))
+			arena._flat_ring(pos, er, Color(0.6, 0.9, 1.0), 0.3)
+			for e in arena.fighters:
+				if e.alive and is_enemy(e) and e.global_position.distance_to(pos) < er + BODY_R * 0.5:
+					e.stun = maxf(e.stun, float(g.get("dur", 0.9)) * gp)
 					arena.burst(e.global_position + Vector3(0, 1.2, 0), Color(0.6, 0.9, 1.0), 8, 3.0)
 		"push":
-			arena._flat_ring(pos, 4.2, Color(0.7, 0.6, 0.9), 0.3)
+			var pr2 = float(g.get("radius", 4.2))
+			arena._flat_ring(pos, pr2, Color(0.7, 0.6, 0.9), 0.3)
 			arena.add_shake(0.5)
 			for e in arena.fighters:
 				if e.alive and is_enemy(e):
 					var off = e.global_position - pos
 					off.y = 0.0
-					if off.length() < 4.2 + BODY_R * 0.5:
+					if off.length() < pr2 + BODY_R * 0.5:
 						e.knock = (off.normalized() if off.length() > 0.1 else Vector3(0, 0, -1)) * sqrt(72.0 * 5.0)
 						e.stun = maxf(e.stun, 0.25)
+		"blast":
+			arena.slam(self, pos, float(g.get("radius", 3.2)), float(g["dmg"]) * mult, float(g.get("stun", 0.4)))
+		"pool":
+			arena.add_zone("cheese", self, pos, float(g.get("radius", 2.6)), float(g.get("life", 4.0)), {"slow": float(g.get("slow", 0.5)), "col": gcol})
+			arena.burst(pos + Vector3(0, 0.4, 0), gcol, 12, 3.0)
+		"mark":
+			var mr = float(g.get("radius", 6.5))
+			arena._flat_ring(pos, mr, Color(1.0, 0.85, 0.3), 0.3)
+			for e in arena.fighters:
+				if e.alive and is_enemy(e) and e.global_position.distance_to(pos) < mr + BODY_R * 0.5:
+					e.mark_t = maxf(e.mark_t, float(g.get("dur", 3.0)) * gp)
+					arena.burst(e.global_position + Vector3(0, 2.0, 0), Color(1.0, 0.85, 0.3), 6, 2.0)
+		"haste":
+			haste_t = float(g.get("dur", 3.0)) * gp
+			haste_f = float(g.get("f", 0.4))
+			arena.burst(pos + Vector3(0, 0.6, 0), gcol, 12, 4.0)
+		"reload":
+			ammo = 3.0
+			arena.burst(pos + Vector3(0, 1.0, 0), gcol, 10, 3.0)
+		"supercharge":
+			add_charge(float(g.get("amount", 30.0)) * gp)
+			arena.burst(pos + Vector3(0, 1.0, 0), Color(1.0, 0.85, 0.2), 10, 3.0)
+		"cloak":
+			cloak_t = float(g.get("dur", 2.5)) * gp
+			arena.burst(pos + Vector3(0, 1.0, 0), Color(0.7, 0.5, 1.0), 12, 3.0)
 		"cheesepad":
 			arena.add_zone("cheese", self, pos, float(g["radius"]), 5.0, {"slow": 0.55, "col": Color(1.0, 0.85, 0.25)})
 			arena.burst(pos + Vector3(0, 0.4, 0), Color(1.0, 0.85, 0.25), 12, 3.0)
@@ -969,13 +1042,15 @@ func use_gadget() -> bool:
 						e.take_damage(float(g["dmg"]) * mult, self)
 						e.knock = (off2.normalized() if off2.length() > 0.1 else Vector3(0, 0, -1)) * sqrt(72.0 * 3.0)
 						e.stun = maxf(e.stun, 0.2)
-		"acornpile":
-			for k in 3:
-				var an = TAU * float(k) / 3.0 + randf()
-				arena.add_deploy("trap", self, pos + Vector3(cos(an), 0, sin(an)) * 2.0, 1.2, 10.0, {"col": Color(0.85, 0.6, 0.3), "dmg": float(g["dmg"]) * mult, "stun": 0.5, "slow": 0.4, "slow_t": 1.5, "max": 3})
+		"acornpile", "traps":
+			var tn = int(g.get("n", 3))
+			var tcol: Color = gcol if String(g["type"]) == "traps" else Color(0.85, 0.6, 0.3)
+			for k in tn:
+				var an = TAU * float(k) / float(tn) + randf()
+				arena.add_deploy("trap", self, pos + Vector3(cos(an), 0, sin(an)) * 2.0, 1.2, 10.0, {"col": tcol, "dmg": float(g["dmg"]) * mult, "stun": 0.5, "slow": 0.4, "slow_t": 1.5, "max": tn})
 		"armorgad":
-			shield_t = 3.0
-			shield_reduce = 0.5
+			shield_t = float(g.get("dur", 3.0)) * gp
+			shield_reduce = float(g.get("reduce", 0.5))
 			arena.burst(pos + Vector3(0, 1.0, 0), Color(0.7, 0.6, 0.9), 12, 4.0)
 	arena.floating_text(pos + Vector3(0, 3.3, 0), String(g["name"]), Color(0.8, 0.95, 1.0))
 	return true
@@ -1050,8 +1125,8 @@ func _reset_new() -> void:
 	heal_t = 0.0
 	lift_t = 0.0
 	_clear_sats()
-	gad_left = 3
 	gad_cd = 0.0
+	haste_t = 0.0
 	if model != null:
 		model.position.y = 0.0
 
@@ -1473,7 +1548,7 @@ func fire_super(spec: Dictionary) -> bool:
 
 
 func add_charge(amount: float) -> void:
-	charge = minf(100.0, charge + amount)
+	charge = minf(100.0, charge + amount * (1.0 + star_val("charge")))
 
 
 func heal(amount: float, show: bool = true) -> void:
@@ -1515,6 +1590,7 @@ func take_damage(amount: float, source) -> void:
 		return
 	if star_key() == "dense":
 		amount *= 0.88
+	amount *= 1.0 - star_val("dr")
 	if bank_t > 0.0:
 		bank += amount
 		arena.burst(global_position + Vector3(0, 1.2, 0), Color(1.0, 0.9, 0.5), 2, 2.0)
@@ -1582,6 +1658,10 @@ func apply_ally_fx(fx: String, dmg: float, src) -> void:
 
 
 func die(killer) -> void:
+	if killer != null and is_instance_valid(killer) and killer != self and killer.has_method("star_val") and killer.alive:
+		var kh = killer.star_val("killheal")
+		if kh > 0.0:
+			killer.heal(killer.max_hp * kh)
 	alive = false
 	hp = 0.0
 	_reset_new()

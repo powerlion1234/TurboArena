@@ -72,7 +72,7 @@ const MODES = {
 
 const RARITY_COL = {
 	"Start": Color(0.6, 0.72, 0.9), "Selten": Color(0.4, 0.85, 0.4), "Episch": Color(0.75, 0.45, 1.0),
-	"Mythisch": Color(1.0, 0.4, 0.4), "Legendär": Color(1.0, 0.82, 0.25)
+	"Mythisch": Color(1.0, 0.4, 0.4), "Legendär": Color(1.0, 0.82, 0.25), "Eigener": Color(0.4, 1.0, 0.9)
 }
 
 
@@ -216,6 +216,8 @@ func trio_of(id: String) -> String:
 
 
 func role_of(id: String) -> String:
+	if BRAWLERS.has(id) and BRAWLERS[id].has("role_type"):
+		return String(BRAWLERS[id]["role_type"])
 	return String(ROLE_OF.get(id, "Schadensverursacher"))
 
 
@@ -234,7 +236,13 @@ var BRAWLERS = {
 		"range": 11.5, "pspeed": 24.0, "psize": 0.32, "pierce": false, "reload": 1.25,
 		"color": Color(0.27, 0.56, 0.96), "accent": Color(1.0, 0.82, 0.2), "proj_color": Color(0.4, 0.9, 1.0),
 		"shape": "bolt", "sup": {"type": "overcharge", "name": "Überladung", "desc": "5 s lang springen deine Blitze auf einen zweiten Gegner über und machen 20% mehr Schaden.",
-			"radius": 1.6, "dur": 5.0, "chain_r": 5.0, "dmg_mult": 1.2}
+			"radius": 1.6, "dur": 5.0, "chain_r": 5.0, "dmg_mult": 1.2},
+		"gadgets": [
+			{"key": "sprint", "name": "Funkenlauf", "type": "haste", "dur": 3.0, "f": 0.4, "desc": "Du bist 3 s lang 40% schneller."},
+			{"key": "ring", "name": "Blitzring", "type": "ring", "n": 8, "dmg": 400.0, "desc": "Feuert 8 Geschosse in alle Richtungen (je 400 Schaden)."}],
+		"stars": [
+			{"key": "hv", "name": "Hochspannung", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
+			{"key": "akku", "name": "Blitzakku", "eff": "charge", "v": 0.35, "desc": "Dein Super lädt 35% schneller auf."}]
 	},
 	"rocko": {
 		"name": "Rocko", "role": "Tank", "rarity": "Start", "cost": 0, "min_level": 1, "ai": "tank",
@@ -243,7 +251,13 @@ var BRAWLERS = {
 		"range": 7.0, "pspeed": 17.0, "psize": 0.28, "pierce": false, "reload": 1.55,
 		"color": Color(0.64, 0.52, 0.42), "accent": Color(0.45, 0.78, 0.3), "proj_color": Color(0.85, 0.7, 0.45),
 		"shape": "rock", "fx": {"far": -0.45}, "sup": {"type": "slam", "name": "Erdbeben", "desc": "Schlägt auf den Boden und schleudert Gegner weg.",
-			"radius": 5.2, "dmg": 2000.0, "stun": 0.35}
+			"radius": 5.2, "dmg": 2000.0, "stun": 0.35},
+		"gadgets": [
+			{"key": "skin", "name": "Steinhaut", "type": "armorgad", "dur": 3.0, "reduce": 0.5, "desc": "3 s lang 50% weniger Schaden."},
+			{"key": "wave", "name": "Geröllwelle", "type": "push", "radius": 4.0, "desc": "Stößt alle Gegner im Radius 4 weg."}],
+		"stars": [
+			{"key": "heart", "name": "Felsenherz", "eff": "dr", "v": 0.1, "desc": "Du nimmst dauerhaft 10% weniger Schaden."},
+			{"key": "quake", "name": "Bergbeben", "eff": "gadpow", "v": 0.4, "desc": "Dein Gadget wirkt 40% stärker (Schaden, Heilung, Dauer)."}]
 	},
 	"mira": {
 		"name": "Mira", "role": "Scharfschützin", "rarity": "Start", "cost": 0, "min_level": 1, "ai": "sniper",
@@ -252,7 +266,13 @@ var BRAWLERS = {
 		"range": 14.5, "pspeed": 15.0, "psize": 0.38, "pierce": true, "reload": 1.7,
 		"color": Color(0.58, 0.32, 0.85), "accent": Color(1.0, 0.8, 0.25), "proj_color": Color(0.9, 0.5, 1.0),
 		"shape": "shard", "fx": {"far": 1.0}, "sup": {"type": "beam", "name": "Sternenstrahl", "desc": "Ein riesiger Strahl, der alle Gegner auf der Linie trifft.",
-			"range": 22.0, "speed": 34.0, "psize": 0.7, "dmg": 2300.0}
+			"range": 22.0, "speed": 34.0, "psize": 0.7, "dmg": 2300.0},
+		"gadgets": [
+			{"key": "shoot", "name": "Sternschnuppe", "type": "backstep", "dist": 5.5, "desc": "Schleudert dich 5,5 Felder nach hinten."},
+			{"key": "gaze", "name": "Sternenblick", "type": "mark", "radius": 6.0, "dur": 3.0, "desc": "Markiert alle Gegner im Radius 6 für 3 s: sie nehmen 25% mehr Schaden."}],
+		"stars": [
+			{"key": "sharp", "name": "Scharfer Blick", "eff": "dmg", "v": 0.1, "desc": "Deine Angriffe machen dauerhaft 10% mehr Schaden."},
+			{"key": "watch", "name": "Nachtwache", "eff": "reload", "v": 0.12, "desc": "Du lädst 12% schneller nach."}]
 	},
 	"dorn": {
 		"name": "Dorn", "role": "Nahkämpfer", "rarity": "Start", "cost": 0, "min_level": 1, "ai": "assassin",
@@ -261,7 +281,13 @@ var BRAWLERS = {
 		"range": 8.5, "pspeed": 21.0, "psize": 0.24, "pierce": false, "reload": 0.9,
 		"color": Color(0.3, 0.7, 0.34), "accent": Color(1.0, 0.45, 0.65), "proj_color": Color(1.0, 0.95, 0.75),
 		"shape": "thorn", "volley": 3, "volley_gap": 0.13, "sup": {"type": "thornaura", "name": "Dornenkranz", "desc": "4,5 s lang wachsen Dornen um dich: Gegner in der Nähe nehmen Schaden und werden langsamer. Du bist schneller.",
-			"radius": 3.2, "dur": 4.5, "dps": 900.0, "slow": 0.35}
+			"radius": 3.2, "dur": 4.5, "dps": 900.0, "slow": 0.35},
+		"gadgets": [
+			{"key": "leap", "name": "Dornensprung", "type": "fwddash", "dist": 4.5, "dmg": 700.0, "desc": "Stürmt 4,5 Felder nach vorn und verursacht 700 Schaden."},
+			{"key": "trap", "name": "Dornenfalle", "type": "traps", "n": 3, "dmg": 500.0, "desc": "Legt 3 Fallen um dich: 500 Schaden, kurze Betäubung und Verlangsamung."}],
+		"stars": [
+			{"key": "spike", "name": "Stachelhaut", "eff": "dr", "v": 0.08, "desc": "Du nimmst dauerhaft 8% weniger Schaden."},
+			{"key": "blood", "name": "Blutdorn", "eff": "leech", "v": 0.12, "desc": "Du heilst dich um 12% des verursachten Schadens."}]
 	},
 	"flare": {
 		"name": "Flare", "role": "Mittlere Distanz", "rarity": "Selten", "cost": 400, "min_level": 2, "ai": "all",
@@ -270,7 +296,13 @@ var BRAWLERS = {
 		"range": 10.5, "pspeed": 22.0, "psize": 0.30, "pierce": false, "reload": 1.35,
 		"color": Color(0.95, 0.38, 0.16), "accent": Color(1.0, 0.65, 0.2), "proj_color": Color(1.0, 0.7, 0.4),
 		"shape": "rocket", "fx": {"zone": {"r": 1.5, "life": 2.5, "dps": 260.0}}, "sup": {"type": "cone", "name": "Feuerfächer", "desc": "Schleudert einen breiten Fächer aus neun Feuerbällen.",
-			"n": 9, "angle": 70.0, "range": 9.0, "speed": 21.0, "psize": 0.28, "dmg": 380.0}
+			"n": 9, "angle": 70.0, "range": 9.0, "speed": 21.0, "psize": 0.28, "dmg": 380.0},
+		"gadgets": [
+			{"key": "wave", "name": "Glutwelle", "type": "blast", "radius": 3.4, "dmg": 600.0, "stun": 0.4, "desc": "Schlägt im Radius 3,4 zu: 600 Schaden, Rückstoß und 0,4 s Betäubung."},
+			{"key": "sparks", "name": "Funkenregen", "type": "ring", "n": 10, "dmg": 350.0, "desc": "Feuert 10 Geschosse in alle Richtungen (je 350 Schaden)."}],
+		"stars": [
+			{"key": "hot", "name": "Heißer Kopf", "eff": "lowhp", "v": 0.2, "desc": "Unter 50% Leben machst du 20% mehr Schaden."},
+			{"key": "fuel", "name": "Zündstoff", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."}]
 	},
 	"brutus": {
 		"name": "Brutus", "role": "Schwerer Tank", "rarity": "Selten", "cost": 400, "min_level": 3, "ai": "tank",
@@ -279,7 +311,13 @@ var BRAWLERS = {
 		"range": 6.8, "pspeed": 16.0, "psize": 0.34, "pierce": false, "reload": 1.65,
 		"color": Color(0.42, 0.5, 0.64), "accent": Color(1.0, 0.85, 0.2), "proj_color": Color(0.95, 0.92, 0.6),
 		"shape": "gear", "fx": {"stun": 0.3}, "sup": {"type": "ram", "name": "Rammbock", "desc": "Rammt vorwärts, schiebt Gegner vor sich her, zerstört Kisten und betäubt kurz.",
-			"range": 7.5, "speed": 20.0, "width": 2.6, "dmg": 1200.0, "stun": 0.5}
+			"range": 7.5, "speed": 20.0, "width": 2.6, "dmg": 1200.0, "stun": 0.5},
+		"gadgets": [
+			{"key": "plate", "name": "Panzerplatte", "type": "armorgad", "dur": 3.5, "reduce": 0.6, "desc": "3,5 s lang 60% weniger Schaden."},
+			{"key": "stomp", "name": "Stampfer", "type": "blast", "radius": 3.2, "dmg": 700.0, "stun": 0.5, "desc": "Schlägt im Radius 3,2 zu: 700 Schaden, Rückstoß und 0,5 s Betäubung."}],
+		"stars": [
+			{"key": "iron", "name": "Eisenfleisch", "eff": "dr", "v": 0.12, "desc": "Du nimmst dauerhaft 12% weniger Schaden."},
+			{"key": "rush", "name": "Rausch", "eff": "killheal", "v": 0.25, "desc": "Besiegst du einen Gegner, heilst du 25% deines Lebens."}]
 	},
 	"vex": {
 		"name": "Vex", "role": "Schneller Fernkämpfer", "rarity": "Episch", "cost": 900, "min_level": 5, "ai": "ranged",
@@ -288,7 +326,13 @@ var BRAWLERS = {
 		"range": 13.2, "pspeed": 27.0, "psize": 0.25, "pierce": false, "reload": 1.55,
 		"color": Color(0.38, 0.2, 0.6), "accent": Color(0.3, 0.95, 1.0), "proj_color": Color(0.65, 0.4, 1.0),
 		"shape": "sickle", "ambush": 1.5, "sup": {"type": "strike", "name": "Dolchsprung", "desc": "Teleportiert dich durch Wände hinter den Gegner in Zielrichtung (max. 9 Felder), sticht zu und macht dich 2,5 s unsichtbar.",
-			"range": 9.0, "radius": 1.8, "dmg": 1300.0, "cloak": 2.5}
+			"range": 9.0, "radius": 1.8, "dmg": 1300.0, "cloak": 2.5},
+		"gadgets": [
+			{"key": "step", "name": "Schattenschritt", "type": "cloak", "dur": 2.5, "desc": "Du bist 2,5 s unsichtbar. Dein nächster Angriff enttarnt dich."},
+			{"key": "smoke", "name": "Rauchflucht", "type": "backstep", "dist": 6.0, "desc": "Schleudert dich 6 Felder nach hinten."}],
+		"stars": [
+			{"key": "night", "name": "Nachtjäger", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
+			{"key": "fingers", "name": "Flinke Finger", "eff": "reload", "v": 0.15, "desc": "Du lädst 15% schneller nach."}]
 	},
 	"moss": {
 		"name": "Moss", "role": "Unterstützer", "rarity": "Episch", "cost": 900, "min_level": 6, "ai": "support",
@@ -297,7 +341,13 @@ var BRAWLERS = {
 		"range": 9.0, "pspeed": 19.0, "psize": 0.29, "pierce": false, "reload": 1.4,
 		"color": Color(0.22, 0.62, 0.34), "accent": Color(0.3, 0.95, 0.8), "proj_color": Color(0.4, 0.9, 0.7),
 		"shape": "bubble", "fx": {"slow": [0.5, 1.3]}, "sup": {"type": "heal", "name": "Heilquelle", "desc": "Heilt dich und Teamkollegen im Kreis.",
-			"radius": 5.0, "heal": 2600.0}
+			"radius": 5.0, "heal": 2600.0},
+		"gadgets": [
+			{"key": "bandage", "name": "Moosverband", "type": "hot", "heal": 1800.0, "desc": "Heilt dich 3 s lang um insgesamt 1800."},
+			{"key": "spore", "name": "Sporenpuls", "type": "healpulse", "radius": 4.0, "heal": 1200.0, "desc": "Heilt dich und Verbündete im Radius 4 um je 1200."}],
+		"stars": [
+			{"key": "thumb", "name": "Grüner Daumen", "eff": "gadpow", "v": 0.4, "desc": "Dein Gadget wirkt 40% stärker (Schaden, Heilung, Dauer)."},
+			{"key": "root", "name": "Wurzelkraft", "eff": "dr", "v": 0.1, "desc": "Du nimmst dauerhaft 10% weniger Schaden."}]
 	},
 	"riko": {
 		"name": "Riko", "role": "Nahkämpfer", "rarity": "Mythisch", "cost": 1800, "min_level": 8, "ai": "assassin",
@@ -306,7 +356,13 @@ var BRAWLERS = {
 		"range": 7.2, "pspeed": 20.0, "psize": 0.23, "pierce": true, "reload": 1.15,
 		"color": Color(0.96, 0.96, 0.98), "accent": Color(0.9, 0.15, 0.2), "proj_color": Color(1.0, 0.35, 0.35),
 		"shape": "blade", "sup": {"type": "vault", "name": "Hechtsprung", "desc": "Springt in gerader Linie über Wände und Gegner hinweg und trifft alle unter der Flugbahn.",
-			"range": 9.0, "speed": 26.0, "width": 3.0, "dmg": 1700.0, "stun": 0.5}
+			"range": 9.0, "speed": 26.0, "width": 3.0, "dmg": 1700.0, "stun": 0.5},
+		"gadgets": [
+			{"key": "surge", "name": "Wasserschub", "type": "fwddash", "dist": 5.0, "dmg": 600.0, "desc": "Stürmt 5 Felder nach vorn und verursacht 600 Schaden."},
+			{"key": "scales", "name": "Schuppenpanzer", "type": "armorgad", "dur": 3.0, "reduce": 0.45, "desc": "3 s lang 45% weniger Schaden."}],
+		"stars": [
+			{"key": "slick", "name": "Glatte Haut", "eff": "speed", "v": 0.08, "desc": "Du bist dauerhaft 8% schneller."},
+			{"key": "greed", "name": "Beutegier", "eff": "killheal", "v": 0.25, "desc": "Besiegst du einen Gegner, heilst du 25% deines Lebens."}]
 	},
 	"nyx": {
 		"name": "Nyx", "role": "Präzisionsschützin", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "sniper",
@@ -315,7 +371,13 @@ var BRAWLERS = {
 		"range": 15.0, "pspeed": 18.0, "psize": 0.36, "pierce": true, "reload": 1.9,
 		"color": Color(0.12, 0.2, 0.5), "accent": Color(0.75, 0.82, 0.95), "proj_color": Color(0.6, 0.85, 1.0),
 		"shape": "wave", "fx": {"knock": 2.0}, "sup": {"type": "bomb", "name": "Sternenfall", "desc": "Ruft nach kurzer Verzögerung einen Sternenschlag auf ein Zielgebiet herab.",
-			"range": 12.0, "radius": 3.2, "delay": 0.7, "dmg": 3300.0}
+			"range": 12.0, "radius": 3.2, "delay": 0.7, "dmg": 3300.0},
+		"gadgets": [
+			{"key": "dust", "name": "Sternenstaub", "type": "pool", "radius": 2.4, "slow": 0.45, "life": 4.0, "desc": "Legt 4 s lang eine Pfütze (Radius 2,4), die Gegner um 45% verlangsamt."},
+			{"key": "comet", "name": "Kometensprung", "type": "backstep", "dist": 5.5, "desc": "Schleudert dich 5,5 Felder nach hinten."}],
+		"stars": [
+			{"key": "light", "name": "Sternenlicht", "eff": "charge", "v": 0.35, "desc": "Dein Super lädt 35% schneller auf."},
+			{"key": "glass", "name": "Glasauge", "eff": "dmg", "v": 0.1, "desc": "Deine Angriffe machen dauerhaft 10% mehr Schaden."}]
 	}	,
 	"pip": {
 		"name": "Pip", "role": "Schnellfeuer", "rarity": "Selten", "cost": 600, "min_level": 4, "ai": "ranged",
@@ -324,7 +386,13 @@ var BRAWLERS = {
 		"range": 9.5, "pspeed": 26.0, "psize": 0.22, "pierce": false, "reload": 0.55,
 		"color": Color(0.9, 0.25, 0.3), "accent": Color(1.0, 0.93, 0.7), "proj_color": Color(1.0, 0.7, 0.75),
 		"shape": "spore", "fx": {"dot": [260.0, 3.0]}, "sup": {"type": "pull", "name": "Sporen-Strudel", "desc": "Wirft einen Strudel, der Gegner zur Mitte zieht und verletzt.",
-			"range": 10.0, "radius": 3.0, "delay": 0.5, "dmg": 900.0}
+			"range": 10.0, "radius": 3.0, "delay": 0.5, "dmg": 900.0},
+		"gadgets": [
+			{"key": "cloud", "name": "Sporenwolke", "type": "pool", "radius": 2.6, "slow": 0.4, "life": 5.0, "desc": "Legt 5 s lang eine Pfütze (Radius 2,6), die Gegner um 40% verlangsamt."},
+			{"key": "ring", "name": "Pilzring", "type": "ring", "n": 8, "dmg": 350.0, "desc": "Feuert 8 Geschosse in alle Richtungen (je 350 Schaden)."}],
+		"stars": [
+			{"key": "ferment", "name": "Gärung", "eff": "leech", "v": 0.1, "desc": "Du heilst dich um 10% des verursachten Schadens."},
+			{"key": "mold", "name": "Schimmelfell", "eff": "dr", "v": 0.08, "desc": "Du nimmst dauerhaft 8% weniger Schaden."}]
 	},
 	"tika": {
 		"name": "Tika", "role": "Nahkampf-Jägerin", "rarity": "Episch", "cost": 900, "min_level": 7, "ai": "assassin",
@@ -333,7 +401,13 @@ var BRAWLERS = {
 		"range": 3.7, "pspeed": 19.0, "psize": 0.3, "pierce": false, "reload": 0.8,
 		"color": Color(0.55, 0.85, 0.9), "accent": Color(1.0, 0.55, 0.7), "proj_color": Color(1.0, 0.95, 0.9),
 		"shape": "claw", "sup": {"type": "leap", "name": "Beutesprung", "desc": "Springt über Wände zum Zielpunkt und landet mit Wucht. Der Landekreis wird vorher angezeigt.",
-			"range": 8.0, "radius": 2.7, "speed": 26.0, "dmg": 1100.0, "stun": 0.4}
+			"range": 8.0, "radius": 2.7, "speed": 26.0, "dmg": 1100.0, "stun": 0.4},
+		"gadgets": [
+			{"key": "stalk", "name": "Pirschsprung", "type": "fwddash", "dist": 5.0, "dmg": 650.0, "desc": "Stürmt 5 Felder nach vorn und verursacht 650 Schaden."},
+			{"key": "fur", "name": "Tarnfell", "type": "cloak", "dur": 2.5, "desc": "Du bist 2,5 s unsichtbar. Dein nächster Angriff enttarnt dich."}],
+		"stars": [
+			{"key": "cat", "name": "Raubkatze", "eff": "speed", "v": 0.08, "desc": "Du bist dauerhaft 8% schneller."},
+			{"key": "frenzy", "name": "Blutrausch", "eff": "lowhp", "v": 0.2, "desc": "Unter 50% Leben machst du 20% mehr Schaden."}]
 	},
 	"bruno": {
 		"name": "Bruno", "role": "Beschützer", "rarity": "Episch", "cost": 900, "min_level": 8, "ai": "tank",
@@ -342,7 +416,13 @@ var BRAWLERS = {
 		"range": 8.5, "pspeed": 19.0, "psize": 0.3, "pierce": false, "reload": 1.45,
 		"color": Color(0.58, 0.38, 0.24), "accent": Color(0.3, 0.8, 0.85), "proj_color": Color(0.5, 0.95, 1.0),
 		"shape": "fist", "fx": {"knock": 4.0}, "sup": {"type": "shield", "name": "Schutzkuppel", "desc": "Du und Teamkollegen im Kreis nehmen kurz deutlich weniger Schaden.",
-			"radius": 4.2, "dur": 4.0, "reduce": 0.55}
+			"radius": 4.2, "dur": 4.0, "reduce": 0.55},
+		"gadgets": [
+			{"key": "guard", "name": "Wachhaltung", "type": "armorgad", "dur": 4.0, "reduce": 0.5, "desc": "4 s lang 50% weniger Schaden."},
+			{"key": "shove", "name": "Schildstoß", "type": "push", "radius": 3.8, "desc": "Stößt alle Gegner im Radius 3,8 weg."}],
+		"stars": [
+			{"key": "firm", "name": "Standhaft", "eff": "dr", "v": 0.12, "desc": "Du nimmst dauerhaft 12% weniger Schaden."},
+			{"key": "loyal", "name": "Treuer Beschützer", "eff": "gadpow", "v": 0.4, "desc": "Dein Gadget wirkt 40% stärker (Schaden, Heilung, Dauer)."}]
 	},
 	"gus": {
 		"name": "Gus", "role": "Kanonier", "rarity": "Mythisch", "cost": 1800, "min_level": 9, "ai": "ranged",
@@ -351,7 +431,13 @@ var BRAWLERS = {
 		"range": 10.0, "pspeed": 12.0, "psize": 0.6, "pierce": false, "reload": 1.9,
 		"color": Color(0.15, 0.5, 0.55), "accent": Color(1.0, 0.85, 0.3), "proj_color": Color(0.35, 0.38, 0.45),
 		"shape": "cannon", "atk": "lob", "lob": {"kind": "charge", "r": 2.0, "life": 1.5, "fuse": 0.05, "dmg": 1100.0, "block_mult": 2.0, "max": 3}, "sup": {"type": "salvo", "name": "Breitseite", "desc": "Fünf Einschläge nacheinander in einer geraden Linie.",
-			"n": 5, "spacing": 2.4, "start": 2.2, "radius": 1.9, "delay": 0.8, "step": 0.22, "dmg": 1000.0}
+			"n": 5, "spacing": 2.4, "start": 2.2, "radius": 1.9, "delay": 0.8, "step": 0.22, "dmg": 1000.0},
+		"gadgets": [
+			{"key": "barrel", "name": "Pulverfass", "type": "blast", "radius": 3.0, "dmg": 750.0, "stun": 0.3, "desc": "Schlägt im Radius 3 zu: 750 Schaden, Rückstoß und 0,3 s Betäubung."},
+			{"key": "reload", "name": "Nachladen!", "type": "reload", "desc": "Lädt sofort alle Schüsse nach."}],
+		"stars": [
+			{"key": "powder", "name": "Schwarzpulver", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
+			{"key": "sea", "name": "Seebär", "eff": "dr", "v": 0.08, "desc": "Du nimmst dauerhaft 8% weniger Schaden."}]
 	},
 	"lumi": {
 		"name": "Lumi", "role": "Flatterer", "rarity": "Mythisch", "cost": 1800, "min_level": 11, "ai": "all",
@@ -360,7 +446,13 @@ var BRAWLERS = {
 		"range": 11.0, "pspeed": 22.0, "psize": 0.24, "pierce": false, "reload": 1.3,
 		"color": Color(0.92, 0.93, 0.35), "accent": Color(1.0, 0.95, 0.5), "proj_color": Color(1.0, 1.0, 0.6),
 		"shape": "firefly", "fx": {"homing": 2.4}, "sup": {"type": "swarm", "name": "Leuchtschwarm", "desc": "Vier Leuchtkäfer kreisen 4,5 s um dich und verletzen Gegner in der Nähe.",
-			"radius": 2.3, "dur": 4.5, "tick": 0.45, "dmg": 200.0}
+			"radius": 2.3, "dur": 4.5, "tick": 0.45, "dmg": 200.0},
+		"gadgets": [
+			{"key": "swarm", "name": "Glühwürmchenschwarm", "type": "haste", "dur": 3.5, "f": 0.35, "desc": "Du bist 3,5 s lang 35% schneller."},
+			{"key": "flash", "name": "Leuchtblitz", "type": "emp", "radius": 3.0, "dur": 0.8, "desc": "Betäubt alle Gegner im Radius 3 für 0,8 s."}],
+		"stars": [
+			{"key": "glow", "name": "Lichtschein", "eff": "charge", "v": 0.35, "desc": "Dein Super lädt 35% schneller auf."},
+			{"key": "flutter", "name": "Flatterherz", "eff": "speed", "v": 0.08, "desc": "Du bist dauerhaft 8% schneller."}]
 	},
 	"marlo": {
 		"name": "Marlo", "role": "Haken-Kontrolleur", "rarity": "Selten", "cost": 500, "min_level": 4, "ai": "ranged",
@@ -369,7 +461,13 @@ var BRAWLERS = {
 		"range": 9.5, "pspeed": 18.0, "psize": 0.32, "pierce": false, "reload": 1.45,
 		"color": Color(0.9, 0.62, 0.15), "accent": Color(0.2, 0.55, 0.85), "proj_color": Color(0.85, 0.85, 0.9),
 		"shape": "hook", "sup": {"type": "fog", "name": "Nebelhorn", "desc": "Ein Hornsignal: Gegner im Kreis werden 3 s langsamer (45%) und sind sichtbar, auch im Busch.",
-			"radius": 5.0, "dur": 3.0, "slow": 0.45, "dmg": 350.0}
+			"radius": 5.0, "dur": 3.0, "slow": 0.45, "dmg": 350.0},
+		"gadgets": [
+			{"key": "net", "name": "Seilnetz", "type": "traps", "n": 3, "dmg": 400.0, "desc": "Legt 3 Fallen um dich: 400 Schaden, kurze Betäubung und Verlangsamung."},
+			{"key": "horn", "name": "Nebelhorn-Stoß", "type": "push", "radius": 4.0, "desc": "Stößt alle Gegner im Radius 4 weg."}],
+		"stars": [
+			{"key": "salt", "name": "Salzige Luft", "eff": "reload", "v": 0.15, "desc": "Du lädst 15% schneller nach."},
+			{"key": "yarn", "name": "Seemannsgarn", "eff": "dr", "v": 0.08, "desc": "Du nimmst dauerhaft 8% weniger Schaden."}]
 	},
 	"sumi": {
 		"name": "Sumi", "role": "Dreierschuss-Jägerin", "rarity": "Episch", "cost": 900, "min_level": 6, "ai": "ranged",
@@ -378,7 +476,13 @@ var BRAWLERS = {
 		"range": 9.5, "pspeed": 25.0, "psize": 0.2, "pierce": false, "reload": 1.25,
 		"color": Color(0.22, 0.24, 0.32), "accent": Color(0.95, 0.25, 0.35), "proj_color": Color(1.0, 0.35, 0.45),
 		"shape": "kunai", "fx": {"reveal": 3.0}, "sup": {"type": "tele", "name": "Schattensprung", "desc": "Verschwindet und taucht durch Wände hindurch am Zielpunkt wieder auf (max. 8 Felder). Danach 2 s schneller.",
-			"range": 8.0, "radius": 1.3, "boost": 2.0}
+			"range": 8.0, "radius": 1.3, "boost": 2.0},
+		"gadgets": [
+			{"key": "veil", "name": "Schleier", "type": "cloak", "dur": 2.5, "desc": "Du bist 2,5 s unsichtbar. Dein nächster Angriff enttarnt dich."},
+			{"key": "stars", "name": "Wurfsterne", "type": "ring", "n": 8, "dmg": 380.0, "desc": "Feuert 8 Geschosse in alle Richtungen (je 380 Schaden)."}],
+		"stars": [
+			{"key": "blade", "name": "Stille Klinge", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
+			{"key": "shade", "name": "Schattenlauf", "eff": "speed", "v": 0.08, "desc": "Du bist dauerhaft 8% schneller."}]
 	},
 	"rivet": {
 		"name": "Rivet", "role": "Wandbrecher", "rarity": "Selten", "cost": 600, "min_level": 5, "ai": "tank",
@@ -388,7 +492,13 @@ var BRAWLERS = {
 		"color": Color(0.9, 0.5, 0.2), "accent": Color(1.0, 0.85, 0.2), "proj_color": Color(1.0, 0.45, 0.2),
 		"atk": "lob", "shape": "hexnut", "lob": {"kind": "charge", "r": 2.6, "life": 4.0, "fuse": 1.0, "dmg": 1700.0, "block_mult": 4.0, "max": 2},
 		"sup": {"type": "cover", "name": "Schrottdeckung", "desc": "Baut drei Schrottwände am Zielpunkt, die 6 s Schüsse blocken. Gegner können sie zerschießen.",
-			"range": 7.0, "radius": 2.7, "life": 6.0, "hp": 2500.0}
+			"range": 7.0, "radius": 2.7, "life": 6.0, "hp": 2500.0},
+		"gadgets": [
+			{"key": "scrap", "name": "Schrottpanzer", "type": "armorgad", "dur": 3.0, "reduce": 0.5, "desc": "3 s lang 50% weniger Schaden."},
+			{"key": "weld", "name": "Schweißfunken", "type": "blast", "radius": 3.0, "dmg": 650.0, "stun": 0.4, "desc": "Schlägt im Radius 3 zu: 650 Schaden, Rückstoß und 0,4 s Betäubung."}],
+		"stars": [
+			{"key": "steel", "name": "Hartstahl", "eff": "dr", "v": 0.1, "desc": "Du nimmst dauerhaft 10% weniger Schaden."},
+			{"key": "shop", "name": "Werkstatt", "eff": "gcd", "v": 0.35, "desc": "Dein Gadget lädt 35% schneller (etwa 10 s statt 16 s)."}]
 	},
 	"pogo": {
 		"name": "Pogo", "role": "Kontrolleur", "rarity": "Selten", "cost": 600, "min_level": 5, "ai": "ranged",
@@ -398,7 +508,13 @@ var BRAWLERS = {
 		"color": Color(0.4, 0.85, 0.35), "accent": Color(1.0, 0.8, 0.2), "proj_color": Color(0.6, 1.0, 0.5),
 		"atk": "lob", "shape": "coil", "lob": {"kind": "trap", "r": 1.7, "life": 9.0, "dmg": 700.0, "slow": 0.5, "slow_t": 2.5, "arm": 0.5, "max": 3},
 		"sup": {"type": "pad", "name": "Sprungfeld", "desc": "Stellt ein Sprungfeld auf: Verbündete (und du) werden 7 Felder in Pfeilrichtung über Wände katapultiert.",
-			"range": 7.0, "radius": 1.6, "life": 6.0, "dist": 7.0}
+			"range": 7.0, "radius": 1.6, "life": 6.0, "dist": 7.0},
+		"gadgets": [
+			{"key": "spring", "name": "Sprungfeder", "type": "backstep", "dist": 6.0, "desc": "Schleudert dich 6 Felder nach hinten."},
+			{"key": "field", "name": "Federfeld", "type": "pool", "radius": 2.6, "slow": 0.5, "life": 4.0, "desc": "Legt 4 s lang eine Pfütze (Radius 2,6), die Gegner um 50% verlangsamt."}],
+		"stars": [
+			{"key": "light", "name": "Federleicht", "eff": "speed", "v": 0.08, "desc": "Du bist dauerhaft 8% schneller."},
+			{"key": "double", "name": "Doppelfeder", "eff": "gcd", "v": 0.35, "desc": "Dein Gadget lädt 35% schneller (etwa 10 s statt 16 s)."}]
 	},
 	"torque": {
 		"name": "Torque", "role": "Unterstützer", "rarity": "Episch", "cost": 900, "min_level": 6, "ai": "support",
@@ -408,7 +524,13 @@ var BRAWLERS = {
 		"color": Color(0.6, 0.65, 0.75), "accent": Color(0.3, 0.9, 0.85), "proj_color": Color(0.85, 0.87, 0.95),
 		"shape": "wrench", "ally_fx": "heal",
 		"sup": {"type": "silence", "name": "Störsender", "desc": "Zerstört gegnerische Fallen, Köder und Zonen im Kreis, verlangsamt und verletzt Gegner.",
-			"radius": 5.5, "dmg": 300.0, "slow": 0.3, "slow_t": 2.0}
+			"radius": 5.5, "dmg": 300.0, "slow": 0.3, "slow_t": 2.0},
+		"gadgets": [
+			{"key": "repair", "name": "Notreparatur", "type": "hot", "heal": 1800.0, "desc": "Heilt dich 3 s lang um insgesamt 1800."},
+			{"key": "pulse", "name": "Störimpuls", "type": "emp", "radius": 3.2, "dur": 0.9, "desc": "Betäubt alle Gegner im Radius 3,2 für 0,9 s."}],
+		"stars": [
+			{"key": "tune", "name": "Feinabstimmung", "eff": "gadpow", "v": 0.4, "desc": "Dein Gadget wirkt 40% stärker (Schaden, Heilung, Dauer)."},
+			{"key": "surge", "name": "Überspannung", "eff": "charge", "v": 0.35, "desc": "Dein Super lädt 35% schneller auf."}]
 	},
 	"morrow": {
 		"name": "Morrow", "role": "Assassine", "rarity": "Episch", "cost": 1000, "min_level": 7, "ai": "assassin",
@@ -418,7 +540,13 @@ var BRAWLERS = {
 		"color": Color(0.5, 0.3, 0.75), "accent": Color(0.95, 0.85, 0.3), "proj_color": Color(1.0, 0.4, 0.4),
 		"shape": "card", "fx": {"chain": {"r": 4.5, "mult": 0.6}},
 		"sup": {"type": "swap", "name": "Tausch", "desc": "Lässt einen Köder zurück und springt zum Zielpunkt (max. 7 Felder, nicht durch Wände).",
-			"range": 7.0, "radius": 1.3, "life": 5.0, "hp": 1500.0}
+			"range": 7.0, "radius": 1.3, "life": 5.0, "hp": 1500.0},
+		"gadgets": [
+			{"key": "mist", "name": "Nebelschritt", "type": "cloak", "dur": 2.5, "desc": "Du bist 2,5 s unsichtbar. Dein nächster Angriff enttarnt dich."},
+			{"key": "whip", "name": "Kettenpeitsche", "type": "fwddash", "dist": 4.5, "dmg": 600.0, "desc": "Stürmt 4,5 Felder nach vorn und verursacht 600 Schaden."}],
+		"stars": [
+			{"key": "act", "name": "Letzter Akt", "eff": "lowhp", "v": 0.2, "desc": "Unter 50% Leben machst du 20% mehr Schaden."},
+			{"key": "ghost", "name": "Gespensterhaut", "eff": "dr", "v": 0.08, "desc": "Du nimmst dauerhaft 8% weniger Schaden."}]
 	},
 	"klink": {
 		"name": "Klink", "role": "Tank", "rarity": "Episch", "cost": 1000, "min_level": 7, "ai": "tank",
@@ -428,7 +556,13 @@ var BRAWLERS = {
 		"color": Color(0.95, 0.95, 1.0), "accent": Color(0.9, 0.2, 0.3), "proj_color": Color(1.0, 1.0, 1.0),
 		"atk": "combo", "spread3": 100.0, "dmg3": 1.9,
 		"sup": {"type": "parry", "name": "Parade", "desc": "1,3 s lang pariert der nächste Treffer: kein Schaden, dafür Gegenschlag mit Betäubung.",
-			"dur": 1.3, "radius": 3.2, "dmg": 1200.0, "stun": 0.7}
+			"dur": 1.3, "radius": 3.2, "dmg": 1200.0, "stun": 0.7},
+		"gadgets": [
+			{"key": "spin", "name": "Klingenwirbel", "type": "blast", "radius": 2.8, "dmg": 650.0, "stun": 0.3, "desc": "Schlägt im Radius 2,8 zu: 650 Schaden, Rückstoß und 0,3 s Betäubung."},
+			{"key": "will", "name": "Eiserner Wille", "type": "armorgad", "dur": 3.0, "reduce": 0.5, "desc": "3 s lang 50% weniger Schaden."}],
+		"stars": [
+			{"key": "parry", "name": "Scharfer Parier", "eff": "dr", "v": 0.1, "desc": "Du nimmst dauerhaft 10% weniger Schaden."},
+			{"key": "dance", "name": "Klingentanz", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."}]
 	},
 	"velvet": {
 		"name": "Velvet", "role": "Kontrolleur", "rarity": "Mythisch", "cost": 1400, "min_level": 9, "ai": "ranged",
@@ -438,7 +572,13 @@ var BRAWLERS = {
 		"color": Color(0.95, 0.4, 0.65), "accent": Color(0.4, 0.2, 0.55), "proj_color": Color(1.0, 0.5, 0.75),
 		"shape": "ribbon", "trail_zone": true,
 		"sup": {"type": "line", "name": "Gefahrenlinie", "desc": "Zwei Markierungen werden durch eine Gefahrenlinie verbunden. Nach kurzer Warnung verletzt sie Gegner, die sie kreuzen.",
-			"start": 1.5, "len": 9.0, "w": 1.3, "delay": 0.8, "life": 3.0, "dmg": 300.0}
+			"start": 1.5, "len": 9.0, "w": 1.3, "delay": 0.8, "life": 3.0, "dmg": 300.0},
+		"gadgets": [
+			{"key": "trap", "name": "Samtfalle", "type": "traps", "n": 3, "dmg": 450.0, "desc": "Legt 3 Fallen um dich: 450 Schaden, kurze Betäubung und Verlangsamung."},
+			{"key": "creep", "name": "Schleichschritt", "type": "cloak", "dur": 2.0, "desc": "Du bist 2 s unsichtbar. Dein nächster Angriff enttarnt dich."}],
+		"stars": [
+			{"key": "paw", "name": "Weiche Pfote", "eff": "speed", "v": 0.08, "desc": "Du bist dauerhaft 8% schneller."},
+			{"key": "cold", "name": "Kaltes Spiel", "eff": "gcd", "v": 0.35, "desc": "Dein Gadget lädt 35% schneller (etwa 10 s statt 16 s)."}]
 	},
 	"skiff": {
 		"name": "Skiff", "role": "Schadensverursacher", "rarity": "Selten", "cost": 600, "min_level": 5, "ai": "ranged",
@@ -448,7 +588,13 @@ var BRAWLERS = {
 		"color": Color(0.35, 0.65, 0.9), "accent": Color(0.95, 0.85, 0.5), "proj_color": Color(1.0, 0.75, 0.3),
 		"atk": "boom", "shape": "boomerang", "boom_lat": 1.6,
 		"sup": {"type": "wind", "name": "Windkanal", "desc": "Ein Windkanal schiebt Gegner 4 s lang in Richtung und beschleunigt Verbündete.",
-			"range": 8.0, "len": 9.0, "w": 3.4, "life": 4.0}
+			"range": 8.0, "len": 9.0, "w": 3.4, "life": 4.0},
+		"gadgets": [
+			{"key": "tail", "name": "Rückenwind", "type": "haste", "dur": 3.0, "f": 0.4, "desc": "Du bist 3 s lang 40% schneller."},
+			{"key": "gust", "name": "Windstoß", "type": "push", "radius": 4.0, "desc": "Stößt alle Gegner im Radius 4 weg."}],
+		"stars": [
+			{"key": "gale", "name": "Böenreiter", "eff": "reload", "v": 0.15, "desc": "Du lädst 15% schneller nach."},
+			{"key": "eye", "name": "Sturmauge", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."}]
 	},
 	"mica": {
 		"name": "Mica", "role": "Scharfschütze", "rarity": "Mythisch", "cost": 1400, "min_level": 9, "ai": "sniper",
@@ -458,7 +604,13 @@ var BRAWLERS = {
 		"color": Color(0.7, 0.75, 0.85), "accent": Color(1.0, 0.8, 0.3), "proj_color": Color(0.9, 0.95, 1.0),
 		"shape": "lance", "charge": 1.5,
 		"sup": {"type": "watch", "name": "Beobachtungspunkt", "desc": "Ein Beobachtungsposten deckt Gegner im Kreis auf und markiert sie (+25% Schaden) für 5 s.",
-			"range": 9.0, "radius": 5.0, "life": 5.0}
+			"range": 9.0, "radius": 5.0, "life": 5.0},
+		"gadgets": [
+			{"key": "glass", "name": "Fernglasblick", "type": "mark", "radius": 7.0, "dur": 3.0, "desc": "Markiert alle Gegner im Radius 7 für 3 s: sie nehmen 25% mehr Schaden."},
+			{"key": "move", "name": "Standortwechsel", "type": "backstep", "dist": 5.0, "desc": "Schleudert dich 5 Felder nach hinten."}],
+		"stars": [
+			{"key": "stand", "name": "Fester Stand", "eff": "dmg", "v": 0.1, "desc": "Deine Angriffe machen dauerhaft 10% mehr Schaden."},
+			{"key": "patience", "name": "Geduld", "eff": "charge", "v": 0.35, "desc": "Dein Super lädt 35% schneller auf."}]
 	},
 	"rumble": {
 		"name": "Rumble", "role": "Tank", "rarity": "Mythisch", "cost": 1400, "min_level": 9, "ai": "tank",
@@ -468,7 +620,13 @@ var BRAWLERS = {
 		"color": Color(0.85, 0.45, 0.3), "accent": Color(0.95, 0.9, 0.5), "proj_color": Color(0.9, 0.35, 0.3),
 		"shape": "drum", "bounce": 2,
 		"sup": {"type": "split", "name": "Zerplatzen", "desc": "Die Kugel zerplatzt in 5 kleine, abprallende Kugeln.",
-			"n": 5, "angle": 90.0, "range": 8.0, "speed": 16.0, "psize": 0.3, "dmg": 420.0, "bounce": 1}
+			"n": 5, "angle": 90.0, "range": 8.0, "speed": 16.0, "psize": 0.3, "dmg": 420.0, "bounce": 1},
+		"gadgets": [
+			{"key": "drum", "name": "Trommelwirbel", "type": "emp", "radius": 3.4, "dur": 0.8, "desc": "Betäubt alle Gegner im Radius 3,4 für 0,8 s."},
+			{"key": "hide", "name": "Dickes Fell", "type": "armorgad", "dur": 3.0, "reduce": 0.5, "desc": "3 s lang 50% weniger Schaden."}],
+		"stars": [
+			{"key": "bass", "name": "Dröhnender Bass", "eff": "gadpow", "v": 0.4, "desc": "Dein Gadget wirkt 40% stärker (Schaden, Heilung, Dauer)."},
+			{"key": "wild", "name": "Wüster Kerl", "eff": "killheal", "v": 0.25, "desc": "Besiegst du einen Gegner, heilst du 25% deines Lebens."}]
 	},
 	"nori": {
 		"name": "Nori", "role": "Assassine", "rarity": "Selten", "cost": 600, "min_level": 5, "ai": "assassin",
@@ -478,7 +636,13 @@ var BRAWLERS = {
 		"color": Color(0.95, 0.35, 0.3), "accent": Color(1.0, 0.85, 0.6), "proj_color": Color(1.0, 0.7, 0.6),
 		"melee": true,
 		"sup": {"type": "jet", "name": "Wasserstrahl", "desc": "Ein Wasserstrahl schleudert Gegner 9 Felder zurück (nicht durch Wände).",
-			"range": 9.0, "w": 2.4, "dmg": 600.0, "push": 9.0}
+			"range": 9.0, "w": 2.4, "dmg": 600.0, "push": 9.0},
+		"gadgets": [
+			{"key": "current", "name": "Strömungssprung", "type": "fwddash", "dist": 5.0, "dmg": 650.0, "desc": "Stürmt 5 Felder nach vorn und verursacht 650 Schaden."},
+			{"key": "deep", "name": "Tiefenflucht", "type": "cloak", "dur": 2.5, "desc": "Du bist 2,5 s unsichtbar. Dein nächster Angriff enttarnt dich."}],
+		"stars": [
+			{"key": "pull", "name": "Sog der Tiefe", "eff": "leech", "v": 0.12, "desc": "Du heilst dich um 12% des verursachten Schadens."},
+			{"key": "river", "name": "Flussläuferin", "eff": "speed", "v": 0.08, "desc": "Du bist dauerhaft 8% schneller."}]
 	},
 	"brine": {
 		"name": "Brine", "role": "Kontrolleur", "rarity": "Episch", "cost": 900, "min_level": 6, "ai": "ranged",
@@ -488,7 +652,13 @@ var BRAWLERS = {
 		"color": Color(0.95, 0.7, 0.75), "accent": Color(0.35, 0.6, 0.8), "proj_color": Color(0.95, 0.8, 0.85),
 		"atk": "lob", "shape": "urchin", "lob": {"kind": "shell", "r": 1.6, "life": 10.0, "dmg": 700.0, "root": 1.5, "arm": 0.5, "max": 3},
 		"sup": {"type": "relocate", "name": "Gezeitenruf", "desc": "Versetzt alle deine Fallen zum Zielpunkt und schärft sie neu.",
-			"range": 9.0, "radius": 2.5}
+			"range": 9.0, "radius": 2.5},
+		"gadgets": [
+			{"key": "urchin", "name": "Seeigelfeld", "type": "traps", "n": 3, "dmg": 500.0, "desc": "Legt 3 Fallen um dich: 500 Schaden, kurze Betäubung und Verlangsamung."},
+			{"key": "whirl", "name": "Strudel", "type": "pool", "radius": 2.6, "slow": 0.5, "life": 4.0, "desc": "Legt 4 s lang eine Pfütze (Radius 2,6), die Gegner um 50% verlangsamt."}],
+		"stars": [
+			{"key": "saltw", "name": "Salzwasser", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
+			{"key": "abyss", "name": "Tiefsee", "eff": "dr", "v": 0.08, "desc": "Du nimmst dauerhaft 8% weniger Schaden."}]
 	},
 	"astra": {
 		"name": "Astra", "role": "Unterstützer", "rarity": "Mythisch", "cost": 1400, "min_level": 9, "ai": "support",
@@ -498,7 +668,13 @@ var BRAWLERS = {
 		"color": Color(0.25, 0.3, 0.6), "accent": Color(1.0, 0.85, 0.3), "proj_color": Color(1.0, 0.9, 0.4),
 		"shape": "comet", "ally_fx": "mark",
 		"sup": {"type": "linkally", "name": "Sternenband", "desc": "Verbindet dich mit einem Verbündeten in der Nähe: 5 s lang wird Schaden geteilt. Ohne Verbündeten: kleiner Schutz.",
-			"radius": 9.0, "dur": 5.0}
+			"radius": 9.0, "dur": 5.0},
+		"gadgets": [
+			{"key": "heal", "name": "Sternenheilung", "type": "healpulse", "radius": 4.5, "heal": 1400.0, "desc": "Heilt dich und Verbündete im Radius 4,5 um je 1400."},
+			{"key": "ward", "name": "Sternenschutz", "type": "armorgad", "dur": 3.0, "reduce": 0.4, "desc": "3 s lang 40% weniger Schaden."}],
+		"stars": [
+			{"key": "dust", "name": "Sternenstaub", "eff": "gadpow", "v": 0.4, "desc": "Dein Gadget wirkt 40% stärker (Schaden, Heilung, Dauer)."},
+			{"key": "shine", "name": "Leuchtkraft", "eff": "charge", "v": 0.35, "desc": "Dein Super lädt 35% schneller auf."}]
 	},
 	"kaz": {
 		"name": "Kaz", "role": "Armbrust-Jäger", "rarity": "Legendär", "cost": 3000, "min_level": 12, "ai": "sniper",
@@ -507,7 +683,13 @@ var BRAWLERS = {
 		"range": 13.0, "pspeed": 25.0, "psize": 0.28, "pierce": true, "reload": 1.5,
 		"color": Color(0.88, 0.3, 0.6), "accent": Color(1.0, 0.95, 0.75), "proj_color": Color(1.0, 0.85, 0.5),
 		"shape": "arrow", "fx": {"mark": 2.5}, "sup": {"type": "focus", "name": "Fokus", "desc": "5 s lang größere Reichweite, mehr Schaden und schnelleres Nachladen.",
-			"dur": 5.0, "range_mult": 1.3, "dmg_mult": 1.3}
+			"dur": 5.0, "range_mult": 1.3, "dmg_mult": 1.3},
+		"gadgets": [
+			{"key": "mark", "name": "Zielmarkierung", "type": "mark", "radius": 7.0, "dur": 3.0, "desc": "Markiert alle Gegner im Radius 7 für 3 s: sie nehmen 25% mehr Schaden."},
+			{"key": "leap", "name": "Samurai-Sprung", "type": "backstep", "dist": 6.0, "desc": "Schleudert dich 6 Felder nach hinten."}],
+		"stars": [
+			{"key": "breath", "name": "Ruhiger Atem", "eff": "dmg", "v": 0.1, "desc": "Deine Angriffe machen dauerhaft 10% mehr Schaden."},
+			{"key": "draw", "name": "Schneller Spanner", "eff": "reload", "v": 0.15, "desc": "Du lädst 15% schneller nach."}]
 	},
 	"tempus": {
 		"name": "Tempus", "role": "Zeitbremser", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "ranged",
@@ -517,7 +699,13 @@ var BRAWLERS = {
 		"color": Color(0.92, 0.75, 0.3), "accent": Color(0.3, 0.75, 0.8), "proj_color": Color(1.0, 0.88, 0.45),
 		"shape": "sand", "fx": {"slow": [0.3, 1.5]}, "design": "float",
 		"sup": {"type": "timebubble", "name": "Zeitblase", "desc": "Eine Blase, in der Gegner 70% langsamer sind und gegnerische Schüsse fast stehen bleiben. Verbündete sind nicht betroffen.",
-			"range": 9.0, "radius": 3.6, "life": 4.5, "slow": 0.7, "pslow": 0.65}
+			"range": 9.0, "radius": 3.6, "life": 4.5, "slow": 0.7, "pslow": 0.65},
+		"gadgets": [
+			{"key": "rift", "name": "Zeitriss", "type": "pool", "radius": 2.8, "slow": 0.55, "life": 4.0, "desc": "Legt 4 s lang eine Pfütze (Radius 2,8), die Gegner um 55% verlangsamt."},
+			{"key": "second", "name": "Sekundensprung", "type": "backstep", "dist": 5.5, "desc": "Schleudert dich 5,5 Felder nach hinten."}],
+		"stars": [
+			{"key": "gain", "name": "Zeitgewinn", "eff": "gcd", "v": 0.35, "desc": "Dein Gadget lädt 35% schneller (etwa 10 s statt 16 s)."},
+			{"key": "defer", "name": "Gestundete Zeit", "eff": "reload", "v": 0.12, "desc": "Du lädst 12% schneller nach."}]
 	},
 	"echo": {
 		"name": "Echo", "role": "Doppelschütze", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "ranged",
@@ -527,7 +715,13 @@ var BRAWLERS = {
 		"color": Color(0.55, 0.85, 0.8), "accent": Color(1.0, 0.9, 0.5), "proj_color": Color(0.6, 1.0, 0.9),
 		"shape": "echo", "echo": {"delay": 0.8, "mult": 0.7}, "design": "float",
 		"sup": {"type": "clone", "name": "Nachbild", "desc": "Ein Nachbild erscheint vor dir. 6 s lang feuert es jeden deiner Schüsse mit. Gegner können es zerstören.",
-			"radius": 1.6, "dur": 6.0, "hp": 1600.0}
+			"radius": 1.6, "dur": 6.0, "hp": 1600.0},
+		"gadgets": [
+			{"key": "ring", "name": "Widerhall", "type": "ring", "n": 8, "dmg": 380.0, "desc": "Feuert 8 Geschosse in alle Richtungen (je 380 Schaden)."},
+			{"key": "reso", "name": "Resonanz", "type": "supercharge", "amount": 30.0, "desc": "Lädt deinen Super um 30% auf."}],
+		"stars": [
+			{"key": "after", "name": "Nachhall", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
+			{"key": "hall", "name": "Hall", "eff": "charge", "v": 0.35, "desc": "Dein Super lädt 35% schneller auf."}]
 	},
 	"kronos": {
 		"name": "Kronos", "role": "Zeitstopper", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "tank",
@@ -537,7 +731,13 @@ var BRAWLERS = {
 		"color": Color(0.5, 0.4, 0.3), "accent": Color(0.95, 0.8, 0.3), "proj_color": Color(1.0, 0.85, 0.35),
 		"shape": "clockhand", "fx": {"pullin": 2.5}, "design": "float",
 		"sup": {"type": "stop", "name": "Zeitstopp", "desc": "Friert alle Gegner im Kreis 1,6 s ein. Schaden in dieser Zeit wird gespeichert und danach mit +30% auf einmal verteilt.",
-			"radius": 5.0, "dur": 1.6}
+			"radius": 5.0, "dur": 1.6},
+		"gadgets": [
+			{"key": "plate", "name": "Zeitpanzer", "type": "armorgad", "dur": 3.5, "reduce": 0.55, "desc": "3,5 s lang 55% weniger Schaden."},
+			{"key": "wave", "name": "Zeitwelle", "type": "push", "radius": 4.0, "desc": "Stößt alle Gegner im Radius 4 weg."}],
+		"stars": [
+			{"key": "old", "name": "Uralt", "eff": "dr", "v": 0.12, "desc": "Du nimmst dauerhaft 12% weniger Schaden."},
+			{"key": "eternal", "name": "Ewigkeit", "eff": "gadpow", "v": 0.4, "desc": "Dein Gadget wirkt 40% stärker (Schaden, Heilung, Dauer)."}]
 	},
 	"frost": {
 		"name": "Frost", "role": "Eismagier", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "ranged",
@@ -547,7 +747,13 @@ var BRAWLERS = {
 		"color": Color(0.7, 0.9, 1.0), "accent": Color(0.3, 0.5, 0.9), "proj_color": Color(0.7, 0.95, 1.0),
 		"shape": "icicle", "fx": {"chill": 1}, "design": "float",
 		"sup": {"type": "frostnova", "name": "Frostnova", "desc": "Eine Eiswelle um dich: verletzt Gegner und gibt jedem 2 Frost. Der nächste Treffer friert sie ein.",
-			"radius": 5.0, "dmg": 700.0, "stacks": 2}
+			"radius": 5.0, "dmg": 700.0, "stacks": 2},
+		"gadgets": [
+			{"key": "ice", "name": "Eisfläche", "type": "pool", "radius": 2.8, "slow": 0.55, "life": 5.0, "desc": "Legt 5 s lang eine Pfütze (Radius 2,8), die Gegner um 55% verlangsamt."},
+			{"key": "ring", "name": "Frostring", "type": "emp", "radius": 3.0, "dur": 0.8, "desc": "Betäubt alle Gegner im Radius 3 für 0,8 s."}],
+		"stars": [
+			{"key": "cold", "name": "Eiskalt", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
+			{"key": "burn", "name": "Gefrierbrand", "eff": "gcd", "v": 0.35, "desc": "Dein Gadget lädt 35% schneller (etwa 10 s statt 16 s)."}]
 	},
 	"prisma": {
 		"name": "Prisma", "role": "Lichtbrecherin", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "support",
@@ -557,7 +763,13 @@ var BRAWLERS = {
 		"color": Color(0.85, 0.7, 1.0), "accent": Color(0.4, 0.95, 0.9), "proj_color": Color(0.75, 0.9, 1.0),
 		"shape": "prism", "ally_fx": "heal", "design": "float",
 		"sup": {"type": "portal", "name": "Portal-Paar", "desc": "Setzt ein Portal an deine Position und eines am Zielpunkt. 7 s lang werden alle, die eintreten (auch Gegner), zum anderen Portal gebracht.",
-			"range": 10.0, "radius": 1.3, "life": 7.0}
+			"range": 10.0, "radius": 1.3, "life": 7.0},
+		"gadgets": [
+			{"key": "arc", "name": "Lichtbogen", "type": "healpulse", "radius": 4.0, "heal": 1300.0, "desc": "Heilt dich und Verbündete im Radius 4 um je 1300."},
+			{"key": "blind", "name": "Blendung", "type": "emp", "radius": 3.2, "dur": 0.9, "desc": "Betäubt alle Gegner im Radius 3,2 für 0,9 s."}],
+		"stars": [
+			{"key": "refract", "name": "Brechung", "eff": "gadpow", "v": 0.4, "desc": "Dein Gadget wirkt 40% stärker (Schaden, Heilung, Dauer)."},
+			{"key": "rainbow", "name": "Regenbogen", "eff": "speed", "v": 0.08, "desc": "Du bist dauerhaft 8% schneller."}]
 	},
 	"geode": {
 		"name": "Geode", "role": "Panzerwächter", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "tank",
@@ -567,7 +779,13 @@ var BRAWLERS = {
 		"color": Color(0.45, 0.65, 0.85), "accent": Color(0.9, 0.5, 0.95), "proj_color": Color(0.7, 0.9, 1.0),
 		"shape": "shard", "passive": "armor", "fx": {"knock": 2.0}, "design": "float",
 		"sup": {"type": "burst", "name": "Bersten", "desc": "Der Panzer birst und gibt 90% des zuletzt eingesteckten Schadens an alle Gegner im Kreis zurück (mindestens 700, höchstens 3500).",
-			"radius": 4.8, "min": 700.0, "cap": 3500.0, "stun": 0.4}
+			"radius": 4.8, "min": 700.0, "cap": 3500.0, "stun": 0.4},
+		"gadgets": [
+			{"key": "crystal", "name": "Kristallpanzer", "type": "armorgad", "dur": 4.0, "reduce": 0.55, "desc": "4 s lang 55% weniger Schaden."},
+			{"key": "splint", "name": "Splitterbruch", "type": "ring", "n": 10, "dmg": 400.0, "desc": "Feuert 10 Geschosse in alle Richtungen (je 400 Schaden)."}],
+		"stars": [
+			{"key": "rock", "name": "Felsklotz", "eff": "dr", "v": 0.12, "desc": "Du nimmst dauerhaft 12% weniger Schaden."},
+			{"key": "press", "name": "Druck", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."}]
 	},
 	"vesper": {
 		"name": "Vesper", "role": "Blutjägerin", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "assassin",
@@ -577,7 +795,13 @@ var BRAWLERS = {
 		"color": Color(0.35, 0.15, 0.4), "accent": Color(1.0, 0.25, 0.4), "proj_color": Color(0.95, 0.3, 0.45),
 		"shape": "bat", "design": "float",
 		"sup": {"type": "bloodmoon", "name": "Blutmond", "desc": "5 s lang heilt jeder Treffer dich um 70% des Schadens. Du bist dabei schneller.",
-			"radius": 1.8, "dur": 5.0, "leech": 0.7}
+			"radius": 1.8, "dur": 5.0, "leech": 0.7},
+		"gadgets": [
+			{"key": "leap", "name": "Blutsprung", "type": "fwddash", "dist": 5.0, "dmg": 700.0, "desc": "Stürmt 5 Felder nach vorn und verursacht 700 Schaden."},
+			{"key": "bat", "name": "Fledermausform", "type": "cloak", "dur": 2.5, "desc": "Du bist 2,5 s unsichtbar. Dein nächster Angriff enttarnt dich."}],
+		"stars": [
+			{"key": "thirst", "name": "Durst", "eff": "leech", "v": 0.15, "desc": "Du heilst dich um 15% des verursachten Schadens."},
+			{"key": "bloom", "name": "Nachtblüte", "eff": "killheal", "v": 0.25, "desc": "Besiegst du einen Gegner, heilst du 25% deines Lebens."}]
 	},
 	"joker": {
 		"name": "Joker", "role": "Glücksspieler", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "all",
@@ -587,7 +811,13 @@ var BRAWLERS = {
 		"color": Color(0.75, 0.2, 0.3), "accent": Color(1.0, 0.85, 0.3), "proj_color": Color(1.0, 0.9, 0.4),
 		"shape": "die", "gamble": {"lo": 0.4, "hi": 2.0}, "design": "float",
 		"sup": {"type": "dice", "name": "Würfelwurf", "desc": "Würfelt 1 bis 6: 1 Pech (-500 Leben), 2 Funken, 3 Tempo, 4 Schild, 5 Salve in alle Richtungen, 6 Jackpot (heilt und sprengt).",
-			"radius": 1.8, "dmg": 900.0}
+			"radius": 1.8, "dmg": 900.0},
+		"gadgets": [
+			{"key": "luck", "name": "Glückssprung", "type": "haste", "dur": 3.0, "f": 0.4, "desc": "Du bist 3 s lang 40% schneller."},
+			{"key": "cheat", "name": "Falschspiel", "type": "traps", "n": 3, "dmg": 500.0, "desc": "Legt 3 Fallen um dich: 500 Schaden, kurze Betäubung und Verlangsamung."}],
+		"stars": [
+			{"key": "double", "name": "Doppelt oder nichts", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
+			{"key": "ace", "name": "Ass im Ärmel", "eff": "charge", "v": 0.35, "desc": "Dein Super lädt 35% schneller auf."}]
 	},
 	"mull": {
 		"name": "Mull", "role": "Untergrund-Jäger", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "assassin",
@@ -597,7 +827,13 @@ var BRAWLERS = {
 		"color": Color(0.55, 0.4, 0.3), "accent": Color(1.0, 0.65, 0.25), "proj_color": Color(1.0, 0.7, 0.3),
 		"shape": "drill", "fx": {"stick": {"delay": 1.0, "mult": 1.0, "r": 1.6}}, "design": "float",
 		"sup": {"type": "burrow", "name": "Untergrund", "desc": "2,5 s lang gräbst du dich unverwundbar und unsichtbar durch Wände. Beim Auftauchen gibt es einen Schlag.",
-			"radius": 2.6, "dur": 2.5, "dmg": 1000.0, "stun": 0.5}
+			"radius": 2.6, "dur": 2.5, "dmg": 1000.0, "stun": 0.5},
+		"gadgets": [
+			{"key": "hill", "name": "Maulwurfshügel", "type": "traps", "n": 3, "dmg": 500.0, "desc": "Legt 3 Fallen um dich: 500 Schaden, kurze Betäubung und Verlangsamung."},
+			{"key": "shock", "name": "Erdstoß", "type": "blast", "radius": 3.0, "dmg": 600.0, "stun": 0.4, "desc": "Schlägt im Radius 3 zu: 600 Schaden, Rückstoß und 0,4 s Betäubung."}],
+		"stars": [
+			{"key": "claws", "name": "Scharfe Krallen", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
+			{"key": "tunnel", "name": "Dunkle Gänge", "eff": "speed", "v": 0.08, "desc": "Du bist dauerhaft 8% schneller."}]
 	},
 	"nova": {
 		"name": "Nova", "role": "Düsenjäger", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "ranged",
@@ -697,6 +933,8 @@ var BRAWLERS = {
 	}
 }
 
+const GAD_COOLDOWN = 16.0
+
 const QUEST_POOL = [
 	{"k": "play", "text": "Spiele %d Match(es)", "goals": [2, 3], "coins": 40, "xp": 40},
 	{"k": "kills", "text": "Besiege %d Gegner", "goals": [4, 6], "coins": 50, "xp": 50},
@@ -709,11 +947,13 @@ const QUEST_POOL = [
 
 
 func _ready() -> void:
+	Creator.load_all()
 	for id in order:
 		trophies[id] = 0
 	for id in ["bolt", "rocko", "mira", "dorn"]:
 		owned[id] = true
 	load_data()
+	Creator.mark_owned()
 	_refresh_quests()
 
 
@@ -831,7 +1071,7 @@ func _refresh_event() -> void:
 	var mode = String(keys[wk % keys.size()])
 	var cand = []
 	for id in order:
-		if is_owned(id) and not skin_owned(id, "gold"):
+		if is_owned(id) and not BRAWLERS[id].has("custom") and not skin_owned(id, "gold"):
 			cand.append(id)
 	var bid = ""
 	var sname = "300 Münzen"
@@ -867,7 +1107,7 @@ func _add_skin_quest(today: String) -> void:
 	rng2.seed = hash(today) + 7
 	var cand = []
 	for id in order:
-		if is_owned(id) and not skin_owned(id, "serie"):
+		if is_owned(id) and not BRAWLERS[id].has("custom") and not skin_owned(id, "serie"):
 			cand.append(id)
 	if cand.is_empty():
 		return

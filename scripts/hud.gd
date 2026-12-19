@@ -291,7 +291,7 @@ func _process(delta: float) -> void:
 	else:
 		atk_c = Vector2(size.x - 170.0, size.y - 150.0)
 		sup_c = Vector2(size.x - 345.0, size.y - 100.0)
-	gad_c = sup_c + (Vector2(-125.0, -5.0) if not Game.left_hand else Vector2(125.0, -5.0))
+	gad_c = sup_c + (Vector2(-95.0, -110.0) if not Game.left_hand else Vector2(95.0, -110.0))
 	cancel_c = sup_c + Vector2(-30.0, -200.0)
 	queue_redraw()
 
@@ -502,8 +502,9 @@ func _draw_controls(s: Vector2, pl) -> void:
 		draw_circle(gad_c, gad_r, Color(0.3, 0.85, 0.45) if gr else Color(0.28, 0.25, 0.4))
 		Glyph.paint(self, "gear", gad_c, 30)
 		if not gr:
-			draw_arc(gad_c, gad_r - 3.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - pl.gad_cd / Fighter.GADGET_CD), 32, Color(0.3, 0.85, 0.45), 6.0)
-			_text(gad_c + Vector2(0, 52), "%d s" % int(ceil(pl.gad_cd)), 20, Color(1, 1, 1))
+			var gfrac = clampf(1.0 - pl.gad_cd / Game.GAD_COOLDOWN, 0.0, 1.0)
+			draw_arc(gad_c, gad_r - 4.0, -PI * 0.5, -PI * 0.5 + TAU * gfrac, 32, Color(0.5, 1.0, 0.6), 6.0)
+			_text(gad_c + Vector2(0, 52), "%d" % int(ceil(pl.gad_cd)), 20, Color(1, 1, 1))
 	if sup_live and sup_vec.length() > 0.05:
 		var kp2 = sup_c + sup_vec * sup_r * 3.4
 		draw_circle(kp2, 24.0, Color(1.0, 0.9, 0.4, 0.75))

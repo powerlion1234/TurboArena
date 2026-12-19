@@ -35,6 +35,8 @@ func _ready() -> void:
 		await t_kits()
 		await t_fx()
 		await t_new()
+	if which in ["all", "creator"]:
+		await t_creator()
 	if which in ["all", "touch"]:
 		await t_touch()
 	if which in ["all", "modes"]:
@@ -2261,6 +2263,39 @@ func t_new() -> void:
 	ok(ms.burrow_t <= 0.0 and ms.collision_mask == 1 and 1.0e9 - mfoe.hp > 500.0, "mull: Auftauchen schlägt zu (%d)" % int(1.0e9 - mfoe.hp))
 	rm(a, ms)
 	rm(a, mfoe)
+	# Alle Brawler: 2 Gadgets, 2 Starpowers, Gadgets laufen ohne Fehler, Abklingzeit 16 s, unbegrenzt
+	var gtypes = ["backstep", "fwddash", "ring", "hot", "healpulse", "emp", "push", "blast", "pool", "mark", "haste", "reload", "supercharge", "cloak", "cheesepad", "tailwhip", "acornpile", "traps", "armorgad"]
+	var seffs = ["dr", "dmg", "speed", "reload", "leech", "charge", "gcd", "lowhp", "killheal", "gadpow"]
+	for id in Game.order:
+		var gl = Game.gadgets_of(id)
+		var sl = Game.stars_of(id)
+		ok(gl.size() == 2 and sl.size() == 2, "%s: 2 Gadgets und 2 Starpowers" % id)
+		for g in gl:
+			ok(gtypes.has(String(g["type"])) and String(g["desc"]) != "", "%s: Gadget %s gueltig" % [id, g["name"]])
+		for sp in sl:
+			ok(String(sp["desc"]) != "" and (sp.has("eff") == seffs.has(String(sp.get("eff", ""))) or not sp.has("eff")), "%s: Starpower %s gueltig" % [id, sp["name"]])
+	for id in Game.order:
+		for gi in 2:
+			Game.loadout = {}
+			Game.loadout[id] = {"g": gi, "s": 0}
+			var gf = shooter(a, id)
+			gf.position = Vector3.ZERO
+			gf.face_dir = Vector3(0, 0, -1)
+			var gfoe = dummy(a, 1, Vector3(0, 0, -2.0))
+			var old_pl = a.player
+			a.player = gf
+			gf.gad_cd = 0.0
+			gf.set("stun", 0.0)
+			var used = gf.use_gadget()
+			ok(used and gf.gad_cd > 15.0, "%s: Gadget %d benutzbar, Abklingzeit %.1f" % [id, gi, gf.gad_cd])
+			ok(not gf.use_gadget(), "%s: Gadget %d erst nach Abklingzeit wieder" % [id, gi])
+			gf.gad_cd = 0.0
+			gf.dash = null
+			ok(gf.use_gadget(), "%s: Gadget %d unbegrenzt nutzbar" % [id, gi])
+			a.player = old_pl
+			rm(a, gf)
+			rm(a, gfoe)
+	Game.loadout = {}
 	# Sternenjaeger: Mechaniken, Gadgets, Starpowers
 	for id in ["nova", "orbit", "kosmo"]:
 		ok(Game.gadgets_of(id).size() == 2 and Game.stars_of(id).size() == 2, "%s: 2 Gadgets und 2 Starpowers" % id)
@@ -2271,7 +2306,6 @@ func t_new() -> void:
 	ok(nj.jet_t > 3.0, "nova: Jetpack fliegt (%.1f)" % nj.jet_t)
 	await get_tree().create_timer(3.8).timeout
 	ok(nj.jet_t <= 0.0 and nj.collision_mask == 1 and nj.model.position.y < 0.05, "nova: Landung nach dem Flug")
-	nj.gad_left = 3
 	nj.gad_cd = 0.0
 	nj.face_dir = Vector3(0, 0, -1)
 	var np0 = nj.global_position
@@ -2288,7 +2322,6 @@ func t_new() -> void:
 	ok(os_.hp >= oh and os_.sat_n == 0, "orbit: Satelliten fangen Treffer ab")
 	os_.take_damage(500.0, of_)
 	ok(os_.hp < oh, "orbit: danach wieder verwundbar")
-	os_.gad_left = 3
 	os_.gad_cd = 0.0
 	os_.set("stun", 0.0)
 	Game.loadout = {}
@@ -2364,7 +2397,6 @@ func t_new() -> void:
 		mk.do_super(Vector3.ZERO, 0.0)
 		await get_tree().create_timer(0.2).timeout
 		ok(a.block_at(mk.global_position) == null, "mike: taucht nie in einer Wand auf")
-	mk.gad_left = 3
 	mk.gad_cd = 0.0
 	Game.loadout = {}
 	ok(mk.use_gadget(), "mike: Gadget Kaesefalle")
@@ -2399,4 +2431,86 @@ func t_new() -> void:
 	Game.cycle_loadout("kosmo", "s")
 	ok(Game.sel_g("kosmo") == 1 and Game.sel_s("kosmo") == 1, "Loadout: Gadget und Starpower wechseln")
 	Game.loadout = {}
+	a.queue_free()
+
+
+func t_creator() -> void:
+	print("== Brawler-Creator ==")
+	var d0 = Creator.default_draft()
+	ok(Creator.score(d0) <= Creator.SCORE_LIMIT, "creator: Standard-Entwurf erlaubt (%.2f)" % Creator.score(d0))
+	var e0 = Creator.build_entry(d0, "c_test")
+	for k in ["hp", "speed", "damage", "count", "spread", "range", "pspeed", "psize", "pierce", "reload", "color", "accent", "proj_color", "shape", "fx", "sup", "gadgets", "stars", "ai", "role", "rarity", "min_level", "cost", "desc", "look"]:
+		ok(e0.has(k), "creator: Eintrag hat %s" % k)
+	ok(e0["gadgets"].size() == 2 and e0["stars"].size() == 2, "creator: 2 Gadgets und 2 Starpowers")
+	# Jede Aussehen-Option baut ein vollständiges Modell
+	for l in Creator.LOOK:
+		for i in l["o"].size():
+			var dd = Creator.default_draft()
+			dd[l["k"]] = i
+			Game.BRAWLERS["c_test"] = Creator.build_entry(dd, "c_test")
+			var m = BrawlerModel.new()
+			add_child(m)
+			m.build("c_test")
+			ok(m.head != null and m.arm_l != null and m.arm_r != null and m.foot_l != null and m.foot_r != null, "creator: Modell %s=%d" % [l["k"], i])
+			m.queue_free()
+	for i in 20:
+		var dc = Creator.default_draft()
+		dc["c_main"] = i
+		dc["c_acc"] = (i + 7) % 20
+		dc["c_head"] = (i + 3) % 20
+		Game.BRAWLERS["c_test"] = Creator.build_entry(dc, "c_test")
+		var mc = BrawlerModel.new()
+		add_child(mc)
+		mc.build("c_test")
+		ok(mc.head != null, "creator: Farbe %d" % i)
+		mc.queue_free()
+	# Jeder Effekt, jede Form, jedes Super-Vorbild: Kampf ohne Fehler
+	var a = new_arena("solo")
+	clean_arena(a)
+	var bids = Creator.base_ids()
+	for si in bids.size():
+		var ds = Creator.default_draft()
+		ds["sup_from"] = si
+		ds["fx"] = si % Creator.FX.size()
+		ds["shape"] = si % Creator.SHAPES.size()
+		ds["g1"] = si
+		ds["g2"] = (si * 2 + 1) % Creator.gadget_labels().size()
+		ds["s1"] = si
+		ds["s2"] = (si * 3 + 1) % Creator.star_labels().size()
+		Game.BRAWLERS["c_test"] = Creator.build_entry(ds, "c_test")
+		var sh = shooter(a, "c_test")
+		var foe = dummy(a, 1, Vector3(0, 0, -5.0))
+		sh.ammo = 3.0
+		sh.shoot(Vector3(0, 0, -1))
+		sh.charge = 100.0
+		var okfire = sh.fire_super(sh.make_super_spec(Vector3(0, 0, -1), 5.0))
+		ok(okfire, "creator: Super wie %s feuert" % bids[si])
+		sh.gad_cd = 0.0
+		ok(sh.use_gadget() or sh.stun > 0.0, "creator: Gadget %d benutzbar" % si)
+		await get_tree().create_timer(0.15).timeout
+		clean_arena(a)
+		clear_projs(a)
+		rm(a, sh)
+		rm(a, foe)
+	Game.BRAWLERS.erase("c_test")
+	# Speichern, Laden, Löschen
+	var dsv = Creator.default_draft()
+	dsv["name"] = "Testling"
+	var cid = Creator.save_draft(dsv)
+	ok(cid != "" and Game.BRAWLERS.has(cid) and Game.order.has(cid) and Game.is_owned(cid), "creator: Speichern registriert den Brawler")
+	ok(Game.role_of(cid) == "Schadensverursacher", "creator: Rolle")
+	var before = Creator.customs.size()
+	Creator.customs.erase(cid)
+	Game.BRAWLERS.erase(cid)
+	Game.order.erase(cid)
+	Creator.load_all()
+	ok(Creator.customs.has(cid) and Game.BRAWLERS.has(cid), "creator: Laden aus Datei (%d)" % before)
+	Creator.delete_custom(cid)
+	ok(not Game.BRAWLERS.has(cid) and not Game.order.has(cid), "creator: Löschen")
+	# Zu starker Entwurf wird erkannt
+	var big = Creator.default_draft()
+	big["hp"] = 6500.0
+	big["damage"] = 1600.0
+	big["reload"] = 0.5
+	ok(Creator.score(big) > Creator.SCORE_LIMIT, "creator: zu starker Entwurf über der Grenze")
 	a.queue_free()

@@ -6,10 +6,10 @@ extends Node
 signal play_pressed
 signal train_pressed(id)
 
-const PAGES = ["play", "brawler", "collection", "shop", "quests", "profile"]
-const PAGE_NAMES = {"play": "Spielen", "brawler": "Brawler", "collection": "Trios", "shop": "Shop", "quests": "Quests", "profile": "Profil"}
+const PAGES = ["play", "brawler", "creator", "collection", "shop", "quests", "profile"]
+const PAGE_NAMES = {"play": "Spielen", "brawler": "Brawler", "creator": "Creator", "collection": "Trios", "shop": "Shop", "quests": "Quests", "profile": "Profil"}
 const ROLES = ["Tank", "Assassine", "Schadensverursacher", "Scharfschütze", "Artillerie", "Unterstützer", "Kontrolleur", "Wandbrecher"]
-const RARITIES = ["Start", "Selten", "Episch", "Mythisch", "Legendär"]
+const RARITIES = ["Start", "Selten", "Episch", "Mythisch", "Legendär", "Eigener"]
 const STATES = ["Alle", "Freigeschaltet", "Gesperrt", "Favoriten"]
 const BLUE = Color(0.25, 0.32, 0.8)
 const PANEL = Color(0.07, 0.09, 0.27, 0.95)
@@ -150,34 +150,38 @@ func _build_3d() -> void:
 
 func _make_portraits() -> void:
 	for id in Game.order:
-		var sv = SubViewport.new()
-		sv.size = Vector2i(160, 160)
-		sv.transparent_bg = true
-		sv.own_world_3d = true
-		sv.render_target_update_mode = SubViewport.UPDATE_ONCE
-		add_child(sv)
-		var env = Environment.new()
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.85, 0.85, 1.0)
-		env.ambient_light_energy = 0.8
-		var we = WorldEnvironment.new()
-		we.environment = env
-		sv.add_child(we)
-		var sun = DirectionalLight3D.new()
-		sun.rotation_degrees = Vector3(-35, 25, 0)
-		sv.add_child(sun)
-		var cam = Camera3D.new()
-		cam.fov = 32.0
-		cam.position = Vector3(0, 1.5, 5.6)
-		cam.rotation_degrees = Vector3(-2, 0, 0)
-		sv.add_child(cam)
-		var m = BrawlerModel.new()
-		sv.add_child(m)
-		m.build(id)
-		m.set_skin(Game.skin_for(id))
-		m.rotation.y = PI - 0.3
-		portraits[id] = sv.get_texture()
-		portrait_vps[id] = sv
+		_make_portrait(id)
+
+
+func _make_portrait(id: String) -> void:
+	var sv = SubViewport.new()
+	sv.size = Vector2i(160, 160)
+	sv.transparent_bg = true
+	sv.own_world_3d = true
+	sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(sv)
+	var env = Environment.new()
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.85, 0.85, 1.0)
+	env.ambient_light_energy = 0.8
+	var we = WorldEnvironment.new()
+	we.environment = env
+	sv.add_child(we)
+	var sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, 25, 0)
+	sv.add_child(sun)
+	var cam = Camera3D.new()
+	cam.fov = 32.0
+	cam.position = Vector3(0, 1.5, 5.6)
+	cam.rotation_degrees = Vector3(-2, 0, 0)
+	sv.add_child(cam)
+	var m = BrawlerModel.new()
+	sv.add_child(m)
+	m.build(id)
+	m.set_skin(Game.skin_for(id))
+	m.rotation.y = PI - 0.3
+	portraits[id] = sv.get_texture()
+	portrait_vps[id] = sv
 
 
 func _tint_world(id: String) -> void:
@@ -193,7 +197,7 @@ func _tint_world(id: String) -> void:
 
 
 func _model_scale() -> float:
-	return 0.85 if page == "brawler" else 1.25
+	return 0.85 if (page == "brawler" or page == "creator") else 1.25
 
 
 func _show_model(id: String) -> void:
@@ -284,6 +288,7 @@ func _build_ui() -> void:
 		pages[p] = pg
 	_build_play(pages["play"])
 	_build_brawler(pages["brawler"])
+	_build_creator(pages["creator"])
 	_build_simple_page(pages["shop"], "shop")
 	_build_simple_page(pages["quests"], "quests")
 	_build_simple_page(pages["collection"], "collection")
@@ -294,7 +299,7 @@ func _build_ui() -> void:
 	nav.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(nav)
 	for p in PAGES:
-		var b = Style.button(PAGE_NAMES[p], BLUE, 28, Vector2(190, 70))
+		var b = Style.button(PAGE_NAMES[p], BLUE, 26, Vector2(165, 70))
 		b.pressed.connect(_goto.bind(p, true))
 		nav.add_child(b)
 		nav_btns[p] = b
@@ -899,7 +904,7 @@ func _refresh_detail() -> void:
 	var d = Game.BRAWLERS[id]
 	var owned = Game.is_owned(id)
 	var tk = Game.trio_of(id)
-	var tr = Game.TRIOS[tk]
+	var tr = Game.TRIOS.get(tk, {"name": "Eigene Brawler", "emblem": "star", "color": Color(0.4, 1.0, 0.9)})
 	# Linke/Mitte: Identität über dem Podest
 	var nl = _label(d["name"], 36, Color(1.0, 0.85, 0.2), 8)
 	ident_box.add_child(nl)
@@ -935,7 +940,7 @@ func _refresh_detail() -> void:
 		var gb = Style.button("Gadget: " + String(gd["name"]) + "  (wechseln)", Color(0.2, 0.65, 0.4), 18, Vector2(350, 40))
 		gb.pressed.connect(_cycle_loadout.bind(id, "g"))
 		detail.add_child(gb)
-		var gl = _label(String(gd["desc"]) + " (unbegrenzt, 16 s Abklingzeit)", 14, Color(0.8, 1.0, 0.85), 4)
+		var gl = _label(String(gd["desc"]) + " (unbegrenzt, Abklingzeit %d s)" % int(Game.GAD_COOLDOWN), 14, Color(0.8, 1.0, 0.85), 4)
 		gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		gl.custom_minimum_size = Vector2(350, 0)
 		detail.add_child(gl)
@@ -1316,6 +1321,7 @@ func _refresh_profile() -> void:
 		if not Game.is_owned(id):
 			continue
 		tg.add_child(_label("%s: %d Pokale, Meisterschaft %d" % [Game.BRAWLERS[id]["name"], int(Game.trophies.get(id, 0)), int(Game.mastery.get(id, 0)) / 5], 18, Color(0.88, 0.92, 1.0), 4))
+	prof_box.add_child(_label("Version: %s, Build %s" % [Version.STAGE, Version.BUILD], 16, Color(0.7, 0.75, 0.95), 4))
 
 
 func _open_from_collection(id: String) -> void:
@@ -1341,13 +1347,15 @@ func _goto(name: String, animate: bool = true) -> void:
 		var tw = create_tween()
 		tw.tween_property(nw, "modulate:a", 1.0, 0.18)
 	if cam_node != null:
-		cam_node.v_offset = 0.5 if name == "brawler" else 0.0
-	var show3d = (name == "play" or name == "brawler")
+		cam_node.v_offset = 0.5 if (name == "brawler" or name == "creator") else 0.0
+	var show3d = (name == "play" or name == "brawler" or name == "creator")
 	world_root.visible = show3d
 	if name == "brawler":
 		_show_model(view_id)
 		if model != null and (sel_tween == null or not sel_tween.is_running()):
 			model.scale = Vector3.ONE * _model_scale()
+	elif name == "creator":
+		_cr_preview()
 	elif name == "play":
 		view_id = Game.selected
 		_show_model(Game.selected)
@@ -1400,7 +1408,7 @@ func _toast(text: String) -> void:
 func _process(delta: float) -> void:
 	t += delta
 	if pivot != null:
-		if page == "brawler":
+		if page == "brawler" or page == "creator":
 			if not dragging:
 				spin += delta * 0.5
 			pivot.rotation.y = spin
@@ -1415,16 +1423,64 @@ func _process(delta: float) -> void:
 
 # Modell auf der Detailseite per Ziehen drehen (Mitte des Bildschirms)
 func _input(event) -> void:
-	if page != "brawler":
+	if page != "brawler" and page != "creator":
 		return
 	if event is InputEventScreenTouch or event is InputEventMouseButton:
 		var pos = event.position
 		if event.pressed:
-			dragging = pos.x > 520.0 and pos.x < 880.0 and pos.y > 260.0 and pos.y < 600.0
+			dragging = pos.x > (600.0 if page == "creator" else 520.0) and pos.x < 880.0 and pos.y > 260.0 and pos.y < 600.0
 		else:
 			dragging = false
 	elif (event is InputEventScreenDrag or (event is InputEventMouseMotion and dragging)) and dragging:
 		spin += event.relative.x * 0.012
+
+
+# ---------------- Creator ----------------
+
+func _build_creator(pg) -> void:
+	var cp = CreatorPage.new()
+	pg.add_child(cp)
+	cp.preview_changed.connect(_cr_preview)
+	cp.saved.connect(_on_cr_saved)
+	cp.deleted.connect(_on_cr_deleted)
+	cp.train_requested.connect(_on_train)
+	cp.message.connect(_toast)
+
+
+func _cr_preview() -> void:
+	if Creator.draft.is_empty():
+		Creator.draft = Creator.default_draft()
+	var e = Creator.build_entry(Creator.draft, "c_draft")
+	Game.BRAWLERS["c_draft"] = e
+	if sel_tween != null:
+		sel_tween.kill()
+	if model != null:
+		model.queue_free()
+	model = BrawlerModel.new()
+	model.set_meta("id", "c_draft")
+	pivot.add_child(model)
+	model.build("c_draft")
+	model.rotation.y = PI
+	model.scale = Vector3.ONE * _model_scale()
+	podium_top.material_override.set_shader_parameter("albedo", e["accent"])
+	_tint_world("c_draft")
+
+
+func _on_cr_saved(id: String) -> void:
+	if portrait_vps.has(id):
+		_refresh_portrait(id)
+	else:
+		_make_portrait(id)
+
+
+func _on_cr_deleted(id: String) -> void:
+	if portrait_vps.has(id):
+		portrait_vps[id].queue_free()
+		portrait_vps.erase(id)
+		portraits.erase(id)
+	if view_id == id:
+		view_id = Game.selected
+	_refresh_all()
 
 
 # ---------------- Skins ----------------

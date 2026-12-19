@@ -119,7 +119,7 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 ## Stufe 5 (Brawl-Stars-Proportionen, Gadgets, Starpowers, Trio Sternenjäger)
 
 - Alle Modelle bekommen größere Köpfe, dickere Arme und größere Füße.
-- Gadgets (unbegrenzt, 16 s Abklingzeit, grüner Knopf links vom Super, Taste Q) und Starpowers (dauerhaft): Auswahl auf der Brawler-Seite. Bisher nur für Nova, Orbit und Kosmo vorhanden (je 2 Gadgets, 2 Starpowers). Bots benutzen Gadgets automatisch, Starpower 1.
+- Gadgets (Knopf links über dem Super, Taste Q; seit Stufe 7 unbegrenzt mit 16 s Abklingzeit) und Starpowers (dauerhaft): Auswahl auf der Brawler-Seite. Seit Stufe 7 hat jeder Brawler je 2 Gadgets und 2 Starpowers. Bots benutzen Gadgets automatisch, Starpower 1.
 - Sternenjäger: Nova (Plasmakugel mit Splittern, Jetpack), Orbit (Ionenpuls heilt Verbündete, Satellitenschild), Kosmo (riesige Asteroiden, Schwerkraft-Umkehr).
 
 ## Stufe 6: Nagerbande (Mike, Nuss, Bibo)
@@ -127,3 +127,30 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 - **Mike** (Schadensverursacher): weiße Maus. Käsekugeln hinterlassen eine klebrige Spur (verlangsamt). Super "Haifisch-Tunnel": Er taucht unter, nur die Nase ragt heraus, unverwundbar, durch Wände, Treffer verlängern die Zeit und heilen ihn. Super nochmal drücken = auftauchen (immer an einer freien Stelle, nie in der Wand). Gadgets: Käsefalle, Schwanzpeitsche. Starpowers: Stinkkäse, Hungriger Hai.
 - **Nuss** (Artillerie): abprallende Eicheln, Super "Nussregen" (7 Eicheln in einen Zielkreis). Gadgets: Flinker Satz, Eichelhaufen. Starpowers: Querschläger, Dichter Pelz.
 - **Bibo** (Tank): rollende Baumstämme mit Rückstoß, Super "Staudamm" (Wallring aus 8 Holzwänden plus Heilung). Gadgets: Biberpelz, Schwanzklatscher. Starpowers: Meisterbau, Dicke Rinde.
+
+
+## Stufe 7: Gadgets und Starpowers für alle 45 Brawler
+
+- Alle 39 Brawler ohne Gadgets haben jetzt je **2 Gadgets und 2 Starpowers** (Brawler-Seite: Knöpfe "Gadget" und "Starpower" zum Wechseln).
+- **Gadgets sind unbegrenzt nutzbar, Abklingzeit 16 s** (`Game.GAD_COOLDOWN`). Der Knopf zeigt die Restzeit als Ring und Zahl. Er sitzt jetzt links oberhalb des Super-Knopfs, weit weg vom Angriffsknopf (Linkshänder gespiegelt).
+- Gadget-Arten: Raketenstoß/Rückwärtssprung, Vorwärtssturm (Schaden), Geschossring, Heilung über Zeit, Heilpuls für das Team, Betäubungsring, Wegstoß, Schlag mit Rückstoß, Verlangsamungs-Pfütze, Fallen, Markierung (+25% Schaden), Tempo, Sofort-Nachladen, Super aufladen, Tarnung, Schadensschutz.
+- Starpowers (Wert steht in der Beschreibung): weniger Schaden, mehr Schaden, Tempo, schneller nachladen, Lebensraub, Super lädt schneller, Gadget lädt schneller, mehr Schaden unter 50% Leben, Heilung bei Abschuss, stärkere Gadgets.
+- Daten stehen in `scripts/game.gd` (pro Brawler `gadgets` und `stars`, Starpower mit `eff` und `v`), Wirkung in `Fighter.use_gadget` und `Fighter.star_val`.
+- Test: `TEST=kits` prüft alle 45 Brawler (Daten, Gadget benutzbar, Abklingzeit, mehrfach nutzbar).
+- **Nicht getestet:** In dieser Umgebung gab es kein Godot. Der Code ist sorgfältig gegengelesen, aber noch nicht gestartet. Bitte nach dem Build `TEST=kits` bzw. das Spiel kurz probieren.
+
+## Stufe 8: Brawler-Creator
+
+- Neue Menüseite **Creator** (zwischen Brawler und Trios). Links alle Optionen, rechts Zusammenfassung, Stärke-Balken und Speichern. In der Mitte siehst du dein Modell live (ziehen = drehen).
+- **Werte:** Leben, Tempo, Schaden, Geschosse pro Schuss, Streuwinkel, Reichweite, Nachladezeit, Geschosstempo, Geschossgröße, Abpraller, Salve, Durchschlagend.
+- **Angriff:** 24 Geschossformen und 15 Effekte (Rückstoß, Verlangsamen, Betäuben, Gift, Markieren, Zielsuchend, Splitter, Lebensraub, Frost, Heranziehen, Kettenblitz, Aufdecken, Nah/Fern stärker).
+- **Super:** Du wählst den Super eines beliebigen Standard-Brawlers und stellst die Stärke ein (0,7x bis 1,3x).
+- **Gadgets und Starpowers:** je 2 frei aus allen Gadgets bzw. allen werte-basierten Starpowers der Standard-Brawler (« » springt 10 weiter).
+- **Aussehen:** 6 Körper, 5 Köpfe, 6 Augen, 4 Münder, 11 Kopfschmuck-Teile, 6 Rücken, 4 Schulter-Varianten, 3 Arme, 3 Hände, 3 Füße, 5 Muster, Leuchtring, drei Größenregler und 4 Farben aus 20 Tönen (Haupt, Zweit, Kopf, Geschoss).
+- **Stärke-Grenze:** Die Bewertung (Leben, Schaden pro Sekunde, Reichweite, Tempo, Effekt, Super) darf 115 % nicht überschreiten. Darüber lässt sich nicht speichern. Das hält die eigenen Brawler fair gegenüber den normalen.
+- **Speichern:** bis zu 12 eigene Brawler, Datei `custom_brawlers.json` im Spielordner. Sie sind sofort freigeschaltet, erscheinen auf der Brawler-Seite (Seltenheit "Eigener", Filter vorhanden), haben Pokale und Meisterschaft, und Bots können sie ebenfalls benutzen. Löschen mit doppeltem Tippen ("Sicher?").
+- **Ausprobieren:** "Speichern und ausprobieren" startet das Trainingsgelände mit deinem Brawler.
+- Eigene Brawler haben kein Trio und keine Wochen-Quests. Skins gehen technisch, sind aber nicht auf sie abgestimmt.
+- Code: `scripts/creator.gd` (Daten, Bewertung, Speichern), `scripts/creator_page.gd` (Menüseite), `BrawlerModel._build_custom` (Modell). Test: `TEST=creator`.
+- Die Profilseite zeigt jetzt "Version: Stufe 8, Build N" (N = GitHub-Lauf-Nummer), damit du erkennst, welche APK läuft.
+- **Nicht getestet:** Auch dieser Stand lief noch nicht in Godot. Bitte nach dem Build `TEST=creator` oder den Creator am Handy prüfen.

@@ -181,6 +181,9 @@ func build(id: String) -> void:
 			_build_nuss(c1, c2)
 		"bibo":
 			_build_bibo(c1, c2)
+		_:
+			if d.has("look"):
+				_build_custom(c1, c2, d["look"])
 	_bs_style(id)
 	_trio_detail(id)
 
@@ -1410,3 +1413,203 @@ func _extra_anim(delta: float, sf: float) -> void:
 	else:
 		tilt = lerpf(tilt, 0.0, clampf(14.0 * delta, 0.0, 1.0))
 	rig.rotation.x = lean + tilt + (0.16 if sad_pose else 0.0)
+
+
+# ---------------- Eigene Brawler (Creator) ----------------
+
+const CB_TOP = [1.55, 1.45, 1.42, 1.4, 1.4, 1.42]
+const CB_SHX = [0.58, 0.55, 0.55, 0.8, 0.5, 0.55]
+const CB_SHY = [1.15, 1.2, 1.1, 1.1, 1.15, 1.15]
+const CB_FRONT = [0.48, 0.32, 0.4, 0.42, 0.45, 0.32]
+
+
+func _build_custom(c1: Color, c2: Color, lk: Dictionary) -> void:
+	var dark = Color(0.12, 0.1, 0.16)
+	var gold = Color(1.0, 0.8, 0.2)
+	var skin_c: Color = lk.get("head_col", Color(1.0, 0.82, 0.7))
+	var sz = float(lk.get("size", 1.0))
+	var bw = float(lk.get("bodyw", 1.0))
+	var hs = float(lk.get("headsz", 1.0))
+	var body = clampi(int(lk.get("body", 0)), 0, 5)
+	var top = float(CB_TOP[body])
+	var front = float(CB_FRONT[body]) * bw
+	var bn = null
+	match body:
+		0:
+			bn = _sph(rig, 0.5, c1, Vector3(0, 0.95, 0), 1.2)
+		1:
+			bn = _box(rig, Vector3(0.8, 1.0, 0.6), c1, Vector3(0, 0.95, 0))
+		2:
+			bn = _cap(rig, 0.42, 1.1, c1, Vector3(0, 0.85, 0))
+		3:
+			bn = _box(rig, Vector3(1.2, 0.9, 0.8), c1, Vector3(0, 0.9, 0))
+		4:
+			bn = _cyl(rig, 0.32, 0.55, 1.1, c1, Vector3(0, 0.85, 0))
+		5:
+			bn = _box(rig, Vector3(0.8, 0.9, 0.6), c1, Vector3(0, 0.92, 0))
+			_box(rig, Vector3(0.5, 0.4, 0.06), c2, Vector3(0, 1.0, -0.31), 0.02)
+	bn.scale = Vector3(bw, 1.0, bw)
+	# Muster
+	match int(lk.get("mark", 0)):
+		1:
+			var pt = _sph(rig, 0.3, c2, Vector3(0, 0.9, -front), 1.0)
+			pt.scale = Vector3(bw, 1.0, 0.35)
+		2:
+			for i in 3:
+				_box(rig, Vector3(0.7 * bw, 0.07, 0.05), c2, Vector3(0, 0.7 + 0.2 * float(i), -front), 0.01)
+		3:
+			_box(rig, Vector3(0.95 * bw, 0.14, 0.75), c2, Vector3(0, 0.62, 0), 0.02)
+			_glow(rig, _box(rig, Vector3(0.16, 0.14, 0.06), gold, Vector3(0, 0.62, -0.4), 0.01), 0.7)
+		4:
+			_glow(rig, _sph(rig, 0.11, c2.lightened(0.3), Vector3(0, 1.1, -front - 0.02), 1.0), 0.9)
+	# Rücken
+	match int(lk.get("back", 0)):
+		1:
+			var cape = _box(rig, Vector3(0.9 * bw, 1.0, 0.08), c2, Vector3(0, 1.0, 0.4), 0.03)
+			cape.rotation_degrees = Vector3(12, 0, 0)
+		2:
+			_box(rig, Vector3(0.6 * bw, 0.7, 0.3), c2.darkened(0.2), Vector3(0, 1.0, 0.42), 0.03)
+		3:
+			for sx in [-1.0, 1.0]:
+				var wing = _sph(rig, 0.5, c2, Vector3(sx * 0.5 * bw, 1.3, 0.4), 0.25)
+				wing.scale = Vector3(1.5, 1.0, 0.6)
+				wing.rotation_degrees = Vector3(0, 0, sx * -30.0)
+		4:
+			var tail = _cap(rig, 0.1, 0.8, c2, Vector3(0, 0.55, 0.55))
+			tail.rotation_degrees = Vector3(50, 0, 0)
+		5:
+			for sx in [-1.0, 1.0]:
+				_cyl(rig, 0.12, 0.14, 0.5, dark, Vector3(sx * 0.25, 1.0, 0.42), 0.02)
+				_glow(rig, _sph(rig, 0.1, c2, Vector3(sx * 0.25, 0.7, 0.42)), 1.0)
+	# Schal (gehört zu Schultern)
+	if int(lk.get("shoulder", 0)) == 3:
+		_cyl(rig, 0.36 * bw, 0.4 * bw, 0.16, c2, Vector3(0, top - 0.15, 0), 0.02)
+		_box(rig, Vector3(0.14, 0.5, 0.06), c2, Vector3(0.2, top - 0.45, -front * 0.8), 0.02)
+	# Kopf
+	head = Node3D.new()
+	head.position = Vector3(0, top + 0.22 * hs, 0)
+	rig.add_child(head)
+	match int(lk.get("head", 0)):
+		0:
+			_sph(head, 0.45 * hs, skin_c, Vector3.ZERO)
+		1:
+			_box(head, Vector3(0.8, 0.8, 0.8) * hs, skin_c, Vector3.ZERO)
+		2:
+			_cyl(head, 0.4 * hs, 0.4 * hs, 0.8 * hs, skin_c, Vector3.ZERO)
+		3:
+			_sph(head, 0.42 * hs, skin_c, Vector3.ZERO, 1.25)
+		4:
+			_cyl(head, 0.2 * hs, 0.48 * hs, 0.9 * hs, skin_c, Vector3.ZERO)
+	var zf = -0.43 * hs
+	var ey = 0.05 * hs
+	match int(lk.get("eyes", 0)):
+		0:
+			_eyes(head, ey, zf, 0.17 * hs, 0.1 * hs)
+		1:
+			_eyes(head, ey, zf, 0.2 * hs, 0.15 * hs)
+		2:
+			for sx in [-1.0, 1.0]:
+				_sph(head, 0.06 * hs, dark, Vector3(sx * 0.17 * hs, ey, zf))
+		3:
+			_glow_eyes(head, ey, zf - 0.02, 0.17 * hs, c2.lightened(0.3), 0.12 * hs)
+		4:
+			_box(head, Vector3(0.8 * hs, 0.2 * hs, 0.12), dark, Vector3(0, ey, zf), 0.01)
+			_glow(head, _box(head, Vector3(0.5 * hs, 0.08 * hs, 0.06), c2, Vector3(0, ey, zf - 0.05), 0.0), 0.9)
+		5:
+			_sph(head, 0.16 * hs, Color(1, 1, 1), Vector3(0, ey + 0.02, zf))
+			_sph(head, 0.09 * hs, dark, Vector3(0, ey + 0.01, zf - 0.1))
+	match int(lk.get("mouth", 0)):
+		1:
+			_box(head, Vector3(0.22 * hs, 0.05 * hs, 0.05), dark, Vector3(0, -0.2 * hs, zf), 0.0)
+		2:
+			_box(head, Vector3(0.3 * hs, 0.1 * hs, 0.06), Color(1, 1, 1), Vector3(0, -0.2 * hs, zf), 0.01)
+			_box(head, Vector3(0.3 * hs, 0.02 * hs, 0.07), dark, Vector3(0, -0.2 * hs, zf - 0.01), 0.0)
+		3:
+			var beak = _cyl(head, 0.0, 0.14 * hs, 0.3 * hs, c2, Vector3(0, -0.08 * hs, zf - 0.1), 0.02)
+			beak.rotation_degrees = Vector3(-90, 0, 0)
+	# Kopfschmuck
+	match int(lk.get("hat", 0)):
+		1:
+			_sph(head, 0.5 * hs, c2, Vector3(0, 0.2 * hs, 0.0), 0.7)
+			_box(head, Vector3(0.7 * hs, 0.06 * hs, 0.4 * hs), c2.darkened(0.2), Vector3(0, 0.2 * hs, -0.4 * hs), 0.02)
+		2:
+			for sx in [-1.0, 1.0]:
+				var horn = _cyl(head, 0.0, 0.1 * hs, 0.45 * hs, c2.lightened(0.5), Vector3(sx * 0.3 * hs, 0.5 * hs, 0), 0.02)
+				horn.rotation_degrees = Vector3(0, 0, -sx * 25.0)
+		3:
+			_cyl(head, 0.34 * hs, 0.34 * hs, 0.14 * hs, gold, Vector3(0, 0.48 * hs, 0), 0.02)
+			for i in 5:
+				var an = TAU * float(i) / 5.0
+				_cyl(head, 0.0, 0.06 * hs, 0.2 * hs, gold, Vector3(cos(an) * 0.3 * hs, 0.62 * hs, sin(an) * 0.3 * hs), 0.01)
+		4:
+			for sx in [-1.0, 1.0]:
+				var ear = _cyl(head, 0.0, 0.14 * hs, 0.3 * hs, c1, Vector3(sx * 0.28 * hs, 0.5 * hs, 0), 0.02)
+				ear.rotation_degrees = Vector3(0, 0, -sx * 15.0)
+		5:
+			for sx in [-1.0, 1.0]:
+				_cap(head, 0.09 * hs, 0.5 * hs, c1, Vector3(sx * 0.18 * hs, 0.75 * hs, 0))
+				_cap(head, 0.04 * hs, 0.35 * hs, Color(1.0, 0.6, 0.75), Vector3(sx * 0.18 * hs, 0.75 * hs, -0.05 * hs))
+		6:
+			_cyl(head, 0.02, 0.02, 0.4 * hs, dark, Vector3(0, 0.62 * hs, 0), 0.01)
+			_glow(head, _sph(head, 0.09 * hs, c2, Vector3(0, 0.86 * hs, 0)), 0.9)
+		7:
+			_sph(head, 0.5 * hs, c2.darkened(0.2), Vector3(0, 0.22 * hs, 0.04 * hs), 0.7)
+			_box(head, Vector3(0.1 * hs, 0.3 * hs, 0.5 * hs), c2, Vector3(0, 0.5 * hs, 0.04 * hs), 0.02)
+		8:
+			for i in 5:
+				_box(head, Vector3(0.06 * hs, (0.3 + 0.1 * float(i % 2)) * hs, 0.14 * hs), c2, Vector3(0, 0.5 * hs, (float(i) - 2.0) * 0.15 * hs), 0.01)
+		9:
+			_cyl(head, 0.0, 0.42 * hs, 0.7 * hs, c2.darkened(0.3), Vector3(0, 0.7 * hs, 0), 0.02)
+			_cyl(head, 0.6 * hs, 0.6 * hs, 0.06 * hs, c2.darkened(0.3), Vector3(0, 0.38 * hs, 0), 0.02)
+		10:
+			_glow(head, _cyl(head, 0.3 * hs, 0.3 * hs, 0.05 * hs, gold, Vector3(0, 0.8 * hs, 0), 0.0), 0.9)
+	# Arme und Hände
+	var ax = float(CB_SHX[body]) * bw
+	var ay = float(CB_SHY[body])
+	var alen = 0.5
+	var athick = 0.12
+	match int(lk.get("arms", 0)):
+		1:
+			alen = 0.55
+			athick = 0.2
+		2:
+			alen = 0.6
+			athick = 0.08
+	var hand_mode = int(lk.get("hands", 0))
+	var hcol = skin_c if hand_mode == 0 else dark
+	var hr = 0.17 if hand_mode != 1 else 0.24
+	arm_l = _arm(Vector3(-ax, ay, 0), c1, hcol, hr, alen, athick)
+	arm_r = _arm(Vector3(ax, ay, 0), c1, hcol, hr, alen, athick)
+	for a in [arm_l, arm_r]:
+		if hand_mode == 2:
+			for i in 3:
+				var cl = _cyl(a, 0.0, 0.04, 0.22, Color(0.95, 0.95, 0.9), Vector3((float(i) - 1.0) * 0.07, -alen - 0.12, -0.1), 0.01)
+				cl.rotation_degrees = Vector3(-90, 0, 0)
+		match int(lk.get("shoulder", 0)):
+			1:
+				for sgn in [-1.0, 1.0]:
+					var spk = _cyl(a, 0.0, 0.1, 0.35, c2.lightened(0.3), Vector3(sgn * 0.08, 0.25, 0), 0.01)
+					spk.rotation_degrees = Vector3(0, 0, -sgn * 22.0)
+			2:
+				_sph(a, 0.22, c2, Vector3(0, 0.02, 0), 0.7)
+	# Füße
+	var fx = 0.22 * bw
+	match int(lk.get("feet", 0)):
+		0:
+			_feet(dark, Vector3(0.3, 0.26, 0.46), fx)
+		1:
+			_feet(c2, Vector3(0.28, 0.2, 0.5), fx)
+		2:
+			_feet(dark.lightened(0.1), Vector3(0.42, 0.32, 0.6), fx + 0.05)
+	# Leuchtring am Boden
+	if int(lk.get("glow", 0)) == 1:
+		var ring = Style.cylinder(0.78, 0.78, 0.04, c2, 0.0)
+		ring.position = Vector3(0, 0.02, 0)
+		ring.material_override.set_shader_parameter("flash", 0.6)
+		add_child(ring)
+	# Größe: Körper und Füße (die Trefferfläche bleibt gleich)
+	rig.scale = Vector3.ONE * sz
+	for ft in [foot_l, foot_r]:
+		if ft != null:
+			ft.scale = Vector3.ONE * sz
+			ft.position.x *= sz
