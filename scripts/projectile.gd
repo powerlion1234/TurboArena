@@ -30,6 +30,8 @@ var spin_rate = 0.0
 var ts = 1.0
 var fx = {}
 var finished = false
+var wob_prev = 0.0
+var base_speed = -1.0
 var ball_done = false
 
 
@@ -55,6 +57,17 @@ func _finish() -> void:
 	if fx.has("zone") and arena != null:
 		var z = fx["zone"]
 		arena.add_zone("burn", owner_f, Vector3(position.x, 0, position.z), float(z["r"]), float(z["life"]), {"col": col, "dps": float(z["dps"])})
+	if fx.has("aoe") and arena != null and owner_f != null and is_instance_valid(owner_f):
+		var ao = fx["aoe"]
+		for f in arena.fighters:
+			if not f.alive or not owner_f.is_enemy(f) or hit_list.has(f):
+				continue
+			var ax = f.global_position.x - position.x
+			var az = f.global_position.z - position.z
+			if sqrt(ax * ax + az * az) < float(ao["r"]):
+				f.take_damage(dmg * float(ao["mult"]), owner_f)
+		arena._impact_ring(position, col, float(ao["r"]) * 1.8, 0.3)
+		arena.burst(Vector3(position.x, 0.8, position.z), col, 8, 4.0)
 	queue_free()
 
 
@@ -77,6 +90,7 @@ func _ready() -> void:
 	add_child(root)
 	root.rotation.y = atan2(-dir.x, -dir.z)
 	spin_node = _build_shape(root)
+	root.scale = Vector3(1.22, 1.22, 1.22)
 	_add_team_mark(root)
 	var tl = clampf(speed * 0.045, 0.5, 1.5)
 	if shape != "boomerang" and shape != "ball" and shape != "cannon" and shape != "rock":
@@ -512,7 +526,16 @@ func _physics_process(delta: float) -> void:
 		_home(delta)
 	if fx.has("grow") and spin_node != null:
 		var gs = cur_psize() / psize
-		spin_node.get_parent().scale = Vector3(gs, gs, gs)
+		spin_node.get_parent().scale = Vector3(gs, gs, gs) * 1.22
+	if base_speed < 0.0:
+		base_speed = speed
+	if fx.has("accel"):
+		speed = clampf(speed + float(fx["accel"]) * delta, base_speed * 0.35, base_speed * 2.4)
+	if fx.has("wobble"):
+		var wb = fx["wobble"]
+		var lat = sin(traveled * float(wb[1])) * float(wb[0])
+		position += Vector3(-dir.z, 0.0, dir.x) * (lat - wob_prev)
+		wob_prev = lat
 	var step = dir * speed * delta * ts
 	ts = 1.0
 	var n = maxi(1, int(ceil(step.length() / 0.4)))

@@ -670,7 +670,30 @@ func spawn_projectile(src, pos: Vector3, dir: Vector3, spd: float, dm: float, di
 	var p = Projectile.new()
 	p.setup(self, src, pos, dir, spd, dm, dist, prc, c, sz)
 	add_child(p)
+	_muzzle_flash(pos, dir, c, sz)
 	return p
+
+
+# Muendungsblitz: helle Kugel und kurze Strahlen in Schussrichtung
+func _muzzle_flash(pos: Vector3, dir: Vector3, c: Color, sz: float) -> void:
+	var d = Vector3(dir.x, 0.0, dir.z).normalized()
+	var f = Style.sphere(0.28 + sz * 0.6, c.lightened(0.55), 1.0, 0.0)
+	f.material_override.set_shader_parameter("flash", 0.9)
+	f.position = pos + d * 0.7
+	add_child(f)
+	var tw = create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(f, "scale", Vector3(0.2, 0.2, 0.2), 0.14)
+	tw.chain().tween_callback(f.queue_free)
+	for k in 3:
+		var rd = d.rotated(Vector3.UP, deg_to_rad((float(k) - 1.0) * 28.0))
+		var r = Style.box(Vector3(0.09, 0.09, 0.9), c.lightened(0.6), 0.0)
+		r.position = pos + rd * 0.9
+		r.rotation.y = atan2(rd.x, rd.z)
+		add_child(r)
+		var tr = create_tween()
+		tr.tween_property(r, "scale", Vector3(0.1, 0.1, 0.1), 0.12)
+		tr.tween_callback(r.queue_free)
 
 
 # Nahkampf-Schlagbild: Bogen aus kurzen Streifen, gleiche Reichweite und Öffnung wie die Trefferbahnen
@@ -687,6 +710,47 @@ func slash_fx(pos: Vector3, dir: Vector3, reach: float, spread_deg: float, col: 
 		tw.set_parallel(true)
 		tw.tween_property(m, "scale", Vector3(0.2, 1.0, 1.2), 0.18)
 		tw.chain().tween_callback(m.queue_free)
+
+
+# Eigene Nahkampf-Schlagbilder: rake = drei Krallenspuren, quake = Bodenwelle, snap = zuschnappende Schere, thrust = Stich
+func melee_fx(style: String, pos: Vector3, dir: Vector3, reach: float, col: Color) -> void:
+	var d = Vector3(dir.x, 0.0, dir.z).normalized()
+	var side = Vector3(-d.z, 0.0, d.x)
+	var base = pos + Vector3(0, 1.1, 0)
+	match style:
+		"rake":
+			for k in 3:
+				var off = (float(k) - 1.0) * 0.55
+				var m = Style.box(Vector3(0.1, 0.05, reach * 0.9), col.lightened(0.5), 0.0)
+				m.position = base + d * (reach * 0.55 + 0.3) + side * off
+				m.rotation.y = atan2(-d.x, -d.z) + 0.35
+				add_child(m)
+				var tw = create_tween()
+				tw.tween_property(m, "scale", Vector3(0.2, 1.0, 1.3), 0.2)
+				tw.tween_callback(m.queue_free)
+		"quake":
+			_impact_ring(pos, col, reach * 2.4, 0.3)
+			_impact_ring(pos, col.lightened(0.3), reach * 1.4, 0.2)
+			burst(pos + Vector3(0, 0.4, 0), col, 10, 5.0)
+		"snap":
+			for sg in [-1.0, 1.0]:
+				var j = Style.box(Vector3(0.22, 0.1, reach * 0.8), col.lightened(0.3), 0.02)
+				j.position = base + d * (reach * 0.5 + 0.3) + side * sg * 0.7
+				j.rotation.y = atan2(-d.x, -d.z) + sg * 0.5
+				add_child(j)
+				var tj = create_tween()
+				tj.set_parallel(true)
+				tj.tween_property(j, "position", base + d * (reach * 0.5 + 0.3), 0.14)
+				tj.tween_property(j, "rotation:y", atan2(-d.x, -d.z), 0.14)
+				tj.chain().tween_callback(j.queue_free)
+		"thrust":
+			var t = Style.box(Vector3(0.08, 0.08, reach * 1.1), col.lightened(0.5), 0.0)
+			t.position = base + d * (reach * 0.6 + 0.2)
+			t.rotation.y = atan2(-d.x, -d.z)
+			add_child(t)
+			var tt = create_tween()
+			tt.tween_property(t, "scale", Vector3(0.3, 0.3, 1.5), 0.14)
+			tt.tween_callback(t.queue_free)
 
 
 # Nebelhorn: Schaden, Verlangsamung und Aufdeckung im Kreis

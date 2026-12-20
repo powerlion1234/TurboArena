@@ -474,6 +474,12 @@ func _draw_controls(s: Vector2, pl) -> void:
 	draw_circle(atk_c, atk_r + 5.0, Style.OUTLINE)
 	draw_circle(atk_c, atk_r, col)
 	draw_circle(atk_c + Vector2(0, -atk_r * 0.28), atk_r * 0.6, col.lightened(0.15))
+	if pl.data.has("charge"):
+		var cfr = pl.charge_frac()
+		draw_arc(atk_c, atk_r + 16.0, 0.0, TAU, 40, Color(0, 0, 0, 0.35), 9.0)
+		draw_arc(atk_c, atk_r + 16.0, -PI * 0.5, -PI * 0.5 + TAU * cfr, 40, Color(1.0, 0.85, 0.2) if cfr < 1.0 else Color(0.5, 1.0, 0.6), 8.0)
+		if cfr >= 1.0:
+			_text(atk_c + Vector2(0, -atk_r - 34.0), "VOLL!", 22, Color(0.5, 1.0, 0.6))
 	Glyph.paint(self, "target", atk_c, 54)
 	if pressed and aim_vec.length() > 0.05:
 		var kp = atk_c + aim_vec * atk_r * 1.8
@@ -503,7 +509,12 @@ func _draw_controls(s: Vector2, pl) -> void:
 		var gr = pl.gad_cd <= 0.0
 		draw_circle(gad_c, gad_r + 4.0, Style.OUTLINE)
 		draw_circle(gad_c, gad_r, Color(0.3, 0.85, 0.45) if gr else Color(0.28, 0.25, 0.4))
-		Glyph.paint(self, "gear", gad_c, 30)
+		var gl_items = Game.gadgets_of(pl.id)
+		var gi = Game.sel_g(pl.id)
+		if gi >= 0 and gi < gl_items.size():
+			Glyph.paint_item(self, "g", gl_items[gi], gad_c, 54, Color(0.3, 0.85, 0.45) if gr else Color(0.4, 0.38, 0.55))
+		else:
+			Glyph.paint(self, "gear", gad_c, 30)
 		if not gr:
 			var gfrac = clampf(1.0 - pl.gad_cd / Game.GAD_COOLDOWN, 0.0, 1.0)
 			draw_arc(gad_c, gad_r - 4.0, -PI * 0.5, -PI * 0.5 + TAU * gfrac, 32, Color(0.5, 1.0, 0.6), 6.0)

@@ -46,14 +46,6 @@ var map_thumb = null
 var map_name = null
 var map_desc = null
 var play_btn = null
-var mode_sel = null
-var modebar_btn = null
-var tag_label = null
-var back_btn = null
-var br_view = "grid"
-var grid_view = null
-var detail_view = null
-var br_title = null
 
 var grid = null
 var detail = null
@@ -127,21 +119,6 @@ func _build_3d() -> void:
 	podium_top = Style.cylinder(1.75, 1.75, 0.2, Color(1.0, 0.8, 0.2), 0.03)
 	podium_top.position = Vector3(0, 0.35, 0)
 	world_root.add_child(podium_top)
-
-	# Tribünen links und rechts (einfache Stufen mit Lichtleisten)
-	for sd in [-1.0, 1.0]:
-		for ti in 3:
-			var tier = Style.box(Vector3(2.4, 0.9 * float(ti + 1), 10.0), Color(0.16, 0.14, 0.42).lightened(0.05 * float(ti)), 0.0)
-			tier.position = Vector3(sd * (6.6 + 1.5 * float(ti)), 0.45 * float(ti + 1) - 0.1, -4.5)
-			world_root.add_child(tier)
-			var strip = Style.box(Vector3(0.12, 0.1, 10.0), Color(1.0, 0.8, 0.3), 0.0)
-			strip.material_override.set_shader_parameter("flash", 0.9)
-			strip.position = Vector3(sd * (5.45 + 1.5 * float(ti)), 0.9 * float(ti + 1) - 0.1, -4.5)
-			world_root.add_child(strip)
-		for bi in 2:
-			var ban = Style.box(Vector3(0.12, 2.2, 0.9), Color(1.0, 0.45, 0.7) if bi == 0 else Color(1.0, 0.75, 0.2), 0.0)
-			ban.position = Vector3(sd * 6.2, 3.8, -2.0 - 3.6 * float(bi))
-			world_root.add_child(ban)
 
 	# Heiligenschein-Scheiben hinter dem Podest, Farbe = Trio des Brawlers
 	for hi in 3:
@@ -236,6 +213,7 @@ func _show_model(id: String) -> void:
 	model.set_meta("id", id)
 	pivot.add_child(model)
 	model.build(id)
+	model.play_greet()
 	model.set_skin(skin_preview if skin_preview_id == id and not skin_preview.is_empty() else Game.skin_for(id))
 	model.rotation.y = PI
 	model.scale = Vector3(0.2, 0.2, 0.2)
@@ -319,6 +297,16 @@ func _build_ui() -> void:
 	_build_simple_page(pages["collection"], "collection")
 	_build_simple_page(pages["profile"], "profile")
 
+	var nav = HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 8)
+	nav.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_child(nav)
+	for p in PAGES:
+		var b = Style.button(PAGE_NAMES[p], BLUE, 26, Vector2(168, 70))
+		b.pressed.connect(_goto.bind(p, true))
+		nav.add_child(b)
+		nav_btns[p] = b
+
 	settings_panel = SettingsPanel.new()
 	settings_panel.dev_code = true
 	settings_panel.redeemed.connect(_on_code_redeemed)
@@ -341,10 +329,6 @@ func _build_top(vb) -> void:
 	var top = HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	vb.add_child(top)
-	back_btn = _btn("Zurück", Color(0.3, 0.35, 0.75), 24, Vector2(140, 62), _on_back)
-	back_btn.visible = false
-	top.add_child(back_btn)
-
 	var prof = _panel(Color(0.12, 0.1, 0.4), 18)
 	top.add_child(prof)
 	var ph = HBoxContainer.new()
@@ -390,6 +374,8 @@ func _build_top(vb) -> void:
 	title.rotation = -0.03
 	top.add_child(title)
 
+	var gear = _btn("Einstellungen", Color(0.3, 0.35, 0.75), 22, Vector2(200, 62), _open_settings)
+	top.add_child(gear)
 
 
 func _coin(sz: float) -> Control:
@@ -421,9 +407,6 @@ func _build_play(pg) -> void:
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pg.add_child(hb)
 	hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hb.offset_bottom = -120.0
-	hb.visible = false
-	mode_sel = hb
 
 	var left = _panel()
 	hb.add_child(left)
@@ -494,65 +477,18 @@ func _build_play(pg) -> void:
 	sel_info = _label("", 20, Color(0.9, 0.92, 1.0), 5)
 	sel_info.visible = false
 	rv.add_child(sel_info)
-	rv.add_child(_btn("Fertig", Color(0.2, 0.65, 0.4), 26, Vector2(200, 56), func(): mode_sel.visible = false))
-
-	# Namensschild über dem Brawler
-	var tag = _panel(Color(0.1, 0.12, 0.36, 0.92), 16)
-	var tgh = HBoxContainer.new()
-	tgh.add_theme_constant_override("separation", 8)
-	tag.add_child(tgh)
-	tgh.add_child(Glyph.new("trophy", 30))
-	tag_label = _label("", 26, Color.WHITE, 7)
-	tgh.add_child(tag_label)
-	pg.add_child(tag)
-	tag.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	tag.position.y = 4.0
-
-	# Seitenspalten: links Shop, Brawler, Creator, Trios; rechts Quests, Profil, Einstellungen
-	var lc = VBoxContainer.new()
-	lc.add_theme_constant_override("separation", 8)
-	for p in ["shop", "brawler", "creator", "collection"]:
-		var nb = Style.button(PAGE_NAMES[p], BLUE, 24, Vector2(170, 74))
-		nb.pressed.connect(_goto.bind(p, true))
-		lc.add_child(nb)
-		nav_btns[p] = nb
-	pg.add_child(lc)
-	lc.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	var rc = VBoxContainer.new()
-	rc.add_theme_constant_override("separation", 8)
-	for p in ["quests", "profile"]:
-		var nb2 = Style.button(PAGE_NAMES[p], BLUE, 24, Vector2(170, 74))
-		nb2.pressed.connect(_goto.bind(p, true))
-		rc.add_child(nb2)
-		nav_btns[p] = nb2
-	rc.add_child(_btn("Einstellungen", Color(0.3, 0.35, 0.75), 20, Vector2(170, 74), _open_settings))
-	pg.add_child(rc)
-	rc.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-
-	# Unten: Modus-Leiste und SPIELEN
-	var bb = HBoxContainer.new()
-	bb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pg.add_child(bb)
-	bb.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bb.offset_top = -112.0
-	var sp1 = Control.new()
-	sp1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sp1.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bb.add_child(sp1)
-	modebar_btn = Style.button("", Color(0.12, 0.14, 0.42), 22, Vector2(470, 92))
-	modebar_btn.pressed.connect(func(): mode_sel.visible = not mode_sel.visible)
-	bb.add_child(modebar_btn)
-	var sp2 = Control.new()
-	sp2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sp2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bb.add_child(sp2)
-	play_btn = _btn("SPIELEN", Color(1.0, 0.72, 0.1), 48, Vector2(340, 100), _on_play)
-	bb.add_child(play_btn)
-	pg.move_child(hb, -1)
-	play_btn.pivot_offset = Vector2(170, 50)
+	var cb = CenterContainer.new()
+	cb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pg.add_child(cb)
+	cb.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	cb.offset_top = -120.0
+	play_btn = _btn("SPIELEN", Color(1.0, 0.72, 0.1), 48, Vector2(380, 100), _on_play)
+	cb.add_child(play_btn)
+	play_btn.pivot_offset = Vector2(190, 50)
 	var pulse = create_tween().set_loops()
 	pulse.tween_property(play_btn, "modulate", Color(1.12, 1.12, 1.0), 0.7).set_trans(Tween.TRANS_SINE)
 	pulse.tween_property(play_btn, "modulate", Color(1, 1, 1), 0.7).set_trans(Tween.TRANS_SINE)
+
 
 
 func _set_mode(id: String) -> void:
@@ -596,8 +532,6 @@ func _refresh_play() -> void:
 	else:
 		map_name.text = String(MapDefs.theme(Game.map_id)["name"])
 		map_desc.text = String(MapDefs.theme(Game.map_id)["desc"])
-	modebar_btn.text = "%s\n%s" % [String(m["name"]), String(m["goal"])]
-	tag_label.text = "%s   %d" % [String(Game.BRAWLERS[Game.selected]["name"]), int(Game.trophies.get(Game.selected, 0))]
 	var d = Game.BRAWLERS[Game.selected]
 	sel_info.text = "Dein Brawler: %s  (%d Pokale)" % [d["name"], int(Game.trophies.get(Game.selected, 0))]
 
@@ -610,57 +544,55 @@ func _on_play() -> void:
 # ---------------- Seite: Brawler ----------------
 
 func _build_brawler(pg) -> void:
-	# Rasteransicht: alle Brawler als Karten
-	grid_view = _panel(Color(0.12, 0.2, 0.62, 1.0), 0)
-	pg.add_child(grid_view)
-	grid_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var lv = _vbox(8)
-	grid_view.add_child(lv)
+	var hb = HBoxContainer.new()
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pg.add_child(hb)
+	hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var left = _panel()
+	hb.add_child(left)
+	var lv = _vbox(6)
+	left.add_child(lv)
 	var fr = HBoxContainer.new()
-	fr.add_theme_constant_override("separation", 8)
+	fr.add_theme_constant_override("separation", 6)
 	lv.add_child(fr)
-	br_title = _label("BRAWLER", 34, Color.WHITE, 8)
-	br_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fr.add_child(br_title)
 	for k in ["trio", "role", "rar", "state"]:
-		var fb = Style.button("", Color(0.3, 0.35, 0.75), 16, Vector2(160, 44))
+		var fb = Style.button("", Color(0.3, 0.35, 0.75), 15, Vector2(104, 40))
 		fb.pressed.connect(_cycle_filter.bind(k))
 		fr.add_child(fb)
 		filt_btns[k] = fb
 	var sc = ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(460, 0)
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	lv.add_child(sc)
 	grid = GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	sc.add_child(grid)
-	# Detailansicht: links Infos, Mitte Modell, rechts Gadgets, Starpowers und Werte
-	detail_view = HBoxContainer.new()
-	detail_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pg.add_child(detail_view)
-	detail_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var left = _panel(Color(0.07, 0.09, 0.27, 0.88), 22)
-	detail_view.add_child(left)
-	ident_box = _vbox(6)
-	ident_box.custom_minimum_size = Vector2(390, 0)
-	left.add_child(ident_box)
-	var sp = Control.new()
+	var sp = VBoxContainer.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	detail_view.add_child(sp)
-	var right = _panel(Color(0.07, 0.09, 0.27, 0.88), 22)
-	detail_view.add_child(right)
+	hb.add_child(sp)
+	var sp_top = Control.new()
+	sp_top.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sp_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sp.add_child(sp_top)
+	var ident_panel = _panel(Color(0.08, 0.07, 0.3, 0.8), 16)
+	ident_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sp.add_child(ident_panel)
+	ident_box = _vbox(2)
+	ident_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ident_panel.add_child(ident_box)
+	var right = _panel()
+	hb.add_child(right)
 	var dsc = ScrollContainer.new()
 	dsc.custom_minimum_size = Vector2(380, 0)
 	dsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right.add_child(dsc)
-	detail = _vbox(6)
+	detail = _vbox(4)
 	detail.custom_minimum_size = Vector2(360, 0)
 	dsc.add_child(detail)
-	detail_view.visible = false
 
 
 func _card(id: String, msize: Vector2, selected: bool, show_trophies: bool = true) -> Button:
@@ -772,18 +704,13 @@ func passes_filter(id: String) -> bool:
 func _refresh_grid() -> void:
 	for k in filt_btns:
 		filt_btns[k].text = _filter_text(k)
-	var have = 0
-	for bid in Game.order:
-		if Game.is_owned(bid):
-			have += 1
-	br_title.text = "BRAWLER (%d/%d)" % [have, Game.order.size()]
 	_clear(grid)
 	var n = 0
 	for id in Game.order:
 		if not passes_filter(id):
 			continue
 		n += 1
-		var b = _card(id, Vector2(205, 150), id == view_id)
+		var b = _card(id, Vector2(142, 106), id == view_id)
 		b.pressed.connect(_pick.bind(id))
 		grid.add_child(b)
 	if n == 0:
@@ -793,26 +720,11 @@ func _refresh_grid() -> void:
 func _pick(id: String) -> void:
 	Sfx.play("click")
 	view_id = id
-	_set_br_view("detail")
 	_show_model(id)
 	if model != null:
 		model.scale = Vector3.ONE * _model_scale()
 	_refresh_grid()
 	_refresh_detail()
-
-
-func _set_br_view(v: String) -> void:
-	br_view = v
-	grid_view.visible = v == "grid"
-	detail_view.visible = v == "detail"
-
-
-func _on_back() -> void:
-	if page == "brawler" and br_view == "detail":
-		Sfx.play("click")
-		_set_br_view("grid")
-		return
-	_goto("play", true)
 
 
 func _set_loadout(id: String, kind: String, idx: int) -> void:
@@ -831,7 +743,7 @@ func _loadout_icon(id: String, kind: String, idx: int, item: Dictionary) -> VBox
 	v.add_theme_constant_override("separation", 2)
 	var b = Style.button("", base if chosen else Color(0.2, 0.25, 0.45), 20, Vector2(78, 78))
 	b.pressed.connect(_set_loadout.bind(id, kind, idx))
-	var gl = Glyph.new("gear" if kind == "g" else "star", 40)
+	var gl = ItemIcon.new(kind, item, 64.0, base)
 	gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(gl)
 	gl.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -1464,7 +1376,6 @@ func _refresh_profile() -> void:
 func _open_from_collection(id: String) -> void:
 	view_id = id
 	_goto("brawler", true)
-	_set_br_view("detail")
 	_refresh_detail()
 
 
@@ -1481,9 +1392,6 @@ func _goto(name: String, animate: bool = true) -> void:
 		old.visible = false
 	var nw = pages[name]
 	nw.visible = true
-	back_btn.visible = name != "play"
-	if mode_sel != null:
-		mode_sel.visible = false
 	if animate:
 		nw.modulate.a = 0.0
 		var tw = create_tween()
@@ -1493,7 +1401,6 @@ func _goto(name: String, animate: bool = true) -> void:
 	var show3d = (name == "play" or name == "brawler" or name == "creator")
 	world_root.visible = show3d
 	if name == "brawler":
-		_set_br_view("grid")
 		_show_model(view_id)
 		if model != null and (sel_tween == null or not sel_tween.is_running()):
 			model.scale = Vector3.ONE * _model_scale()

@@ -255,7 +255,7 @@ var BRAWLERS = {
 		"hp": 3400.0, "speed": 5.4, "damage": 820.0, "count": 1, "spread": 0.0,
 		"range": 11.5, "pspeed": 24.0, "psize": 0.32, "pierce": false, "reload": 1.25,
 		"color": Color(0.27, 0.56, 0.96), "accent": Color(1.0, 0.82, 0.2), "proj_color": Color(0.4, 0.9, 1.0),
-		"shape": "bolt", "sup": {"type": "overcharge", "name": "Überladung", "desc": "5 s lang springen deine Blitze auf einen zweiten Gegner über und machen 20% mehr Schaden.",
+		"shape": "bolt", "recoil": 3.5, "sup": {"type": "overcharge", "name": "Überladung", "desc": "5 s lang springen deine Blitze auf einen zweiten Gegner über und machen 20% mehr Schaden.",
 			"radius": 1.6, "dur": 5.0, "chain_r": 5.0, "dmg_mult": 1.2},
 		"gadgets": [
 			{"key": "sprint", "name": "Funkenlauf", "type": "haste", "dur": 3.0, "f": 0.4, "desc": "Du bist 3 s lang 40% schneller."},
@@ -270,7 +270,7 @@ var BRAWLERS = {
 		"hp": 4500.0, "speed": 4.3, "damage": 483.0, "count": 5, "spread": 34.0,
 		"range": 7.0, "pspeed": 17.0, "psize": 0.28, "pierce": false, "reload": 1.55,
 		"color": Color(0.64, 0.52, 0.42), "accent": Color(0.45, 0.78, 0.3), "proj_color": Color(0.85, 0.7, 0.45),
-		"shape": "rock", "fx": {"far": -0.45}, "sup": {"type": "slam", "name": "Erdbeben", "desc": "Schlägt auf den Boden und schleudert Gegner weg.",
+		"shape": "rock", "fx": {"aoe": {"r": 1.5, "mult": 0.5}, "far": -0.45}, "sup": {"type": "slam", "name": "Erdbeben", "desc": "Schlägt auf den Boden und schleudert Gegner weg.",
 			"radius": 5.2, "dmg": 2000.0, "stun": 0.35},
 		"gadgets": [
 			{"key": "skin", "name": "Steinhaut", "type": "armorgad", "dur": 3.0, "reduce": 0.5, "desc": "3 s lang 50% weniger Schaden."},
@@ -285,7 +285,7 @@ var BRAWLERS = {
 		"hp": 2800.0, "speed": 4.9, "damage": 1062.5, "count": 1, "spread": 0.0,
 		"range": 14.5, "pspeed": 15.0, "psize": 0.38, "pierce": true, "reload": 1.7,
 		"color": Color(0.58, 0.32, 0.85), "accent": Color(1.0, 0.8, 0.25), "proj_color": Color(0.9, 0.5, 1.0),
-		"shape": "shard", "fx": {"far": 1.0}, "sup": {"type": "beam", "name": "Sternenstrahl", "desc": "Ein riesiger Strahl, der alle Gegner auf der Linie trifft.",
+		"shape": "star", "charge": 1.0, "charge_t": 1.1, "fx": {"far": 0.5}, "sup": {"type": "beam", "name": "Sternenstrahl", "desc": "Ein riesiger Strahl, der alle Gegner auf der Linie trifft.",
 			"range": 22.0, "speed": 34.0, "psize": 0.7, "dmg": 2300.0},
 		"gadgets": [
 			{"key": "shoot", "name": "Sternschnuppe", "type": "backstep", "dist": 5.5, "desc": "Schleudert dich 5,5 Felder nach hinten."},
@@ -300,7 +300,7 @@ var BRAWLERS = {
 		"hp": 3500.0, "speed": 5.7, "damage": 380.0, "count": 1, "spread": 0.0,
 		"range": 8.5, "pspeed": 21.0, "psize": 0.24, "pierce": false, "reload": 0.9,
 		"color": Color(0.3, 0.7, 0.34), "accent": Color(1.0, 0.45, 0.65), "proj_color": Color(1.0, 0.95, 0.75),
-		"shape": "thorn", "volley": 3, "volley_gap": 0.13, "sup": {"type": "thornaura", "name": "Dornenkranz", "desc": "4,5 s lang wachsen Dornen um dich: Gegner in der Nähe nehmen Schaden und werden langsamer. Du bist schneller.",
+		"shape": "thorn", "fx": {"dot": [140.0, 2.0]}, "volley": 3, "volley_gap": 0.13, "sup": {"type": "thornaura", "name": "Dornenkranz", "desc": "4,5 s lang wachsen Dornen um dich: Gegner in der Nähe nehmen Schaden und werden langsamer. Du bist schneller.",
 			"radius": 3.2, "dur": 4.5, "dps": 900.0, "slow": 0.35},
 		"gadgets": [
 			{"key": "leap", "name": "Dornensprung", "type": "fwddash", "dist": 4.5, "dmg": 700.0, "desc": "Stürmt 4,5 Felder nach vorn und verursacht 700 Schaden."},
@@ -315,7 +315,7 @@ var BRAWLERS = {
 		"hp": 3600.0, "speed": 5.1, "damage": 640.0, "count": 2, "spread": 9.0,
 		"range": 10.5, "pspeed": 22.0, "psize": 0.30, "pierce": false, "reload": 1.35,
 		"color": Color(0.95, 0.38, 0.16), "accent": Color(1.0, 0.65, 0.2), "proj_color": Color(1.0, 0.7, 0.4),
-		"shape": "rocket", "fx": {"zone": {"r": 1.5, "life": 2.5, "dps": 260.0}}, "sup": {"type": "cone", "name": "Feuerfächer", "desc": "Schleudert einen breiten Fächer aus neun Feuerbällen.",
+		"shape": "rocket", "recoil": 4.5, "fx": {"accel": 16.0, "aoe": {"r": 1.8, "mult": 0.5}, "zone": {"r": 1.5, "life": 2.5, "dps": 260.0}}, "sup": {"type": "cone", "name": "Feuerfächer", "desc": "Schleudert einen breiten Fächer aus neun Feuerbällen.",
 			"n": 9, "angle": 70.0, "range": 9.0, "speed": 21.0, "psize": 0.28, "dmg": 380.0},
 		"gadgets": [
 			{"key": "wave", "name": "Glutwelle", "type": "blast", "radius": 3.4, "dmg": 600.0, "stun": 0.4, "desc": "Schlägt im Radius 3,4 zu: 600 Schaden, Rückstoß und 0,4 s Betäubung."},
@@ -345,7 +345,7 @@ var BRAWLERS = {
 		"hp": 2800.0, "speed": 5.5, "damage": 900.0, "count": 1, "spread": 0.0,
 		"range": 13.2, "pspeed": 27.0, "psize": 0.25, "pierce": false, "reload": 1.55,
 		"color": Color(0.38, 0.2, 0.6), "accent": Color(0.3, 0.95, 1.0), "proj_color": Color(0.65, 0.4, 1.0),
-		"shape": "sickle", "ambush": 1.5, "sup": {"type": "strike", "name": "Dolchsprung", "desc": "Teleportiert dich durch Wände hinter den Gegner in Zielrichtung (max. 9 Felder), sticht zu und macht dich 2,5 s unsichtbar.",
+		"shape": "sickle", "fx": {"wobble": [1.3, 1.1]}, "ambush": 1.5, "sup": {"type": "strike", "name": "Dolchsprung", "desc": "Teleportiert dich durch Wände hinter den Gegner in Zielrichtung (max. 9 Felder), sticht zu und macht dich 2,5 s unsichtbar.",
 			"range": 9.0, "radius": 1.8, "dmg": 1300.0, "cloak": 2.5},
 		"gadgets": [
 			{"key": "step", "name": "Schattenschritt", "type": "cloak", "dur": 2.5, "desc": "Du bist 2,5 s unsichtbar. Dein nächster Angriff enttarnt dich."},
@@ -360,7 +360,7 @@ var BRAWLERS = {
 		"hp": 3900.0, "speed": 4.7, "damage": 460.0, "count": 3, "spread": 18.0,
 		"range": 9.0, "pspeed": 19.0, "psize": 0.29, "pierce": false, "reload": 1.4,
 		"color": Color(0.22, 0.62, 0.34), "accent": Color(0.3, 0.95, 0.8), "proj_color": Color(0.4, 0.9, 0.7),
-		"shape": "bubble", "fx": {"slow": [0.5, 1.3]}, "sup": {"type": "heal", "name": "Heilquelle", "desc": "Heilt dich und Teamkollegen im Kreis.",
+		"shape": "bubble", "fx": {"wobble": [0.7, 1.4], "slow": [0.5, 1.3]}, "sup": {"type": "heal", "name": "Heilquelle", "desc": "Heilt dich und Teamkollegen im Kreis.",
 			"radius": 5.0, "heal": 2600.0},
 		"gadgets": [
 			{"key": "bandage", "name": "Moosverband", "type": "hot", "heal": 1800.0, "desc": "Heilt dich 3 s lang um insgesamt 1800."},
@@ -375,7 +375,7 @@ var BRAWLERS = {
 		"hp": 3300.0, "speed": 6.0, "damage": 380.0, "count": 4, "spread": 30.0,
 		"range": 7.2, "pspeed": 20.0, "psize": 0.23, "pierce": true, "reload": 1.15,
 		"color": Color(0.96, 0.96, 0.98), "accent": Color(0.9, 0.15, 0.2), "proj_color": Color(1.0, 0.35, 0.35),
-		"shape": "blade", "sup": {"type": "vault", "name": "Hechtsprung", "desc": "Springt in gerader Linie über Wände und Gegner hinweg und trifft alle unter der Flugbahn.",
+		"shape": "blade", "bounce": 2, "sup": {"type": "vault", "name": "Hechtsprung", "desc": "Springt in gerader Linie über Wände und Gegner hinweg und trifft alle unter der Flugbahn.",
 			"range": 9.0, "speed": 26.0, "width": 3.0, "dmg": 1700.0, "stun": 0.5},
 		"gadgets": [
 			{"key": "surge", "name": "Wasserschub", "type": "fwddash", "dist": 5.0, "dmg": 600.0, "desc": "Stürmt 5 Felder nach vorn und verursacht 600 Schaden."},
@@ -390,7 +390,7 @@ var BRAWLERS = {
 		"hp": 2500.0, "speed": 4.6, "damage": 1350.0, "count": 1, "spread": 0.0,
 		"range": 15.0, "pspeed": 18.0, "psize": 0.36, "pierce": true, "reload": 1.9,
 		"color": Color(0.12, 0.2, 0.5), "accent": Color(0.75, 0.82, 0.95), "proj_color": Color(0.6, 0.85, 1.0),
-		"shape": "wave", "fx": {"knock": 2.0}, "sup": {"type": "bomb", "name": "Sternenfall", "desc": "Ruft nach kurzer Verzögerung einen Sternenschlag auf ein Zielgebiet herab.",
+		"shape": "wave", "fx": {"wobble": [1.6, 0.8], "grow": 1.7, "knock": 2.0}, "sup": {"type": "bomb", "name": "Sternenfall", "desc": "Ruft nach kurzer Verzögerung einen Sternenschlag auf ein Zielgebiet herab.",
 			"range": 12.0, "radius": 3.2, "delay": 0.7, "dmg": 3300.0},
 		"gadgets": [
 			{"key": "dust", "name": "Sternenstaub", "type": "pool", "radius": 2.4, "slow": 0.45, "life": 4.0, "desc": "Legt 4 s lang eine Pfütze (Radius 2,4), die Gegner um 45% verlangsamt."},
@@ -405,7 +405,7 @@ var BRAWLERS = {
 		"hp": 3700.0, "speed": 5.3, "damage": 323.0, "count": 1, "spread": 0.0,
 		"range": 9.5, "pspeed": 26.0, "psize": 0.22, "pierce": false, "reload": 0.55,
 		"color": Color(0.9, 0.25, 0.3), "accent": Color(1.0, 0.93, 0.7), "proj_color": Color(1.0, 0.7, 0.75),
-		"shape": "spore", "fx": {"dot": [260.0, 3.0]}, "sup": {"type": "pull", "name": "Sporen-Strudel", "desc": "Wirft einen Strudel, der Gegner zur Mitte zieht und verletzt.",
+		"shape": "spore", "fx": {"wobble": [0.45, 3.2], "dot": [260.0, 3.0]}, "sup": {"type": "pull", "name": "Sporen-Strudel", "desc": "Wirft einen Strudel, der Gegner zur Mitte zieht und verletzt.",
 			"range": 10.0, "radius": 3.0, "delay": 0.5, "dmg": 900.0},
 		"gadgets": [
 			{"key": "cloud", "name": "Sporenwolke", "type": "pool", "radius": 2.6, "slow": 0.4, "life": 5.0, "desc": "Legt 5 s lang eine Pfütze (Radius 2,6), die Gegner um 40% verlangsamt."},
@@ -417,7 +417,7 @@ var BRAWLERS = {
 	"tika": {
 		"name": "Tika", "role": "Nahkampf-Jägerin", "rarity": "Episch", "cost": 900, "min_level": 7, "ai": "assassin",
 		"desc": "Flinke Katze mit echten Krallenhieben im Nahkampf. Der Hieb trifft sofort, aber nur aus nächster Nähe.",
-		"hp": 3600.0, "speed": 6.1, "damage": 860.0, "count": 3, "spread": 64.0, "melee": true,
+		"hp": 3600.0, "speed": 6.1, "damage": 860.0, "count": 3, "spread": 64.0, "melee": true, "melee_style": "rake",
 		"range": 3.7, "pspeed": 19.0, "psize": 0.3, "pierce": false, "reload": 0.8,
 		"color": Color(0.55, 0.85, 0.9), "accent": Color(1.0, 0.55, 0.7), "proj_color": Color(1.0, 0.95, 0.9),
 		"shape": "claw", "sup": {"type": "leap", "name": "Beutesprung", "desc": "Springt über Wände zum Zielpunkt und landet mit Wucht. Der Landekreis wird vorher angezeigt.",
@@ -435,7 +435,7 @@ var BRAWLERS = {
 		"hp": 4400.0, "speed": 4.6, "damage": 620.0, "count": 2, "spread": 12.0,
 		"range": 8.5, "pspeed": 19.0, "psize": 0.3, "pierce": false, "reload": 1.45,
 		"color": Color(0.58, 0.38, 0.24), "accent": Color(0.3, 0.8, 0.85), "proj_color": Color(0.5, 0.95, 1.0),
-		"shape": "fist", "fx": {"knock": 4.0}, "sup": {"type": "shield", "name": "Schutzkuppel", "desc": "Du und Teamkollegen im Kreis nehmen kurz deutlich weniger Schaden.",
+		"shape": "fist", "charge": 0.7, "charge_t": 0.8, "fx": {"knock": 4.0}, "sup": {"type": "shield", "name": "Schutzkuppel", "desc": "Du und Teamkollegen im Kreis nehmen kurz deutlich weniger Schaden.",
 			"radius": 4.2, "dur": 4.0, "reduce": 0.55},
 		"gadgets": [
 			{"key": "guard", "name": "Wachhaltung", "type": "armorgad", "dur": 4.0, "reduce": 0.5, "desc": "4 s lang 50% weniger Schaden."},
@@ -492,10 +492,10 @@ var BRAWLERS = {
 	"sumi": {
 		"name": "Sumi", "role": "Dreierschuss-Jägerin", "rarity": "Episch", "cost": 900, "min_level": 6, "ai": "ranged",
 		"desc": "Flinke Schattenschützin mit engem Dreierschuss und plötzlichen Positionswechseln.",
-		"hp": 2900.0, "speed": 5.8, "damage": 460.0, "count": 3, "spread": 10.0,
+		"hp": 2900.0, "speed": 5.8, "damage": 280.0, "count": 3, "spread": 10.0,
 		"range": 9.5, "pspeed": 25.0, "psize": 0.2, "pierce": false, "reload": 1.25,
 		"color": Color(0.22, 0.24, 0.32), "accent": Color(0.95, 0.25, 0.35), "proj_color": Color(1.0, 0.35, 0.45),
-		"shape": "kunai", "fx": {"reveal": 3.0}, "sup": {"type": "tele", "name": "Schattensprung", "desc": "Verschwindet und taucht durch Wände hindurch am Zielpunkt wieder auf (max. 8 Felder). Danach 2 s schneller.",
+		"shape": "kunai", "volley": 3, "volley_gap": 0.09, "fx": {"reveal": 3.0}, "sup": {"type": "tele", "name": "Schattensprung", "desc": "Verschwindet und taucht durch Wände hindurch am Zielpunkt wieder auf (max. 8 Felder). Danach 2 s schneller.",
 			"range": 8.0, "radius": 1.3, "boost": 2.0},
 		"gadgets": [
 			{"key": "veil", "name": "Schleier", "type": "cloak", "dur": 2.5, "desc": "Du bist 2,5 s unsichtbar. Dein nächster Angriff enttarnt dich."},
@@ -542,7 +542,7 @@ var BRAWLERS = {
 		"hp": 3700.0, "speed": 5.2, "damage": 780.0, "count": 1, "spread": 0.0,
 		"range": 9.0, "pspeed": 17.0, "psize": 0.35, "pierce": true, "reload": 1.30,
 		"color": Color(0.6, 0.65, 0.75), "accent": Color(0.3, 0.9, 0.85), "proj_color": Color(0.85, 0.87, 0.95),
-		"shape": "wrench", "ally_fx": "heal",
+		"shape": "wrench", "fx": {"grow": 2.0}, "ally_fx": "heal",
 		"sup": {"type": "silence", "name": "Störsender", "desc": "Zerstört gegnerische Fallen, Köder und Zonen im Kreis, verlangsamt und verletzt Gegner.",
 			"radius": 5.5, "dmg": 300.0, "slow": 0.3, "slow_t": 2.0},
 		"gadgets": [
@@ -555,10 +555,10 @@ var BRAWLERS = {
 	"morrow": {
 		"name": "Morrow", "role": "Assassine", "rarity": "Episch", "cost": 1000, "min_level": 7, "ai": "assassin",
 		"desc": "Maskierter Zauberer. Wirft Karten und tauscht mit einem Köder den Platz.",
-		"hp": 3500.0, "speed": 5.9, "damage": 700.0, "count": 2, "spread": 18.0,
+		"hp": 3500.0, "speed": 5.9, "damage": 430.0, "count": 2, "spread": 18.0,
 		"range": 6.5, "pspeed": 24.0, "psize": 0.28, "pierce": false, "reload": 1.10,
 		"color": Color(0.5, 0.3, 0.75), "accent": Color(0.95, 0.85, 0.3), "proj_color": Color(1.0, 0.4, 0.4),
-		"shape": "card", "fx": {"chain": {"r": 4.5, "mult": 0.6}},
+		"shape": "card", "volley": 2, "volley_gap": 0.1, "fx": {"chain": {"r": 4.5, "mult": 0.6}},
 		"sup": {"type": "swap", "name": "Tausch", "desc": "Lässt einen Köder zurück und springt zum Zielpunkt (max. 7 Felder, nicht durch Wände).",
 			"range": 7.0, "radius": 1.3, "life": 5.0, "hp": 1500.0},
 		"gadgets": [
@@ -574,7 +574,7 @@ var BRAWLERS = {
 		"hp": 4200.0, "speed": 5.2, "damage": 700.0, "count": 1, "spread": 0.0,
 		"range": 3.4, "pspeed": 19.0, "psize": 0.45, "pierce": false, "reload": 0.65,
 		"color": Color(0.95, 0.95, 1.0), "accent": Color(0.9, 0.2, 0.3), "proj_color": Color(1.0, 1.0, 1.0),
-		"atk": "combo", "spread3": 100.0, "dmg3": 1.9,
+		"atk": "combo", "melee_style": "thrust", "spread3": 100.0, "dmg3": 1.9,
 		"sup": {"type": "parry", "name": "Parade", "desc": "1,3 s lang pariert der nächste Treffer: kein Schaden, dafür Gegenschlag mit Betäubung.",
 			"dur": 1.3, "radius": 3.2, "dmg": 1200.0, "stun": 0.7},
 		"gadgets": [
@@ -654,7 +654,7 @@ var BRAWLERS = {
 		"hp": 4200.0, "speed": 5.9, "damage": 1100.0, "count": 1, "spread": 0.0,
 		"range": 3.2, "pspeed": 19.0, "psize": 0.55, "pierce": false, "reload": 0.85,
 		"color": Color(0.95, 0.35, 0.3), "accent": Color(1.0, 0.85, 0.6), "proj_color": Color(1.0, 0.7, 0.6),
-		"melee": true,
+		"melee": true, "melee_style": "snap",
 		"sup": {"type": "jet", "name": "Wasserstrahl", "desc": "Ein Wasserstrahl schleudert Gegner 9 Felder zurück (nicht durch Wände).",
 			"range": 9.0, "w": 2.4, "dmg": 600.0, "push": 9.0},
 		"gadgets": [
@@ -686,7 +686,7 @@ var BRAWLERS = {
 		"hp": 3000.0, "speed": 5.3, "damage": 650.0, "count": 1, "spread": 0.0,
 		"range": 9.5, "pspeed": 22.0, "psize": 0.30, "pierce": false, "reload": 1.20,
 		"color": Color(0.25, 0.3, 0.6), "accent": Color(1.0, 0.85, 0.3), "proj_color": Color(1.0, 0.9, 0.4),
-		"shape": "comet", "ally_fx": "mark",
+		"shape": "comet", "fx": {"accel": 12.0, "aoe": {"r": 1.6, "mult": 0.45}}, "ally_fx": "mark",
 		"sup": {"type": "linkally", "name": "Sternenband", "desc": "Verbindet dich mit einem Verbündeten in der Nähe: 5 s lang wird Schaden geteilt. Ohne Verbündeten: kleiner Schutz.",
 			"radius": 9.0, "dur": 5.0},
 		"gadgets": [
@@ -702,7 +702,7 @@ var BRAWLERS = {
 		"hp": 3200.0, "speed": 5.0, "damage": 980.0, "count": 1, "spread": 0.0,
 		"range": 13.0, "pspeed": 25.0, "psize": 0.28, "pierce": true, "reload": 1.5,
 		"color": Color(0.88, 0.3, 0.6), "accent": Color(1.0, 0.95, 0.75), "proj_color": Color(1.0, 0.85, 0.5),
-		"shape": "arrow", "fx": {"mark": 2.5}, "sup": {"type": "focus", "name": "Fokus", "desc": "5 s lang größere Reichweite, mehr Schaden und schnelleres Nachladen.",
+		"shape": "arrow", "charge": 0.8, "charge_t": 0.9, "fx": {"mark": 2.5}, "sup": {"type": "focus", "name": "Fokus", "desc": "5 s lang größere Reichweite, mehr Schaden und schnelleres Nachladen.",
 			"dur": 5.0, "range_mult": 1.3, "dmg_mult": 1.3},
 		"gadgets": [
 			{"key": "mark", "name": "Zielmarkierung", "type": "mark", "radius": 7.0, "dur": 3.0, "desc": "Markiert alle Gegner im Radius 7 für 3 s: sie nehmen 25% mehr Schaden."},
@@ -749,7 +749,7 @@ var BRAWLERS = {
 		"hp": 4700.0, "speed": 4.2, "damage": 520.0, "count": 1, "spread": 0.0,
 		"range": 6.5, "pspeed": 14.0, "psize": 0.40, "pierce": true, "reload": 1.5,
 		"color": Color(0.5, 0.4, 0.3), "accent": Color(0.95, 0.8, 0.3), "proj_color": Color(1.0, 0.85, 0.35),
-		"shape": "clockhand", "fx": {"pullin": 2.5}, "design": "float",
+		"shape": "clockhand", "fx": {"accel": -7.0, "pullin": 2.5}, "design": "float",
 		"sup": {"type": "stop", "name": "Zeitstopp", "desc": "Friert alle Gegner im Kreis 1,6 s ein. Schaden in dieser Zeit wird gespeichert und danach mit +30% auf einmal verteilt.",
 			"radius": 5.0, "dur": 1.6},
 		"gadgets": [
@@ -779,7 +779,7 @@ var BRAWLERS = {
 		"name": "Prisma", "role": "Lichtbrecherin", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "support",
 		"desc": "Lebendes Prisma. Ihr Lichtstrahl durchdringt Gegner, prallt einmal ab und heilt Verbündete. Portale verbinden zwei Orte.",
 		"hp": 3100.0, "speed": 5.2, "damage": 600.0, "count": 1, "spread": 0.0,
-		"range": 9.0, "pspeed": 24.0, "psize": 0.30, "pierce": true, "reload": 1.3, "bounce": 1,
+		"range": 9.0, "pspeed": 24.0, "psize": 0.30, "pierce": true, "reload": 1.3, "bounce": 2,
 		"color": Color(0.85, 0.7, 1.0), "accent": Color(0.4, 0.95, 0.9), "proj_color": Color(0.75, 0.9, 1.0),
 		"shape": "prism", "ally_fx": "heal", "design": "float",
 		"sup": {"type": "portal", "name": "Portal-Paar", "desc": "Setzt ein Portal an deine Position und eines am Zielpunkt. 7 s lang werden alle, die eintreten (auch Gegner), zum anderen Portal gebracht.",
@@ -795,7 +795,7 @@ var BRAWLERS = {
 		"name": "Geode", "role": "Panzerwächter", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "tank",
 		"desc": "Lebender Kristallfels. Jeder Treffer, den er einsteckt, härtet den Panzer (bis -30% Schaden). Bersten gibt den eingesteckten Schaden zurück.",
 		"hp": 4800.0, "speed": 4.1, "damage": 560.0, "count": 1, "spread": 30.0,
-		"range": 3.8, "pspeed": 20.0, "psize": 0.3, "pierce": false, "reload": 1.1, "melee": true,
+		"range": 3.8, "pspeed": 20.0, "psize": 0.3, "pierce": false, "reload": 1.1, "melee": true, "melee_style": "quake",
 		"color": Color(0.45, 0.65, 0.85), "accent": Color(0.9, 0.5, 0.95), "proj_color": Color(0.7, 0.9, 1.0),
 		"shape": "shard", "passive": "armor", "fx": {"knock": 2.0}, "design": "float",
 		"sup": {"type": "burst", "name": "Bersten", "desc": "Der Panzer birst und gibt 90% des zuletzt eingesteckten Schadens an alle Gegner im Kreis zurück (mindestens 700, höchstens 3500).",
@@ -810,10 +810,10 @@ var BRAWLERS = {
 	"vesper": {
 		"name": "Vesper", "role": "Blutjägerin", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "assassin",
 		"desc": "Fledermaus-Dame. Ihre Biss-Fledermäuse heilen sie um 25% des Schadens. Im Blutmond sogar um 70%.",
-		"hp": 3100.0, "speed": 5.6, "damage": 480.0, "count": 1, "spread": 0.0,
+		"hp": 3100.0, "speed": 5.6, "damage": 300.0, "count": 1, "spread": 0.0,
 		"range": 8.0, "pspeed": 22.0, "psize": 0.30, "pierce": false, "reload": 0.95, "leech": 0.25,
 		"color": Color(0.35, 0.15, 0.4), "accent": Color(1.0, 0.25, 0.4), "proj_color": Color(0.95, 0.3, 0.45),
-		"shape": "bat", "design": "float",
+		"shape": "bat", "volley": 2, "volley_gap": 0.11, "fx": {"wobble": [1.0, 2.6]}, "design": "float",
 		"sup": {"type": "bloodmoon", "name": "Blutmond", "desc": "5 s lang heilt jeder Treffer dich um 70% des Schadens. Du bist dabei schneller.",
 			"radius": 1.8, "dur": 5.0, "leech": 0.7},
 		"gadgets": [
@@ -829,7 +829,7 @@ var BRAWLERS = {
 		"hp": 3300.0, "speed": 5.3, "damage": 640.0, "count": 1, "spread": 0.0,
 		"range": 9.5, "pspeed": 21.0, "psize": 0.32, "pierce": false, "reload": 1.15,
 		"color": Color(0.75, 0.2, 0.3), "accent": Color(1.0, 0.85, 0.3), "proj_color": Color(1.0, 0.9, 0.4),
-		"shape": "die", "gamble": {"lo": 0.4, "hi": 2.0}, "design": "float",
+		"shape": "die", "bounce": 1, "gamble": {"lo": 0.4, "hi": 2.0}, "design": "float",
 		"sup": {"type": "dice", "name": "Würfelwurf", "desc": "Würfelt 1 bis 6: 1 Pech (-500 Leben), 2 Funken, 3 Tempo, 4 Schild, 5 Salve in alle Richtungen, 6 Jackpot (heilt und sprengt).",
 			"radius": 1.8, "dmg": 900.0},
 		"gadgets": [
@@ -845,7 +845,7 @@ var BRAWLERS = {
 		"hp": 3500.0, "speed": 5.3, "damage": 420.0, "count": 1, "spread": 0.0,
 		"range": 8.0, "pspeed": 19.0, "psize": 0.34, "pierce": false, "reload": 1.4,
 		"color": Color(0.55, 0.4, 0.3), "accent": Color(1.0, 0.65, 0.25), "proj_color": Color(1.0, 0.7, 0.3),
-		"shape": "drill", "fx": {"stick": {"delay": 1.0, "mult": 1.0, "r": 1.6}}, "design": "float",
+		"shape": "drill", "fx": {"accel": 10.0, "stick": {"delay": 1.0, "mult": 1.0, "r": 1.6}}, "design": "float",
 		"sup": {"type": "burrow", "name": "Untergrund", "desc": "2,5 s lang gräbst du dich unverwundbar und unsichtbar durch Wände. Beim Auftauchen gibt es einen Schlag.",
 			"radius": 2.6, "dur": 2.5, "dmg": 1000.0, "stun": 0.5},
 		"gadgets": [
@@ -861,7 +861,7 @@ var BRAWLERS = {
 		"hp": 3000.0, "speed": 5.4, "damage": 620.0, "count": 1, "spread": 0.0,
 		"range": 10.0, "pspeed": 19.0, "psize": 0.36, "pierce": false, "reload": 1.2,
 		"color": Color(0.95, 0.95, 1.0), "accent": Color(1.0, 0.55, 0.15), "proj_color": Color(1.0, 0.6, 0.25),
-		"shape": "plasma", "fx": {"split": {"mult": 0.35}},
+		"shape": "plasma", "recoil": 3.0, "fx": {"split": {"mult": 0.35}},
 		"sup": {"type": "jetpack", "name": "Jetpack", "desc": "3,5 s lang fliegst du schneller über Wände und kannst dabei weiter schießen.",
 			"radius": 1.6, "dur": 3.5},
 		"gadgets": [
@@ -877,7 +877,7 @@ var BRAWLERS = {
 		"hp": 3100.0, "speed": 5.3, "damage": 560.0, "count": 1, "spread": 0.0,
 		"range": 9.5, "pspeed": 21.0, "psize": 0.32, "pierce": false, "reload": 1.2,
 		"color": Color(0.35, 0.8, 0.8), "accent": Color(1.0, 0.85, 0.3), "proj_color": Color(0.5, 1.0, 0.95),
-		"shape": "pulse", "fx": {"siphon": 0.5},
+		"shape": "pulse", "fx": {"wobble": [0.9, 2.2], "siphon": 0.5},
 		"sup": {"type": "satshield", "name": "Satellitenschild", "desc": "3 Satelliten kreisen 8 s um dich. Jeder fängt einen Treffer komplett ab.",
 			"radius": 1.6, "dur": 8.0, "sats": 3},
 		"gadgets": [
@@ -893,7 +893,7 @@ var BRAWLERS = {
 		"hp": 4900.0, "speed": 4.1, "damage": 850.0, "count": 1, "spread": 0.0,
 		"range": 8.5, "pspeed": 11.0, "psize": 0.7, "pierce": true, "reload": 1.9,
 		"color": Color(0.55, 0.4, 0.75), "accent": Color(0.4, 1.0, 0.8), "proj_color": Color(0.7, 0.6, 0.85),
-		"shape": "asteroid", "fx": {"knock": 3.0},
+		"shape": "asteroid", "charge": 1.2, "charge_t": 1.4, "fx": {"knock": 3.0},
 		"sup": {"type": "gravity", "name": "Schwerkraft-Umkehr", "desc": "Hebt alle Gegner im Kreis 1,6 s in die Luft. Sie sind hilflos und krachen danach mit Schaden herunter.",
 			"radius": 4.6, "dur": 1.6, "dmg": 1000.0},
 		"gadgets": [
@@ -925,7 +925,7 @@ var BRAWLERS = {
 		"hp": 2900.0, "speed": 5.7, "damage": 520.0, "count": 1, "spread": 0.0,
 		"range": 9.5, "pspeed": 17.0, "psize": 0.34, "pierce": false, "reload": 1.2, "bounce": 1,
 		"color": Color(0.75, 0.45, 0.22), "accent": Color(0.95, 0.85, 0.6), "proj_color": Color(0.7, 0.45, 0.2),
-		"shape": "acorn", "fx": {},
+		"shape": "acorn", "fx": {"split": {"mult": 0.4}},
 		"sup": {"type": "nutstorm", "name": "Nussregen", "desc": "Sieben Eicheln regnen nacheinander in einen Zielkreis und explodieren. Wurfweite 9, Kreis Radius 3,6.",
 			"range": 9.0, "radius": 3.6, "n": 7, "blast": 1.3, "dmg": 520.0, "delay": 0.7, "step": 0.15},
 		"gadgets": [

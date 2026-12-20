@@ -168,5 +168,73 @@ static func paint(ci, kind: String, c: Vector2, s: float) -> void:
 			_poly(ci, [Vector2(-3.4, -0.5), Vector2(3.4, -0.5), Vector2(3.4, 4.2), Vector2(-3.4, 4.2)], Color(0.85, 0.7, 0.3), c, u)
 			ci.draw_arc(c + Vector2(0, -0.6) * u, 2.2 * u, PI, TAU, 12, o, maxf(3.0, u * 1.0) + 3.0)
 			ci.draw_arc(c + Vector2(0, -0.6) * u, 2.2 * u, PI, TAU, 12, Color(0.85, 0.88, 0.95), maxf(3.0, u * 1.0))
+		"dash":
+			for i in 2:
+				var x = -3.6 + float(i) * 3.4
+				_poly(ci, [Vector2(x, -3.4), Vector2(x + 3.6, 0), Vector2(x, 3.4), Vector2(x + 1.2, 0)], Color(0.55, 0.95, 1.0), c, u)
+		"burst":
+			for i in 8:
+				var an = TAU * float(i) / 8.0
+				var t = Vector2(cos(an), sin(an))
+				_poly(ci, [t * 1.6 + Vector2(-t.y, t.x) * 0.7, t * 4.8, t * 1.6 - Vector2(-t.y, t.x) * 0.7], Color(1.0, 0.8, 0.3), c, u)
+			_circ(ci, Vector2.ZERO, 1.8, Color(1.0, 0.95, 0.6), c, u)
+		"trap":
+			for i in 4:
+				var x2 = -3.6 + float(i) * 2.4
+				_poly(ci, [Vector2(x2 - 1.2, 3.6), Vector2(x2, -3.0), Vector2(x2 + 1.2, 3.6)], Color(0.82, 0.84, 0.92), c, u)
+			_poly(ci, [Vector2(-4.4, 3.4), Vector2(4.4, 3.4), Vector2(4.4, 4.6), Vector2(-4.4, 4.6)], Color(0.45, 0.45, 0.58), c, u)
+		"boot":
+			_poly(ci, [Vector2(-2.4, -4.4), Vector2(1.2, -4.4), Vector2(1.2, 0.6), Vector2(4.4, 2.2), Vector2(4.4, 4.2), Vector2(-2.4, 4.2)], Color(0.9, 0.6, 0.3), c, u)
+		"drop":
+			_poly(ci, [Vector2(0, -4.8), Vector2(3.0, 0.4), Vector2(2.6, 2.8), Vector2(0, 4.6), Vector2(-2.6, 2.8), Vector2(-3.0, 0.4)], Color(0.4, 0.8, 1.0), c, u)
 		_:
 			ci.draw_circle(c, s * 0.4, Color.WHITE)
+
+
+# ---- Gadget- und Starpower-Icons: Rahmen (rund = Gadget, Raute = Starpower), Motiv nach Wirkung,
+# Rahmenfarbe aus dem Namen, 1-4 Punkte als Kennzeichen, damit gleiche Wirkungen unterscheidbar bleiben ----
+const GAD_MOTIF = {
+	"armorgad": "shield", "backstep": "boot", "cloak": "mask", "fwddash": "dash", "pool": "drop", "push": "burst",
+	"emp": "bolt", "blast": "bomb", "ring": "swirl", "traps": "trap", "haste": "speed", "hot": "flame",
+	"storm": "cloud", "bulwark": "brick", "chill": "diamond", "siphon": "heart", "overdrive": "gear", "mark": "target",
+	"healpulse": "heart", "reload": "gearwheel", "supercharge": "bolt", "cheesepad": "brick", "tailwhip": "wave", "acornpile": "leaf",
+}
+const STAR_MOTIF = {
+	"dmg": "dmg", "dr": "shield", "speed": "speed", "charge": "bolt", "gadpow": "gear", "reload": "gearwheel",
+	"gcd": "moon", "leech": "heart", "killheal": "skull", "lowhp": "flame",
+}
+
+
+static func item_motif(kind: String, item: Dictionary) -> String:
+	if kind == "g":
+		return String(GAD_MOTIF.get(String(item.get("type", "")), "gear"))
+	return String(STAR_MOTIF.get(String(item.get("eff", "")), "star"))
+
+
+static func item_hash(item: Dictionary) -> int:
+	return absi(hash(String(item.get("key", "")) + String(item.get("name", ""))))
+
+
+static func paint_item(ci, kind: String, item: Dictionary, c: Vector2, s: float, tint: Color = Color(0.2, 0.7, 0.35)) -> void:
+	var h = item_hash(item)
+	var hue = float(h % 360) / 360.0
+	var rim = Color.from_hsv(hue, 0.55, 1.0)
+	var u = s / 10.0
+	var o = Style.OUTLINE
+	if kind == "g":
+		ci.draw_circle(c, s * 0.5 + 1.5, o)
+		ci.draw_circle(c, s * 0.5, rim)
+		ci.draw_circle(c, s * 0.5 - maxf(2.5, u * 0.6), tint.darkened(0.45))
+	else:
+		var pts = PackedVector2Array([c + Vector2(0, -0.54) * s, c + Vector2(0.54, 0) * s, c + Vector2(0, 0.54) * s, c + Vector2(-0.54, 0) * s])
+		ci.draw_colored_polygon(pts, o)
+		var pts2 = PackedVector2Array([c + Vector2(0, -0.5) * s, c + Vector2(0.5, 0) * s, c + Vector2(0, 0.5) * s, c + Vector2(-0.5, 0) * s])
+		ci.draw_colored_polygon(pts2, rim)
+		var pts3 = PackedVector2Array([c + Vector2(0, -0.4) * s, c + Vector2(0.4, 0) * s, c + Vector2(0, 0.4) * s, c + Vector2(-0.4, 0) * s])
+		ci.draw_colored_polygon(pts3, tint.darkened(0.45))
+	Glyph.paint(ci, item_motif(kind, item), c, s * 0.62)
+	var n = 1 + (h / 7) % 4
+	for i in n:
+		var px = c + Vector2((float(i) - float(n - 1) * 0.5) * 0.17, 0.43) * s
+		ci.draw_circle(px, s * 0.065 + 1.0, o)
+		ci.draw_circle(px, s * 0.065, Color(1, 1, 1))

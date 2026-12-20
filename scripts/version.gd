@@ -2,5 +2,5 @@ class_name Version
 extends RefCounted
 # Stand der Version. BUILD wird beim GitHub-Build automatisch durch die Lauf-Nummer ersetzt.
 
-const STAGE = "Stufe 11"
+const STAGE = "Stufe 17"
 const BUILD = "dev"

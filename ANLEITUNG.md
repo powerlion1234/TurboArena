@@ -175,3 +175,59 @@ Die APK ist mit dem Debug-Schlüssel signiert. Das reicht zum Installieren und S
 - **Brawler**: erst ein Raster mit Karten (5 Spalten, Filter oben). Antippen öffnet die Detailseite: links Name, Rolle, Seltenheit, Trio, Beschreibung und Knöpfe (Auswählen, Ausprob., Favorit, Skins); rechts Gadget- und Starpower-Symbole zum Auswählen mit Beschreibung, darunter die Werte. "Zurück" geht von der Detailseite zum Raster, vom Raster ins Hauptmenü.
 - Kein Feuerwerk und kein Konfetti (wie gewünscht).
 - **Nicht getestet** (keine Godot-Umgebung). Bitte Hauptmenü und Brawler-Seite ansehen; Abstände und Größen sind geschätzt.
+
+## Stufe 12: Modell-Redesign (nach TURBO_ARENA_Brawler_Model_Redesign.md), Phase 1 und Teil von 3
+- **Mike** komplett neu modelliert: runder Kopf mit Wangen und Schnauze, große Augen mit Pupillen und Lichtreflex, Brauen, rosa Nase mit Glanzpunkt, Mund mit zwei Schneidezähnen, Schnurrhaar-Polster, große runde Ohren mit rosa Innenform, blaue Jacke mit weißer Brust, Kragen, goldenem Saum und Schulterpolstern, Ärmel mit goldenen Manschetten, weiße Pfoten mit rosa Zehen, Hose, Beine und Sneaker mit goldenem Streifen, langer Schwanz (10 Segmente).
+- **Animation (alle Brawler)**: Bewegungsstil je Rolle (Tanks stapfen breit und ruhig, Assassinen federn und lehnen sich vor, Scharfschützen ruhig usw.); Begrüßung beim Auswählen und beim Spielstart (Arm winkt kurz).
+- **Mike zusätzlich**: Idle-Pose mit Daumen hoch und Hand an der Hüfte, Schwanz wedelt, Ohren zucken.
+- Menü unverändert gegenüber Stufe 11. Idle, Laufen, Angriff, Super, Treffer und Besiegt gab es für alle Brawler schon.
+- **Offen** (Phase 2): die restlichen 44 Brawler einzeln auf Mikes Qualitätsstufe bringen. **Nicht getestet** (keine Godot-Umgebung); bitte Mike in der Vorschau und im Match ansehen.
+
+## Stufe 12b: Menue zurueck, Mike-Pose repariert
+- Das Menue ist wieder das alte Layout: untere Navigationsleiste, Modus/Arena links, Infos rechts, SPIELEN unten, Einstellungen oben rechts, Brawler-Seite mit Liste, Modell und Details in einer Ansicht. Die Tribuenen der Stufe 11 sind entfernt.
+- Mikes Stehpose: rechter Arm mit Daumen nach vorn, linke Hand nach aussen (die Winkel waren vorher falsch).
+- Nicht getestet (kein Godot hier), nur Klammern geprueft.
+
+## Stufe 13: eigene Icons fuer Gadgets und Starpowers
+- Neue Datei scripts/item_icon.gd und Glyph.paint_item(): Gadgets bekommen einen runden Rahmen, Starpowers einen Rautenrahmen. Das Motiv richtet sich nach der Wirkung (Schild, Flamme, Bombe, Falle, Herz ...), die Rahmenfarbe nach dem Namen, 1-4 Punkte kennzeichnen jeden Eintrag zusaetzlich.
+- Angezeigt auf der Brawler-Seite (Gadget- und Starpower-Auswahl) und im Kampf-HUD am Gadget-Knopf (zeigt das gewaehlte Gadget).
+- Nicht getestet (kein Godot hier), nur Klammern geprueft.
+
+## Stufe 14: Gruppe 1 der Figuren, Projektile mit Muendungsblitz
+- Neue Modelle mit Gesicht (Augenbrauen, Mund, Glanzpunkte), Kleidung und Zubehoer: Bolt, Rocko, Mira, Dorn, Flare. Hilfsfunktionen _brow() und _smile() in brawler_model.gd.
+- Alle Projektile: 22% groesser, heller Leuchtkern; beim Abschuss ein Muendungsblitz (arena._muzzle_flash).
+- Nicht getestet (kein Godot hier), nur Klammern geprueft. Noch offen: eigene Angriffs-/Super-Abläufe, weitere Figuren, neues Menue, Balance.
+
+## Stufe 14b: Projektile einzigartig, Angriffe unterschiedlicher
+- Leuchtkern der Projektile entfernt (Mündungsblitz und 22% Größe bleiben).
+- Mira und Geode hatten dieselbe Form (shard). Mira schießt jetzt einen Stern (star).
+- Neue Flugarten in projectile.gd (fx): wobble [Ausschlag, Frequenz] = Schlangenlinie, accel = wird schneller, aoe {r, mult} = Flächenschaden beim Aufprall, dot = Blutung.
+- Vergeben an: Flare (Rakete beschleunigt, Flächenschaden), Vex (Sichel in Kurven), Moss (Blase schwankt), Pip (Spirale), Astra (Komet beschleunigt, Fläche), Vesper (flatternd), Rocko (Fläche), Dorn (Blutung), Mull (Bohrer beschleunigt), Orbit (Puls schlängelt), Nuss (Eichel teilt sich), Joker (Würfel prallt einmal ab).
+- Nicht getestet (kein Godot hier), nur Klammern geprüft.
+
+## Stufe 14c: vier verschiedene Nahkampf-Angriffe
+Tika, Geode, Nori und Klink nutzten denselben Treffer (Kegel vor dem Brawler). Jetzt hat jeder einen eigenen (Schlüssel "melee_style" in game.gd, Logik in fighter._melee, Schlagbild in arena.melee_fx):
+- Tika "rake": drei Krallenspuren, Gegner bluten 2 s (150 Schaden/s).
+- Geode "quake": Bodenwelle rundherum, schleudert alle Gegner in Reichweite weg.
+- Nori "snap": Schere schnappt zu, zieht den Gegner heran und betäubt 0,4 s.
+- Klink "thrust": dünner Stich nach vorn (Combo mit breitem Finisher bleibt).
+Nicht getestet (kein Godot hier), nur Klammern geprüft.
+
+## Stufe 15: Halten-zum-Laden mit Anzeige, Rueckstoss, Salven
+- Halten-zum-Laden (Schluessel "charge" = Schadensbonus, "charge_t" = Sekunden bis voll): Mica (wie bisher), neu Mira (1,1 s, +100%), Kaz (0,9 s, +80%), Kosmo (1,4 s, +120%). Anzeige: goldener Bogen um die Angriffstaste (gruen und "VOLL!" bei voller Ladung) und ein Ring unter der Figur, der waechst. Bots laden mit 85%.
+- Rueckstoss ("recoil"): Bolt 3,5, Flare 4,5, Nova 3,0. Der Schuetze wird beim Schuss nach hinten gestossen.
+- Salven ("volley"): Sumi 3 Kunai (je 280), Morrow 2 Karten (je 430), Vesper 2 Fledermaeuse (je 300), Dorn 3 Dornen wie bisher.
+- Nicht getestet (kein Godot hier), nur Klammern geprueft.
+
+## Stufe 15b: weitere Angriffsarten
+- Riko: Klinge prallt 2x an Wänden ab. Prisma: Prisma prallt jetzt 2x ab (vorher 1x).
+- Nyx: Welle schlängelt sich breit und wächst. Torque: Schraubenschlüssel wird im Flug größer.
+- Kronos: Zeiger wird im Flug langsamer (accel negativ, mindestens 35% der Startgeschwindigkeit).
+- Bruno: Faustschlag mit Halten-zum-Laden (0,8 s, +70%).
+- Nicht getestet (kein Godot hier), nur Klammern geprüft.
+
+## Stufe 16: Figuren Gruppe 2
+Brutus, Vex, Moss, Riko, Nyx haben jetzt Gesicht (Augenbrauen, Mund, Glanzpunkte), mehr Kleidung und Zubehör: Brutus Stachelpanzer, Vex Kapuze mit Schweif und Schal, Moss Holzgürtel und Blätterkranz, Riko Gürtel und Rucksack, Nyx Umhang mit Eiskristallen. Nicht getestet (kein Godot hier), nur Klammern geprüft.
+
+## Stufe 17: Figuren Gruppe 3
+Pip, Tika, Bruno, Gus, Lumi mit Gesicht (Augenbrauen, Mund, Glanzpunkte), mehr Kleidung und Zubehör. Tika: Schal, geschlitzte Katzenaugen, Streifenschwanz. Bruno: Bauchstreifen und Krallen. Gus: Bart, Mantelrevers, Hut. Lumi: Leuchtpunkte am Rock und freundliches Gesicht. Nicht getestet (kein Godot hier), nur Klammern geprüft.

@@ -212,6 +212,33 @@ func cur_range() -> float:
 	return r
 
 
+var charge_ring = null
+
+
+# Wie weit die Ladung beim Halten der Angriffstaste ist (0 bis 1)
+func charge_frac() -> float:
+	if not data.has("charge"):
+		return 0.0
+	return clampf(hold_t / float(data.get("charge_t", 1.0)), 0.0, 1.0)
+
+
+# Ring unter den Fuessen: waechst beim Halten, wird bei voller Ladung hell
+func _update_charge_ring() -> void:
+	var cf = charge_frac() if (is_player and aiming) else 0.0
+	if cf <= 0.02:
+		if charge_ring != null:
+			charge_ring.visible = false
+		return
+	if charge_ring == null:
+		charge_ring = Style.cylinder(1.0, 1.0, 0.03, Color(1.0, 0.85, 0.3), 0.0)
+		charge_ring.position = Vector3(0, 0.08, 0)
+		add_child(charge_ring)
+	charge_ring.visible = true
+	var r = 0.5 + cf * 1.3
+	charge_ring.scale = Vector3(r, 1.0, r)
+	charge_ring.material_override.set_shader_parameter("flash", 0.5 if cf < 1.0 else 0.95)
+
+
 func is_melee() -> bool:
 	return bool(data.get("melee", false)) or atk_kind() == "combo"
 
@@ -514,6 +541,7 @@ func _update_status(delta: float) -> void:
 		idle_t += delta
 		if idle_t > 0.25:
 			hold_t = 0.0
+	_update_charge_ring()
 	if swarm_t > 0.0:
 		swarm_t -= delta
 		swarm_tick -= delta
@@ -646,9 +674,11 @@ func shoot(dir: Vector3, dist: float = 0.0) -> bool:
 		cloak_t = 0.0
 		arena.burst(global_position + Vector3(0, 1.0, 0), Color(0.7, 0.5, 1.0), 8, 3.0)
 	if data.has("charge"):
-		var h = hold_t if is_player else 0.85
-		mult *= 1.0 + clampf(h, 0.0, 1.0) * float(data["charge"])
+		var cf = charge_frac() if is_player else 0.85
+		mult *= 1.0 + cf * float(data["charge"])
 		hold_t = 0.0
+	if data.has("recoil"):
+		knock = -dir * float(data["recoil"])
 	if is_melee():
 		_melee(dir, mult)
 		model.kick = 1.0
@@ -1287,6 +1317,16 @@ func _melee(dir: Vector3, mult: float) -> void:
 			var lat = (v - Vector3(cl["d"]) * t).length()
 			if lat <= float(cl["w"]) * 0.5:
 				hit.append(f)
+	var style = String(data.get("melee_style", ""))
+	if style == "quake":
+		hit.clear()
+		for f in arena.fighters:
+			if not f.alive or not is_enemy(f):
+				continue
+			var qv = f.global_position - global_position
+			qv.y = 0.0
+			if qv.length() <= float(data["range"]) + BODY_R:
+				hit.append(f)
 	var finisher = atk_kind() == "combo" and combo_n >= 2
 	var dm = float(data["damage"]) * mult * (float(data.get("dmg3", 1.0)) if finisher else 1.0)
 	for f in hit:
@@ -1295,8 +1335,25 @@ func _melee(dir: Vector3, mult: float) -> void:
 			f.knock = dir * 9.0
 		arena.burst(f.global_position + Vector3(0, 1.1, 0), Color(1.0, 0.95, 0.9), 6, 3.5)
 		arena.sfx_at(f.global_position, "hit")
+		if f.alive:
+			match style:
+				"rake":
+					f.dot_t = 2.0
+					f.dot_dps = 150.0
+				"quake":
+					var away = f.global_position - global_position
+					away.y = 0.0
+					f.knock = away.normalized() * 7.0
+				"snap":
+					var toward = global_position - f.global_position
+					toward.y = 0.0
+					f.knock = toward.normalized() * 6.0
+					f.stun = maxf(f.stun, 0.4)
 	var spr = float(data["spread3"]) if finisher else float(data["spread"])
-	arena.slash_fx(global_position, dir, float(data["range"]), spr, Color(data["proj_color"]), 9 if finisher else 5)
+	if style != "":
+		arena.melee_fx(style, global_position, dir, float(data["range"]), Color(data["proj_color"]))
+	else:
+		arena.slash_fx(global_position, dir, float(data["range"]), spr, Color(data["proj_color"]), 9 if finisher else 5)
 	if atk_kind() == "combo":
 		combo_n = (combo_n + 1) % 3
 		combo_t = 1.6
