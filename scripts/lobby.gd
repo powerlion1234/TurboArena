@@ -12,6 +12,8 @@ const ROLES = ["Tank", "Assassine", "Schadensverursacher", "Scharfschütze", "Ar
 const RARITIES = ["Start", "Selten", "Episch", "Mythisch", "Legendär", "Eigener"]
 const STATES = ["Alle", "Freigeschaltet", "Gesperrt", "Favoriten"]
 const BLUE = Color(0.25, 0.32, 0.8)
+const NAV_COL = {"play": Color(1.0, 0.72, 0.1), "brawler": Color(0.95, 0.35, 0.45), "creator": Color(0.7, 0.4, 0.95), "collection": Color(0.3, 0.75, 0.95), "shop": Color(0.3, 0.85, 0.45), "quests": Color(0.95, 0.6, 0.15), "profile": Color(0.5, 0.55, 0.95)}
+var tag_btn = null
 const PANEL = Color(0.07, 0.09, 0.27, 0.95)
 
 var world_root = null
@@ -43,6 +45,7 @@ var mode_desc = null
 var mode_goal = null
 var sel_info = null
 var map_thumb = null
+var map_btns = {}
 var map_name = null
 var map_desc = null
 var play_btn = null
@@ -302,7 +305,7 @@ func _build_ui() -> void:
 	nav.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(nav)
 	for p in PAGES:
-		var b = Style.button(PAGE_NAMES[p], BLUE, 26, Vector2(168, 70))
+		var b = Style.button(PAGE_NAMES[p], BLUE, 26, Vector2(168, 76))
 		b.pressed.connect(_goto.bind(p, true))
 		nav.add_child(b)
 		nav_btns[p] = b
@@ -413,31 +416,21 @@ func _build_play(pg) -> void:
 	var lv = _vbox(10)
 	lv.custom_minimum_size = Vector2(300, 0)
 	left.add_child(lv)
-	lv.add_child(_label("MODUS", 30, Color(1.0, 0.85, 0.2), 8))
-	var mg = GridContainer.new()
-	mg.columns = 2
-	mg.add_theme_constant_override("h_separation", 6)
-	mg.add_theme_constant_override("v_separation", 6)
-	lv.add_child(mg)
+	lv.add_child(_label("MODI", 30, Color(1.0, 0.85, 0.2), 8))
+	var msc = ScrollContainer.new()
+	msc.custom_minimum_size = Vector2(320, 430)
+	msc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	lv.add_child(msc)
+	var mg = VBoxContainer.new()
+	mg.add_theme_constant_override("separation", 8)
+	msc.add_child(mg)
 	for id in Game.MODES.keys():
-		var b = Style.button(Game.MODES[id]["short"], BLUE, 22, Vector2(142, 52))
+		var mt = int(Game.MODES[id]["teams"])
+		var tag = "Solo" if mt >= 6 else ("Duo" if mt == 3 else "3 gegen 3")
+		var b = Style.button("%s\n%s" % [Game.MODES[id]["name"], tag], BLUE, 22, Vector2(296, 84))
 		b.pressed.connect(_set_mode.bind(id))
 		mg.add_child(b)
 		mode_btns[id] = b
-	lv.add_child(_label("ARENA", 20, Color(0.75, 0.85, 1.0), 5))
-	var mh = HBoxContainer.new()
-	mh.add_theme_constant_override("separation", 6)
-	mh.alignment = BoxContainer.ALIGNMENT_CENTER
-	lv.add_child(mh)
-	var bl = Style.button("<", BLUE, 26, Vector2(56, 84))
-	bl.pressed.connect(_cycle_map.bind(-1))
-	mh.add_child(bl)
-	map_thumb = MapThumb.new()
-	map_thumb.custom_minimum_size = Vector2(96, 96)
-	mh.add_child(map_thumb)
-	var br = Style.button(">", BLUE, 26, Vector2(56, 84))
-	br.pressed.connect(_cycle_map.bind(1))
-	mh.add_child(br)
 
 	var sp = Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -459,6 +452,26 @@ func _build_play(pg) -> void:
 	mode_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mode_desc.custom_minimum_size = Vector2(340, 96)
 	rv.add_child(mode_desc)
+	rv.add_child(_label("KARTE", 20, Color(0.75, 0.85, 1.0), 5))
+	var mh = HBoxContainer.new()
+	mh.add_theme_constant_override("separation", 10)
+	rv.add_child(mh)
+	map_thumb = MapThumb.new()
+	map_thumb.custom_minimum_size = Vector2(130, 130)
+	mh.add_child(map_thumb)
+	var msc2 = ScrollContainer.new()
+	msc2.custom_minimum_size = Vector2(190, 130)
+	msc2.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	mh.add_child(msc2)
+	var mlist = VBoxContainer.new()
+	mlist.add_theme_constant_override("separation", 6)
+	msc2.add_child(mlist)
+	for mid in ["random"] + MapDefs.IDS:
+		var mname = "Zufällig" if mid == "random" else String(MapDefs.theme(mid)["name"])
+		var mb = Style.button(mname, BLUE, 20, Vector2(176, 46))
+		mb.pressed.connect(_set_map.bind(mid))
+		mlist.add_child(mb)
+		map_btns[mid] = mb
 	map_name = _label("", 22, Color(1.0, 0.85, 0.2), 6)
 	rv.add_child(map_name)
 	map_desc = _label("", 15, Color(0.9, 0.92, 1.0), 3)
@@ -481,9 +494,16 @@ func _build_play(pg) -> void:
 	cb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pg.add_child(cb)
 	cb.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	cb.offset_top = -120.0
+	cb.offset_top = -190.0
+	var cv = VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 8)
+	cv.alignment = BoxContainer.ALIGNMENT_CENTER
+	cb.add_child(cv)
+	tag_btn = Style.button("", Color(0.12, 0.1, 0.4), 24, Vector2(380, 60))
+	tag_btn.pressed.connect(_goto.bind("brawler", true))
+	cv.add_child(tag_btn)
 	play_btn = _btn("SPIELEN", Color(1.0, 0.72, 0.1), 48, Vector2(380, 100), _on_play)
-	cb.add_child(play_btn)
+	cv.add_child(play_btn)
 	play_btn.pivot_offset = Vector2(190, 50)
 	var pulse = create_tween().set_loops()
 	pulse.tween_property(play_btn, "modulate", Color(1.12, 1.12, 1.0), 0.7).set_trans(Tween.TRANS_SINE)
@@ -493,6 +513,13 @@ func _build_play(pg) -> void:
 
 func _set_mode(id: String) -> void:
 	Game.mode = id
+	Game.save_data()
+	Sfx.play("click")
+	_refresh_play()
+
+
+func _set_map(id: String) -> void:
+	Game.map_id = id
 	Game.save_data()
 	Sfx.play("click")
 	_refresh_play()
@@ -518,7 +545,10 @@ func _set_diff(id: String) -> void:
 
 func _refresh_play() -> void:
 	for id in mode_btns:
-		Style.style_button(mode_btns[id], Game.MODES[id]["color"] if id == Game.mode else BLUE)
+		var mc = Color(Game.MODES[id]["color"])
+		Style.style_button(mode_btns[id], mc if id == Game.mode else mc.darkened(0.55))
+	for mid in map_btns:
+		Style.style_button(map_btns[mid], Color(0.3, 0.75, 0.95) if mid == Game.map_id else BLUE.darkened(0.25))
 	for id in diff_btns:
 		Style.style_button(diff_btns[id], Color(1.0, 0.72, 0.1) if id == Game.difficulty else BLUE)
 	var m = Game.MODES[Game.mode]
@@ -534,6 +564,8 @@ func _refresh_play() -> void:
 		map_desc.text = String(MapDefs.theme(Game.map_id)["desc"])
 	var d = Game.BRAWLERS[Game.selected]
 	sel_info.text = "Dein Brawler: %s  (%d Pokale)" % [d["name"], int(Game.trophies.get(Game.selected, 0))]
+	if tag_btn != null:
+		tag_btn.text = "%s  |  %s  |  %d Pokale" % [d["name"], d["role"], int(Game.trophies.get(Game.selected, 0))]
 
 
 func _on_play() -> void:
@@ -1398,6 +1430,8 @@ func _goto(name: String, animate: bool = true) -> void:
 		tw.tween_property(nw, "modulate:a", 1.0, 0.18)
 	if cam_node != null:
 		cam_node.v_offset = 0.5 if (name == "brawler" or name == "creator") else 0.0
+	for np in nav_btns:
+		Style.style_button(nav_btns[np], Color(NAV_COL[np]) if np == name else BLUE.darkened(0.2))
 	var show3d = (name == "play" or name == "brawler" or name == "creator")
 	world_root.visible = show3d
 	if name == "brawler":

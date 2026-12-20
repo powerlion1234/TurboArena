@@ -192,7 +192,7 @@ func t_save() -> void:
 	# Alter Spielstand (nur Pokale und Einstellungen der 4 alten Brawler)
 	var cf = ConfigFile.new()
 	cf.set_value("trophies", "bolt", 42)
-	cf.set_value("trophies", "dorn", 7)
+	cf.set_value("trophies", "flare", 7)
 	cf.set_value("settings", "selected", "mira")
 	cf.set_value("settings", "sound_on", false)
 	cf.save(path)
@@ -200,14 +200,14 @@ func t_save() -> void:
 	Game.owned = {}
 	for id in Game.order:
 		Game.trophies[id] = 0
-	for id in ["bolt", "rocko", "mira", "dorn"]:
+	for id in ["bolt", "rocko", "mira", "flare"]:
 		Game.owned[id] = true
 	Game.level = 1
 	Game.coins = 0
 	Game.quests = []
 	Game.quest_date = ""
 	Game.load_data()
-	ok(int(Game.trophies["bolt"]) == 42 and int(Game.trophies["dorn"]) == 7, "alte Pokale geladen")
+	ok(int(Game.trophies["bolt"]) == 42 and int(Game.trophies["flare"]) == 7, "alte Pokale geladen")
 	ok(Game.selected == "mira", "alte Auswahl geladen")
 	ok(Game.sound_on == false, "alte Einstellung geladen")
 	ok(Game.level == 1 and Game.coins == 0, "Standardwerte für neue Felder")
@@ -1183,7 +1183,7 @@ func t_bots() -> void:
 	ok(t2.hp > 1.0e9 - 1.0, "Bot schießt nicht durch Wand")
 	a2.queue_free()
 	# Super-Häufigkeit in Solo-Matches: nie schneller als Mindestpause
-	var a3 = new_arena("solo", "hard", ["bolt", "rocko", "mira", "dorn", "flare", "nyx"])
+	var a3 = new_arena("solo", "hard", ["bolt", "rocko", "mira", "vex", "flare", "nyx"])
 	a3.autoplay = true
 	a3.player.brain = BotBrain.new(a3.player, a3, Game.DIFFS["hard"])
 	var supers = 0
@@ -1363,10 +1363,10 @@ func t_training() -> void:
 	Game.mode = "solo"
 	var a = Arena.new()
 	a.training = true
-	a.forced_ids = ["gus", "bolt", "bolt", "bolt", "bolt", "bolt"]
+	a.forced_ids = ["pip", "bolt", "bolt", "bolt", "bolt", "bolt"]
 	add_child(a)
 	await get_tree().physics_frame
-	ok(a.player.id == "gus", "Training: gewählter Brawler (auch ungekauft)")
+	ok(a.player.id == "pip", "Training: gewählter Brawler (auch ungekauft)")
 	var dummies = []
 	for f in a.fighters:
 		if f.has_meta("dummy"):
@@ -1467,7 +1467,7 @@ func t_training() -> void:
 	a.add_child(bf)
 	bf.position = Vector3(-30, 0, -30)
 	bf.brain = BotBrain.new(bf, a, Game.DIFFS["normal"])
-	a.add_deploy("decoy", a.player, Vector3(-27, 0, -30), 1.0, 5.0, {"id": "gus", "hp": 800.0, "yaw": 0.0, "max": 1})
+	a.add_deploy("decoy", a.player, Vector3(-27, 0, -30), 1.0, 5.0, {"id": "pip", "hp": 800.0, "yaw": 0.0, "max": 1})
 	var seen_d = bf.brain._enemy_decoy()
 	ok(seen_d != null, "Bot erkennt gegnerischen Koeder")
 	for dd2 in a.deploys.duplicate():
@@ -1480,11 +1480,11 @@ func t_training() -> void:
 	a.hit_block(wk, 5000.0, d0)
 	ok(a.blocks.has(wk), "Schwachwand: normale Geschosse zerstoeren sie nicht")
 	var rv = Fighter.new()
-	rv.setup(a, "rivet", false, "R", 0)
+	rv.setup(a, "bolt", false, "R", 0)
 	a.add_child(rv)
 	rv.brain = null
 	a.hit_block(wk, 500.0, rv)
-	ok(a.blocks.has(wk) and float(wk["hp"]) == 1500.0, "Schwachwand: Rivet beschaedigt sie")
+	ok(a.blocks.has(wk) and float(wk["hp"]) == 1500.0, "Schwachwand: Kaempfer beschaedigt sie")
 	a._hit_blocks_in(Vector3(-20, 0, 20), 3.0, 5600.0, rv)
 	ok(not a.blocks.has(wk), "Schwachwand: Rivets Ladung zerstoert sie")
 	rv.queue_free()
@@ -1506,7 +1506,7 @@ func t_training() -> void:
 	# Tipps im normalen Match
 	Game.tut_seen = {}
 	var b = Arena.new()
-	b.forced_ids = ["gus", "bolt", "bolt", "bolt", "bolt", "bolt"]
+	b.forced_ids = ["pip", "bolt", "bolt", "bolt", "bolt", "bolt"]
 	add_child(b)
 	await get_tree().physics_frame
 	ok(b.hud.intro_t > 0.0 and b.hud.pending_banner != "", "Match-Intro startet mit Trio und Rolle")
@@ -1574,7 +1574,7 @@ func t_skins() -> void:
 	ok(same, "Skins ändern keine Werte")
 	# Kein Einfluss auf Kaempfer: Trefferflaeche, Tempo, Reichweite gleich
 	var res_ok = true
-	for id in ["gus", "tika", "mica"]:
+	for id in ["pip", "tika", "mica"]:
 		Game.owned[id] = true
 		Game.skins_owned[id] = ["farbe", "serie", "gold"]
 		var vals = []
@@ -1743,9 +1743,6 @@ func t_fx() -> void:
 	var r2 = await _fx_shot(a, "brutus", Vector3(2.5, 0, 0), 0.22)
 	ok(r2["d"].stun > 0.0, "brutus: Zahnraeder betaeuben kurz")
 	_fx_clean(a, r2)
-	var r3 = await _fx_shot(a, "bruno", Vector3(4.0, 0, 0), 0.5)
-	ok(r3["d"].position.x > 4.3, "bruno: Kugel stoesst Gegner weg (x=%.1f)" % r3["d"].position.x)
-	_fx_clean(a, r3)
 	var r4 = await _fx_shot(a, "kaz", Vector3(6.0, 0, 0), 0.7)
 	ok(r4["d"].mark_t > 0.0, "kaz: Pfeil markiert das Ziel")
 	_fx_clean(a, r4)
@@ -1775,11 +1772,6 @@ func t_fx() -> void:
 	ok(burn, "flare: Einschlag hinterlaesst Flammenzone")
 	ok(l8b > l8a + 150.0, "flare: Flammen brennen weiter (%d -> %d)" % [int(l8a), int(l8b)])
 	_fx_clean(a, r8)
-	# Dorn: Dreierserie in gerader Linie
-	var r9 = await _fx_shot(a, "dorn", Vector3(5.0, 0, 0), 0.9)
-	var dd = float(Game.BRAWLERS["dorn"]["damage"])
-	ok(absf(r9["s"].damage_done - 3.0 * dd) < dd * 0.3, "dorn: drei Pfeile nacheinander (%d von %d)" % [int(r9["s"].damage_done), int(3.0 * dd)])
-	_fx_clean(a, r9)
 	# Vex: Hinterhalt aus der Tarnung
 	var v0 = await _fx_shot(a, "vex", Vector3(6.0, 0, 0), 0.6)
 	var v0l = v0["loss"]
@@ -2110,15 +2102,7 @@ func _super_at(a: Arena, id: String, dir: Vector3, dist: float) -> Fighter:
 func t_new() -> void:
 	print("== Neue Trios: Chronos, Kristall, Nachtmarkt ==")
 	var a = new_arena("solo")
-	# Dorn: Dornenkranz, Bolt: Ueberladung
-	var dn = _super_at(a, "dorn", Vector3(1, 0, 0), 0.0)
-	var dnn = dummy(a, 1, Vector3(2.0, 0, 0))
-	var dnf = dummy(a, 1, Vector3(0.0, 0, -8.0))
-	await get_tree().create_timer(1.2).timeout
-	ok(dn.thorn_t > 0.0 and dnn.hp < 1.0e9 - 500.0 and dnn.slow_t > 0.0 and dnf.hp > 1.0e9 - 1.0, "dorn: Dornenkranz verletzt und bremst nur nahe Gegner (t %.1f, nah %d, slow %.1f, fern %d)" % [dn.thorn_t, int(1.0e9 - dnn.hp), dnn.slow_t, int(1.0e9 - dnf.hp)])
-	rm(a, dn)
-	rm(a, dnn)
-	rm(a, dnf)
+	# Bolt: Ueberladung
 	var bo = _super_at(a, "bolt", Vector3(1, 0, 0), 0.0)
 	var bo1 = dummy(a, 1, Vector3(5.0, 0, 0))
 	var bo2 = dummy(a, 1, Vector3(5.0, 0, 3.0))
@@ -2130,7 +2114,7 @@ func t_new() -> void:
 	rm(a, bo1)
 	rm(a, bo2)
 	clear_projs(a)
-	for id in ["tempus", "echo", "kronos", "frost", "prisma", "geode", "vesper", "joker", "mull"]:
+	for id in ["tempus", "echo", "kronos", "frost", "prisma", "geode"]:
 		ok(Game.BRAWLERS.has(id) and Game.trio_of(id) != "", "%s: Brawler und Trio vorhanden" % id)
 	# Frost: 3 Treffer frieren ein
 	var fr = await _fx_shot(a, "frost", Vector3(4.0, 0, 0), 0.5)
@@ -2229,25 +2213,6 @@ func t_new() -> void:
 	# Joker: Zufallsschaden
 	clean_arena(a)
 	clear_projs(a)
-	var js = shooter(a, "joker")
-	var lo = 1.0e9
-	var hi = 0.0
-	for i in 12:
-		js.ammo = 3.0
-		js.shoot(Vector3(0, 0, -1))
-	for pj in projs(a):
-		lo = minf(lo, pj.dmg)
-		hi = maxf(hi, pj.dmg)
-	ok(hi > lo * 1.5, "joker: Schaden schwankt (%d bis %d)" % [int(lo), int(hi)])
-	clear_projs(a)
-	var seen = {}
-	for i in 40:
-		js.hp = 3000.0
-		js.charge = 100.0
-		js.fire_super(js.make_super_spec(Vector3(0, 0, -1), 0.0))
-		seen[int(js.boost_t > 0.0) + 2 * int(js.shield_t > 0.0)] = true
-	ok(js.alive, "joker: Würfel überlebt 40 Würfe")
-	rm(a, js)
 	clear_projs(a)
 	# Mull: Haftladung und Untergrund
 	var mr = await _fx_shot(a, "mull", Vector3(4.0, 0, 0), 0.5)
@@ -2353,7 +2318,7 @@ func t_new() -> void:
 	ok(kz2["loss"] > 700.0, "kosmo: Asteroid trifft hart (%d)" % int(kz2["loss"]))
 	_fx_clean(a, kz2)
 	# ---- Nagerbande ----
-	ok(Game.TRIOS["nagerbande"]["members"].size() == 3 and Game.order.size() == 45, "Nagerbande: Trio mit 3 Mitgliedern, 45 Brawler gesamt (%d)" % Game.order.size())
+	ok(Game.TRIOS["nagerbande"]["members"].size() == 3 and Game.order.size() == 40, "Nagerbande: Trio mit 3 Mitgliedern, 40 Brawler gesamt (%d)" % Game.order.size())
 	var mz = await _fx_shot(a, "mike", Vector3(5.0, 0, 0), 0.5)
 	var cheese_n = 0
 	for dd in a.deploys:

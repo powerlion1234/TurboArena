@@ -231,3 +231,37 @@ Brutus, Vex, Moss, Riko, Nyx haben jetzt Gesicht (Augenbrauen, Mund, Glanzpunkte
 
 ## Stufe 17: Figuren Gruppe 3
 Pip, Tika, Bruno, Gus, Lumi mit Gesicht (Augenbrauen, Mund, Glanzpunkte), mehr Kleidung und Zubehör. Tika: Schal, geschlitzte Katzenaugen, Streifenschwanz. Bruno: Bauchstreifen und Krallen. Gus: Bart, Mantelrevers, Hut. Lumi: Leuchtpunkte am Rock und freundliches Gesicht. Nicht getestet (kein Godot hier), nur Klammern geprüft.
+
+## Stufe 18: Menü überarbeitet
+- Untere Leiste: höhere Tabs, die aktive Seite leuchtet in ihrer eigenen Farbe (gold, rot, lila, blau, grün, orange).
+- Modus-Kacheln in der Farbe des Modus (gewählt hell, sonst abgedunkelt).
+- Über SPIELEN steht eine Namensplakette mit Brawler, Rolle und Pokalen; ein Tipp darauf öffnet die Brawler-Seite.
+- Nicht getestet (kein Godot hier), nur Klammern geprüft. Das ist ein erster Schritt; größere Umbauten (Seitenleisten, Brawler-Seite mit großer Figur) folgen nach deinem Feedback.
+
+## Stufe 19: Spielgefühl (Treffer)
+- Treffer schubsen den Getroffenen leicht weg (bis 3 Einheiten, je nach Schaden).
+- Große Treffer (ab 1500 Schaden) zeigen große Zahlen; wenn du triffst, wackelt die Kamera leicht (stärker bei großen Treffern).
+- Beim Besiegen eines Gegners durch dich gibt es einen kurzen Stillstand (0,07 s). Wird mit den Einstellungen „Bildschirmwackeln" und „Blitze reduzieren" abgeschaltet.
+- Nicht getestet (kein Godot hier), nur Klammern geprüft. Tempo und Werte lassen sich ohne Testlauf nicht sinnvoll abstimmen.
+
+## Stufe 20: Farbkorrektur
+- Arena: Sättigung +20%, Kontrast +6%, Helligkeit +2% (Environment.adjustment). Nicht getestet (kein Godot hier).
+
+## Stufe 20b: Lichtkerne der Projektile entfernt
+- In projectile.gd sind die hellen Innenkugeln (Lichtkern) von 5 Projektilformen entfernt. Die Form, Farbe und der Teamring bleiben. Nicht getestet (kein Godot hier).
+
+## Stufe 21: fünf Brawler entfernt
+- Entfernt: Dorn, Rivet, Bruno, Joker, Gus (Werte, Modelle, Tests). Es gibt jetzt 40 Brawler. Tika bleibt.
+- Aufgelöst, weil Mitglieder fehlen: Wildwuchs, Hafenbande, Schrottplatz-Crew, Nachtmarkt. Die übrigen Brawler (Moss, Pip, Marlo, Pogo, Torque, Vesper, Mull) haben kein Trio mehr und werden in der Brawler-Liste ohne Trio-Farbe gezeigt.
+- Startbrawler sind jetzt Bolt, Rocko, Mira und Flare (vorher Dorn statt Flare).
+- Schwachwände (Tresor-/Kistenwände) kann jetzt jeder Kämpfer beschädigen, vorher nur Rivet.
+- Alte Spielstände mit Pokalen der entfernten Brawler bleiben ladbar; eine entfernte Auswahl fällt auf Bolt zurück.
+- Nicht getestet (kein Godot hier), nur Klammern geprüft.
+
+## Stufe 22: Modus-Liste und Kartenwahl
+- Spielen-Seite: Die Modi stehen untereinander in einer scrollbaren Liste (Name und Teamgröße: Solo, Duo, 3 gegen 3).
+- Die Kartenwahl mit großer Vorschau (150 px) und Pfeilen sitzt rechts im Infofeld unter dem Modus-Text.
+- Nicht getestet (kein Godot hier), nur Klammern geprüft.
+
+## Stufe 22b: Karten als Liste
+- Die Kartenwahl ist eine scrollbare Liste untereinander (Zufällig und alle Welten) neben der Vorschau; die gewählte Karte leuchtet. Die Pfeile entfallen. Nicht getestet (kein Godot hier).

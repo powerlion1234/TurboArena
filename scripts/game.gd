@@ -3,7 +3,7 @@ extends Node
 
 const SAVE_PATH = "user://turbo_arena.cfg"
 
-var order = ["bolt", "rocko", "mira", "dorn", "flare", "brutus", "vex", "moss", "riko", "nyx", "pip", "tika", "bruno", "gus", "lumi", "kaz", "marlo", "sumi", "rivet", "pogo", "torque", "morrow", "klink", "velvet", "skiff", "mica", "rumble", "nori", "brine", "astra", "tempus", "echo", "kronos", "frost", "prisma", "geode", "vesper", "joker", "mull", "nova", "orbit", "kosmo", "mike", "nuss", "bibo"]
+var order = ["bolt", "rocko", "mira", "flare", "brutus", "vex", "moss", "riko", "nyx", "pip", "tika", "lumi", "kaz", "marlo", "sumi", "pogo", "torque", "morrow", "klink", "velvet", "skiff", "mica", "rumble", "nori", "brine", "astra", "tempus", "echo", "kronos", "frost", "prisma", "geode", "vesper", "mull", "nova", "orbit", "kosmo", "mike", "nuss", "bibo"]
 var selected = "bolt"
 var trophies = {}
 var owned = {}
@@ -97,18 +97,12 @@ const RARITY_COL = {
 
 
 const TRIOS = {
-	"wildwuchs": {"name": "Wildwuchs", "emblem": "leaf", "color": Color(0.35, 0.8, 0.35), "members": ["dorn", "moss", "pip"],
-		"story": "Im Wildwuchs-Wald wacht eine Gemeinschaft aus Pflanzen- und Pilzwesen über den letzten grünen Hain."},
 	"eisenherz": {"name": "Eisenherz-Garde", "emblem": "shield", "color": Color(0.5, 0.6, 0.85), "members": ["bolt", "rocko", "brutus"],
 		"story": "Die Eisenherz-Garde verteidigt die Arena-Tore: ein Blitzschütze, ein Steinriese und ein Panzerbrecher."},
 	"nachtzirkel": {"name": "Nachtzirkel", "emblem": "moon", "color": Color(0.62, 0.4, 0.95), "members": ["mira", "vex", "nyx"],
 		"story": "Der Nachtzirkel jagt bei Mondlicht. Wer ihn spürt, hat meist schon verloren."},
 	"funkenflug": {"name": "Funkenflug", "emblem": "flame", "color": Color(1.0, 0.55, 0.2), "members": ["flare", "riko", "lumi"],
 		"story": "Funkenflug ist eine Truppe von Feuerkünstlern, die jede Schlacht in ein Spektakel verwandelt."},
-	"hafenbande": {"name": "Hafenbande", "emblem": "anchor", "color": Color(0.2, 0.65, 0.8), "members": ["gus", "bruno", "marlo"],
-		"story": "Die Hafenbande hält den alten Hafen zusammen: Kanonen, Muskeln und Enterhaken."},
-	"schrott": {"name": "Schrottplatz-Crew", "emblem": "gearwheel", "color": Color(0.95, 0.6, 0.2), "members": ["rivet", "pogo", "torque"],
-		"story": "Die Schrottplatz-Crew baut aus Altmetall Waffen, Fallen und Helfer, und lässt jede Mauer wackeln."},
 	"nebel": {"name": "Nebelzirkus", "emblem": "mask", "color": Color(0.75, 0.4, 0.9), "members": ["morrow", "klink", "velvet"],
 		"story": "Der Nebelzirkus zieht durch die Arenen: Wo er auftritt, ist nichts so, wie es scheint."},
 	"wolken": {"name": "Wolkenbahn", "emblem": "cloud", "color": Color(0.5, 0.78, 1.0), "members": ["skiff", "mica", "rumble"],
@@ -121,8 +115,6 @@ const TRIOS = {
 		"story": "Die Kristallkrone wächst tief im Eisgebirge. Ihre Wesen frieren, brechen Licht und speichern jeden Schlag in ihrem Panzer."},
 	"sterne": {"name": "Sternenjäger", "emblem": "star", "color": Color(0.35, 0.55, 1.0), "members": ["nova", "orbit", "kosmo"],
 		"story": "Die Sternenjäger reisen zwischen den Planeten. Sie haben Düsen, Satelliten und die Schwerkraft selbst an ihrer Seite."},
-	"nachtmarkt": {"name": "Nachtmarkt", "emblem": "moon", "color": Color(0.78, 0.35, 0.78), "members": ["vesper", "joker", "mull"],
-		"story": "Der Nachtmarkt öffnet nur bei Mondschein. Händler handeln mit Blut, Glück und Verstecken unter der Erde."},
 	"nagerbande": {"name": "Nagerbande", "emblem": "leaf", "color": Color(0.9, 0.62, 0.25), "members": ["mike", "nuss", "bibo"],
 		"story": "Die Nagerbande haust unter der Käsefabrik. Mike gräbt Tunnel, Nuss wirft mit Eicheln und Bibo baut Dämme, wo keiner sie braucht."},
 	"schattenpfad": {"name": "Schattenpfad", "emblem": "shuriken", "color": Color(0.85, 0.3, 0.55), "members": ["tika", "kaz", "sumi"],
@@ -131,15 +123,15 @@ const TRIOS = {
 
 # Rollenmodell: Tank, Assassine, Schadensverursacher, Scharfschütze, Artillerie, Unterstützer, Kontrolleur, Wandbrecher
 const ROLE_OF = {
-	"bolt": "Schadensverursacher", "rocko": "Tank", "mira": "Scharfschütze", "dorn": "Tank",
+	"bolt": "Schadensverursacher", "rocko": "Tank", "mira": "Scharfschütze", 
 	"flare": "Schadensverursacher", "brutus": "Wandbrecher", "vex": "Assassine", "moss": "Unterstützer",
 	"riko": "Assassine", "nyx": "Artillerie", "pip": "Schadensverursacher", "tika": "Assassine",
-	"bruno": "Tank", "gus": "Artillerie", "lumi": "Kontrolleur", "kaz": "Scharfschütze",
+	"lumi": "Kontrolleur", "kaz": "Scharfschütze",
 	"marlo": "Kontrolleur", "sumi": "Schadensverursacher",
-	"rivet": "Wandbrecher", "pogo": "Kontrolleur", "torque": "Unterstützer", "morrow": "Assassine", "klink": "Tank", "velvet": "Kontrolleur",
+	"pogo": "Kontrolleur", "torque": "Unterstützer", "morrow": "Assassine", "klink": "Tank", "velvet": "Kontrolleur",
 	"skiff": "Schadensverursacher", "mica": "Scharfschütze", "rumble": "Tank", "nori": "Assassine", "brine": "Kontrolleur", "astra": "Unterstützer",
 	"tempus": "Kontrolleur", "echo": "Scharfschütze", "kronos": "Tank", "frost": "Kontrolleur", "prisma": "Unterstützer", "geode": "Tank",
-	"vesper": "Assassine", "joker": "Schadensverursacher", "mull": "Kontrolleur",
+	"vesper": "Assassine", "mull": "Kontrolleur",
 	"nova": "Schadensverursacher", "orbit": "Unterstützer", "kosmo": "Tank",
 	"mike": "Schadensverursacher", "nuss": "Artillerie", "bibo": "Tank"
 }
@@ -294,21 +286,6 @@ var BRAWLERS = {
 			{"key": "sharp", "name": "Scharfer Blick", "eff": "dmg", "v": 0.1, "desc": "Deine Angriffe machen dauerhaft 10% mehr Schaden."},
 			{"key": "watch", "name": "Nachtwache", "eff": "reload", "v": 0.12, "desc": "Du lädst 12% schneller nach."}]
 	},
-	"dorn": {
-		"name": "Dorn", "role": "Nahkämpfer", "rarity": "Start", "cost": 0, "min_level": 1, "ai": "assassin",
-		"desc": "Schnell, wendig und gefährlich, wenn er nah rankommt.",
-		"hp": 3500.0, "speed": 5.7, "damage": 380.0, "count": 1, "spread": 0.0,
-		"range": 8.5, "pspeed": 21.0, "psize": 0.24, "pierce": false, "reload": 0.9,
-		"color": Color(0.3, 0.7, 0.34), "accent": Color(1.0, 0.45, 0.65), "proj_color": Color(1.0, 0.95, 0.75),
-		"shape": "thorn", "fx": {"dot": [140.0, 2.0]}, "volley": 3, "volley_gap": 0.13, "sup": {"type": "thornaura", "name": "Dornenkranz", "desc": "4,5 s lang wachsen Dornen um dich: Gegner in der Nähe nehmen Schaden und werden langsamer. Du bist schneller.",
-			"radius": 3.2, "dur": 4.5, "dps": 900.0, "slow": 0.35},
-		"gadgets": [
-			{"key": "leap", "name": "Dornensprung", "type": "fwddash", "dist": 4.5, "dmg": 700.0, "desc": "Stürmt 4,5 Felder nach vorn und verursacht 700 Schaden."},
-			{"key": "sip", "name": "Blutdurst", "type": "siphon", "radius": 3.6, "dmg": 700.0, "leech": 0.7, "desc": "Verletzt Gegner im Radius 3,6 (700) und heilt dich um 70% des Schadens."}],
-		"stars": [
-			{"key": "spike", "name": "Stachelhaut", "eff": "dr", "v": 0.08, "desc": "Du nimmst dauerhaft 8% weniger Schaden."},
-			{"key": "blood", "name": "Blutdorn", "eff": "leech", "v": 0.12, "desc": "Du heilst dich um 12% des verursachten Schadens."}]
-	},
 	"flare": {
 		"name": "Flare", "role": "Mittlere Distanz", "rarity": "Selten", "cost": 400, "min_level": 2, "ai": "all",
 		"desc": "Allrounderin mit Doppelschuss, gut auf mittlere Entfernung.",
@@ -429,36 +406,6 @@ var BRAWLERS = {
 			{"key": "cat", "name": "Raubkatze", "eff": "speed", "v": 0.08, "desc": "Du bist dauerhaft 8% schneller."},
 			{"key": "frenzy", "name": "Blutrausch", "eff": "lowhp", "v": 0.2, "desc": "Unter 50% Leben machst du 20% mehr Schaden."}]
 	},
-	"bruno": {
-		"name": "Bruno", "role": "Beschützer", "rarity": "Episch", "cost": 900, "min_level": 8, "ai": "tank",
-		"desc": "Gemütlicher Bär mit Schild. Hält die Front und schützt das Team.",
-		"hp": 4400.0, "speed": 4.6, "damage": 620.0, "count": 2, "spread": 12.0,
-		"range": 8.5, "pspeed": 19.0, "psize": 0.3, "pierce": false, "reload": 1.45,
-		"color": Color(0.58, 0.38, 0.24), "accent": Color(0.3, 0.8, 0.85), "proj_color": Color(0.5, 0.95, 1.0),
-		"shape": "fist", "charge": 0.7, "charge_t": 0.8, "fx": {"knock": 4.0}, "sup": {"type": "shield", "name": "Schutzkuppel", "desc": "Du und Teamkollegen im Kreis nehmen kurz deutlich weniger Schaden.",
-			"radius": 4.2, "dur": 4.0, "reduce": 0.55},
-		"gadgets": [
-			{"key": "guard", "name": "Wachhaltung", "type": "armorgad", "dur": 4.0, "reduce": 0.5, "desc": "4 s lang 50% weniger Schaden."},
-			{"key": "shove", "name": "Schildstoß", "type": "push", "radius": 3.8, "desc": "Stößt alle Gegner im Radius 3,8 weg."}],
-		"stars": [
-			{"key": "firm", "name": "Standhaft", "eff": "dr", "v": 0.12, "desc": "Du nimmst dauerhaft 12% weniger Schaden."},
-			{"key": "loyal", "name": "Treuer Beschützer", "eff": "gadpow", "v": 0.4, "desc": "Dein Gadget wirkt 40% stärker (Schaden, Heilung, Dauer)."}]
-	},
-	"gus": {
-		"name": "Gus", "role": "Kanonier", "rarity": "Mythisch", "cost": 1800, "min_level": 9, "ai": "ranged",
-		"desc": "Alter Seebär mit riesiger Kanonenkugel. Langsam, aber jeder Treffer sitzt.",
-		"hp": 3700.0, "speed": 4.8, "damage": 1100.0, "count": 1, "spread": 0.0,
-		"range": 10.0, "pspeed": 12.0, "psize": 0.6, "pierce": false, "reload": 1.9,
-		"color": Color(0.15, 0.5, 0.55), "accent": Color(1.0, 0.85, 0.3), "proj_color": Color(0.35, 0.38, 0.45),
-		"shape": "cannon", "atk": "lob", "lob": {"kind": "charge", "r": 2.0, "life": 1.5, "fuse": 0.05, "dmg": 1100.0, "block_mult": 2.0, "max": 3}, "sup": {"type": "salvo", "name": "Breitseite", "desc": "Fünf Einschläge nacheinander in einer geraden Linie.",
-			"n": 5, "spacing": 2.4, "start": 2.2, "radius": 1.9, "delay": 0.8, "step": 0.22, "dmg": 1000.0},
-		"gadgets": [
-			{"key": "barrel", "name": "Pulverfass", "type": "blast", "radius": 3.0, "dmg": 750.0, "stun": 0.3, "desc": "Schlägt im Radius 3 zu: 750 Schaden, Rückstoß und 0,3 s Betäubung."},
-			{"key": "reload", "name": "Nachladen!", "type": "reload", "desc": "Lädt sofort alle Schüsse nach."}],
-		"stars": [
-			{"key": "powder", "name": "Schwarzpulver", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
-			{"key": "sea", "name": "Seebär", "eff": "dr", "v": 0.08, "desc": "Du nimmst dauerhaft 8% weniger Schaden."}]
-	},
 	"lumi": {
 		"name": "Lumi", "role": "Flatterer", "rarity": "Mythisch", "cost": 1800, "min_level": 11, "ai": "all",
 		"desc": "Leuchtkäfer-Fee mit Doppelschuss. Springt als Lichtblitz aus Gefahr oder auf Beute.",
@@ -503,22 +450,6 @@ var BRAWLERS = {
 		"stars": [
 			{"key": "blade", "name": "Stille Klinge", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
 			{"key": "shade", "name": "Schattenlauf", "eff": "speed", "v": 0.08, "desc": "Du bist dauerhaft 8% schneller."}]
-	},
-	"rivet": {
-		"name": "Rivet", "role": "Wandbrecher", "rarity": "Selten", "cost": 600, "min_level": 5, "ai": "tank",
-		"desc": "Schrottplatz-Sprengmeister. Wirft Ladungen, die nach kurzer Zeit zünden und Kisten sprengen.",
-		"hp": 4700.0, "speed": 4.9, "damage": 1000.0, "count": 1, "spread": 0.0,
-		"range": 7.5, "pspeed": 16.0, "psize": 0.40, "pierce": false, "reload": 2.20,
-		"color": Color(0.9, 0.5, 0.2), "accent": Color(1.0, 0.85, 0.2), "proj_color": Color(1.0, 0.45, 0.2),
-		"atk": "lob", "shape": "hexnut", "lob": {"kind": "charge", "r": 2.6, "life": 4.0, "fuse": 1.0, "dmg": 1700.0, "block_mult": 4.0, "max": 2},
-		"sup": {"type": "cover", "name": "Schrottdeckung", "desc": "Baut drei Schrottwände am Zielpunkt, die 6 s Schüsse blocken. Gegner können sie zerschießen.",
-			"range": 7.0, "radius": 2.7, "life": 6.0, "hp": 2500.0},
-		"gadgets": [
-			{"key": "scrap", "name": "Schrottpanzer", "type": "armorgad", "dur": 3.0, "reduce": 0.5, "desc": "3 s lang 50% weniger Schaden."},
-			{"key": "weld", "name": "Schweißfunken", "type": "blast", "radius": 3.0, "dmg": 650.0, "stun": 0.4, "desc": "Schlägt im Radius 3 zu: 650 Schaden, Rückstoß und 0,4 s Betäubung."}],
-		"stars": [
-			{"key": "steel", "name": "Hartstahl", "eff": "dr", "v": 0.1, "desc": "Du nimmst dauerhaft 10% weniger Schaden."},
-			{"key": "shop", "name": "Werkstatt", "eff": "gcd", "v": 0.35, "desc": "Dein Gadget lädt 35% schneller (etwa 10 s statt 16 s)."}]
 	},
 	"pogo": {
 		"name": "Pogo", "role": "Kontrolleur", "rarity": "Selten", "cost": 600, "min_level": 5, "ai": "ranged",
@@ -823,22 +754,6 @@ var BRAWLERS = {
 			{"key": "thirst", "name": "Durst", "eff": "leech", "v": 0.15, "desc": "Du heilst dich um 15% des verursachten Schadens."},
 			{"key": "bloom", "name": "Nachtblüte", "eff": "killheal", "v": 0.25, "desc": "Besiegst du einen Gegner, heilst du 25% deines Lebens."}]
 	},
-	"joker": {
-		"name": "Joker", "role": "Glücksspieler", "rarity": "Legendär", "cost": 2600, "min_level": 12, "ai": "all",
-		"desc": "Spieler mit Würfeln. Jeder Schuss macht zufällig 40% bis 200% Schaden. Der Super-Würfel entscheidet über Glück oder Pech.",
-		"hp": 3300.0, "speed": 5.3, "damage": 640.0, "count": 1, "spread": 0.0,
-		"range": 9.5, "pspeed": 21.0, "psize": 0.32, "pierce": false, "reload": 1.15,
-		"color": Color(0.75, 0.2, 0.3), "accent": Color(1.0, 0.85, 0.3), "proj_color": Color(1.0, 0.9, 0.4),
-		"shape": "die", "bounce": 1, "gamble": {"lo": 0.4, "hi": 2.0}, "design": "float",
-		"sup": {"type": "dice", "name": "Würfelwurf", "desc": "Würfelt 1 bis 6: 1 Pech (-500 Leben), 2 Funken, 3 Tempo, 4 Schild, 5 Salve in alle Richtungen, 6 Jackpot (heilt und sprengt).",
-			"radius": 1.8, "dmg": 900.0},
-		"gadgets": [
-			{"key": "luck", "name": "Glückssprung", "type": "haste", "dur": 3.0, "f": 0.4, "desc": "Du bist 3 s lang 40% schneller."},
-			{"key": "cheat", "name": "Falschspiel", "type": "traps", "n": 3, "dmg": 500.0, "desc": "Legt 3 Fallen um dich: 500 Schaden, kurze Betäubung und Verlangsamung."}],
-		"stars": [
-			{"key": "double", "name": "Doppelt oder nichts", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."},
-			{"key": "ace", "name": "Ass im Ärmel", "eff": "charge", "v": 0.35, "desc": "Dein Super lädt 35% schneller auf."}]
-	},
 	"mull": {
 		"name": "Mull", "role": "Untergrund-Jäger", "rarity": "Mythisch", "cost": 1800, "min_level": 10, "ai": "assassin",
 		"desc": "Maulwurf-Händler. Seine Bohrer bleiben stecken und explodieren nach 1 s. Im Untergrund ist er unverwundbar und gräbt sich durch Wände.",
@@ -970,7 +885,7 @@ func _ready() -> void:
 	Creator.load_all()
 	for id in order:
 		trophies[id] = 0
-	for id in ["bolt", "rocko", "mira", "dorn"]:
+	for id in ["bolt", "rocko", "mira", "flare"]:
 		owned[id] = true
 	load_data()
 	Creator.mark_owned()

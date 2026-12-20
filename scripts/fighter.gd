@@ -1725,8 +1725,17 @@ func take_damage(amount: float, source) -> void:
 		col = Color(1.0, 0.4, 0.4)
 		arena.add_shake(0.45)
 		Sfx.play("hurt", -3.0)
-	arena.floating_text(global_position + Vector3(0, 2.4, 0), str(int(amount)), col)
+	arena.floating_text(global_position + Vector3(0, 2.4, 0), str(int(amount)), col, amount >= 1500.0)
+	if source != null and source != self:
+		var kd = global_position - source.global_position
+		kd.y = 0.0
+		if kd.length() > 0.01:
+			knock += kd.normalized() * minf(3.0, amount / 450.0)
+		if source.is_player:
+			arena.add_shake(0.35 if amount >= 1500.0 else 0.12)
 	if hp <= 0.0:
+		if source != null and source != self and source.is_player:
+			arena.hit_stop(0.07)
 		die(source if source != null else last_hit_by)
 
 

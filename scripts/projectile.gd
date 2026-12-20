@@ -267,7 +267,6 @@ func _build_shape(root: Node3D) -> Node3D:
 			w1.rotation_degrees = Vector3(90, 0, 0)
 			w1.scale = Vector3(1.6, 1.0, 1.0)
 			holder.add_child(_glow(w1, 0.5))
-			holder.add_child(_glow(Style.sphere(s * 0.7, light, 0.8, 0.0), 0.7))
 		"spore":
 			holder.add_child(_glow(Style.sphere(s * 0.8, col, 1.0, 0.03), 0.1))
 			for i in 6:
@@ -281,7 +280,6 @@ func _build_shape(root: Node3D) -> Node3D:
 			var fuse = Style.cylinder(s * 0.08, s * 0.08, s * 0.7, Color(0.85, 0.7, 0.4), 0.0)
 			fuse.position = Vector3(0, s * 1.05, 0)
 			holder.add_child(fuse)
-			holder.add_child(_glow(Style.sphere(s * 0.25, Color(1.0, 0.8, 0.2), 1.0, 0.0), 0.9))
 			holder.get_child(2).position = Vector3(0, s * 1.5, 0)
 			spin_rate = 4.0
 		"rock":
@@ -320,7 +318,6 @@ func _build_shape(root: Node3D) -> Node3D:
 				holder.add_child(_glow(tl, 0.6))
 		"plasma":
 			holder.add_child(_glow(Style.sphere(s * 0.9, col, 1.0, 0.04), 0.5))
-			holder.add_child(_glow(Style.sphere(s * 0.5, Color(1.0, 0.95, 0.7), 1.0, 0.0), 1.0))
 			for i in 3:
 				var fl = Style.cylinder(0.0, s * 0.35, s * 1.3, col.darkened(0.1), 0.0)
 				fl.rotation_degrees = Vector3(90, 0, 0)
@@ -332,7 +329,6 @@ func _build_shape(root: Node3D) -> Node3D:
 				pg.rotation_degrees = Vector3(90, 0, 0)
 				pg.position = Vector3(0, 0, float(i) * s * 0.3)
 				holder.add_child(_glow(pg, 0.8))
-			holder.add_child(_glow(Style.sphere(s * 0.3, Color(1, 1, 1), 1.0, 0.0), 1.0))
 			spin_rate = 5.0
 		"asteroid":
 			holder.add_child(_glow(Style.sphere(s * 0.9, col, 1.0, 0.05), 0.1))
@@ -343,7 +339,6 @@ func _build_shape(root: Node3D) -> Node3D:
 				var bump = Style.sphere(s * (0.3 + 0.08 * float(i % 3)), col.darkened(0.15 + 0.05 * float(i % 2)), 1.0, 0.03)
 				bump.position = Vector3(cos(ang) * rr, yy, sin(ang) * rr) * s * 0.8
 				holder.add_child(bump)
-			holder.add_child(_glow(Style.sphere(s * 0.22, Color(0.4, 1.0, 0.8), 1.0, 0.0), 0.9))
 			spin_rate = 2.0
 		"claw":
 			for i in 3:

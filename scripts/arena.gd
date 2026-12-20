@@ -145,6 +145,11 @@ func _build_world() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = theme["ambient"]
 	env.ambient_light_energy = 0.75
+	# Farbkorrektur: kraeftigere Farben und etwas mehr Kontrast
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.2
+	env.adjustment_contrast = 1.06
+	env.adjustment_brightness = 1.02
 	var we = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -650,6 +655,14 @@ func _auto_target(src, reach: float = -1.0):
 
 # ---------------- Effekte ----------------
 
+# Kurzer Stillstand beim Besiegen eines Gegners (Spielgefuehl)
+func hit_stop(sec: float) -> void:
+	if not Game.screen_shake or Game.reduce_flash:
+		return
+	Engine.time_scale = 0.08
+	get_tree().create_timer(sec, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+
+
 func add_shake(v: float) -> void:
 	if not Game.screen_shake:
 		return
@@ -1049,7 +1062,7 @@ func hit_block(b, dmg: float, src) -> void:
 			_end_team_match(int(src.team), "TRESOR GEKNACKT!")
 		return
 	if kind == "weak":
-		if src == null or String(src.id) != "rivet":
+		if src == null:
 			return
 		b["hp"] -= dmg
 		burst(b["pos"] + Vector3(0, 0.8, 0), Color(0.75, 0.6, 0.5), 8, 4.0)

@@ -102,8 +102,6 @@ func build(id: String) -> void:
 			_build_rocko(c1, c2)
 		"mira":
 			_build_mira(c1, c2)
-		"dorn":
-			_build_dorn(c1, c2)
 		"flare":
 			_build_flare(c1, c2)
 		"brutus":
@@ -120,18 +118,12 @@ func build(id: String) -> void:
 			_build_pip(c1, c2)
 		"tika":
 			_build_tika(c1, c2)
-		"bruno":
-			_build_bruno(c1, c2)
-		"gus":
-			_build_gus(c1, c2)
 		"lumi":
 			_build_lumi(c1, c2)
 		"kaz":
 			_build_kaz(c1, c2)
 		"marlo":
 			_build_marlo(c1, c2)
-		"rivet":
-			_build_rivet(c1, c2)
 		"pogo":
 			_build_pogo(c1, c2)
 		"torque":
@@ -170,8 +162,6 @@ func build(id: String) -> void:
 			_build_geode(c1, c2)
 		"vesper":
 			_build_vesper(c1, c2)
-		"joker":
-			_build_joker(c1, c2)
 		"mull":
 			_build_mull(c1, c2)
 		"nova":
@@ -553,80 +543,6 @@ func _build_tika(c1: Color, c2: Color) -> void:
 	_feet(dark, Vector3(0.28, 0.22, 0.46), 0.2)
 
 
-func _build_bruno(c1: Color, c2: Color) -> void:
-	var belly = c1.lightened(0.35)
-	var dark = Color(0.18, 0.1, 0.08)
-	_sph(rig, 0.66, c1, Vector3(0, 0.95, 0), 1.1)
-	_sph(rig, 0.42, belly, Vector3(0, 0.88, -0.38), 1.1)
-	_cyl(rig, 0.66, 0.66, 0.12, c2, Vector3(0, 0.55, 0), 0.02)
-	_box(rig, Vector3(0.2, 0.2, 0.06), Color(1.0, 0.85, 0.3), Vector3(0, 0.55, -0.66), 0.01)
-	for sx in [-0.26, 0.26]:
-		var st = _box(rig, Vector3(0.1, 0.9, 0.06), c2, Vector3(sx, 1.2, -0.58), 0.01)
-		st.rotation_degrees = Vector3(0, 0, sx * -30.0)
-	head = Node3D.new()
-	head.position = Vector3(0, 1.82, 0)
-	rig.add_child(head)
-	_sph(head, 0.5, c1, Vector3.ZERO, 0.92)
-	_sph(head, 0.24, belly, Vector3(0, -0.1, -0.36), 0.75)
-	_sph(head, 0.09, dark, Vector3(0, -0.04, -0.58), 0.8)
-	_eyes(head, 0.1, -0.38, 0.2, 0.1)
-	_brow(head, -0.2, 0.26, -0.44, 0.24, -20.0, dark)
-	_brow(head, 0.2, 0.26, -0.44, 0.24, 20.0, dark)
-	_smile(head, -0.2, -0.52, 0.16, dark, false)
-	for sx in [-1.0, 1.0]:
-		_sph(head, 0.17, c1.darkened(0.1), Vector3(sx * 0.38, 0.38, 0.0))
-		_sph(head, 0.09, belly, Vector3(sx * 0.38, 0.38, -0.08), 0.8)
-	arm_l = _arm(Vector3(-0.72, 1.28, 0), c1, c1, 0.22, 0.46, 0.2)
-	arm_r = _arm(Vector3(0.72, 1.28, 0), c1, c1, 0.2, 0.46, 0.18)
-	_cyl(arm_r, 0.22, 0.22, 0.14, c2, Vector3(0, -0.3, 0), 0.02)
-	for k in 3:
-		_cyl(arm_r, 0.0, 0.05, 0.16, Color(1.0, 0.98, 0.9), Vector3((float(k) - 1.0) * 0.1, -0.62, -0.2), 0.0).rotation_degrees = Vector3(-80, 0, 0)
-	var shield = _cyl(arm_l, 0.52, 0.52, 0.12, c2, Vector3(-0.1, -0.5, -0.4), 0.03)
-	shield.rotation_degrees = Vector3(90, 0, 0)
-	var rim = _cyl(arm_l, 0.6, 0.6, 0.08, Color(1.0, 0.85, 0.3), Vector3(-0.1, -0.5, -0.36), 0.02)
-	rim.rotation_degrees = Vector3(90, 0, 0)
-	_glow(arm_l, _cyl(arm_l, 0.2, 0.2, 0.14, Color(0.8, 1.0, 1.0), Vector3(-0.1, -0.5, -0.46), 0.0), 0.8).rotation_degrees = Vector3(90, 0, 0)
-	_feet(c1.darkened(0.3), Vector3(0.38, 0.26, 0.5), 0.3)
-
-
-func _build_gus(c1: Color, c2: Color) -> void:
-	var coat = c1
-	var skin = Color(1.0, 0.82, 0.68)
-	var dark = Color(0.12, 0.12, 0.2)
-	_cap(rig, 0.46, 1.1, coat, Vector3(0, 0.85, 0))
-	_box(rig, Vector3(0.92, 0.12, 0.1), Color(0.2, 0.12, 0.1), Vector3(0, 0.72, -0.42), 0.01)
-	_box(rig, Vector3(0.18, 0.14, 0.06), Color(1.0, 0.85, 0.3), Vector3(0, 0.72, -0.48), 0.01)
-	for i in 3:
-		_glow(rig, _sph(rig, 0.06, Color(1.0, 0.85, 0.3), Vector3(0, 1.05 + float(i) * 0.14, -0.43)), 0.6)
-	for sx in [-1.0, 1.0]:
-		var lap = _box(rig, Vector3(0.3, 0.5, 0.06), coat.darkened(0.2), Vector3(sx * 0.22, 1.2, -0.42), 0.02)
-		lap.rotation_degrees = Vector3(0, 0, sx * -18.0)
-	_cyl(rig, 0.5, 0.52, 0.14, c2, Vector3(0, 0.3, 0), 0.02)
-	head = Node3D.new()
-	head.position = Vector3(0, 1.72, 0)
-	rig.add_child(head)
-	_sph(head, 0.42, skin, Vector3.ZERO)
-	_sph(head, 0.4, Color(0.96, 0.94, 0.88), Vector3(0, -0.22, -0.12), 0.85)
-	_eyes(head, 0.08, -0.33, 0.16, 0.1)
-	_brow(head, -0.16, 0.24, -0.4, 0.22, -10.0, Color(0.7, 0.68, 0.62))
-	_brow(head, 0.16, 0.24, -0.4, 0.22, 10.0, Color(0.7, 0.68, 0.62))
-	_sph(head, 0.11, Color(0.96, 0.94, 0.88), Vector3(-0.16, -0.06, -0.46), 0.7)
-	_sph(head, 0.11, Color(0.96, 0.94, 0.88), Vector3(0.16, -0.06, -0.46), 0.7)
-	_smile(head, -0.22, -0.46, 0.14, Color(0.5, 0.3, 0.2), false)
-	_cyl(head, 0.56, 0.56, 0.06, dark, Vector3(0, 0.3, 0), 0.02)
-	_cyl(head, 0.3, 0.38, 0.4, dark, Vector3(0, 0.52, 0), 0.025)
-	_box(head, Vector3(0.78, 0.07, 0.04), c2, Vector3(0, 0.36, -0.38), 0.0)
-	arm_l = _arm(Vector3(-0.56, 1.15, 0), coat, skin, 0.16, 0.46, 0.12)
-	arm_r = _arm(Vector3(0.56, 1.15, 0), coat, skin, 0.16, 0.46, 0.12)
-	_cyl(arm_l, 0.15, 0.15, 0.1, c2, Vector3(0, -0.34, 0), 0.02)
-	_cyl(arm_r, 0.15, 0.15, 0.1, c2, Vector3(0, -0.34, 0), 0.02)
-	var cannon = _cyl(arm_r, 0.16, 0.22, 0.8, Color(0.25, 0.27, 0.32), Vector3(0, -0.46, -0.5), 0.03)
-	cannon.rotation_degrees = Vector3(90, 0, 0)
-	_cyl(arm_r, 0.24, 0.24, 0.1, c2, Vector3(0, -0.46, -0.88), 0.02).rotation_degrees = Vector3(90, 0, 0)
-	_cyl(arm_r, 0.2, 0.2, 0.06, Color(0.08, 0.08, 0.12), Vector3(0, -0.46, -0.93), 0.0).rotation_degrees = Vector3(90, 0, 0)
-	_feet(Color(0.2, 0.12, 0.1), Vector3(0.32, 0.3, 0.46), 0.22)
-
-
 func _build_lumi(c1: Color, c2: Color) -> void:
 	var dark = Color(0.2, 0.2, 0.3)
 	var skin = Color(1.0, 0.92, 0.78)
@@ -748,27 +664,6 @@ func _head(y: float) -> Node3D:
 	head.position = Vector3(0, y, 0)
 	rig.add_child(head)
 	return head
-
-
-func _build_rivet(c1: Color, c2: Color) -> void:
-	var skin = Color(0.9, 0.68, 0.52)
-	_cap(rig, 0.52, 1.1, c1, Vector3(0, 0.78, 0))
-	_box(rig, Vector3(1.0, 0.14, 0.16), Color(0.3, 0.25, 0.2), Vector3(0, 0.62, -0.46), 0.01)
-	for sx in [-0.3, 0.3]:
-		_box(rig, Vector3(0.18, 0.5, 0.1), c2, Vector3(sx, 0.95, -0.5), 0.01)
-	_head(1.6)
-	_sph(head, 0.42, skin, Vector3.ZERO)
-	_eyes(head, -0.02, -0.33, 0.15, 0.085)
-	_box(head, Vector3(0.5, 0.12, 0.1), Color(0.35, 0.22, 0.15), Vector3(0, -0.18, -0.35), 0.01)
-	_cyl(head, 0.46, 0.46, 0.16, Color(0.5, 0.52, 0.6), Vector3(0, 0.4, -0.05), 0.03)
-	var mask = _box(head, Vector3(0.62, 0.34, 0.1), Color(0.35, 0.38, 0.45), Vector3(0, 0.48, -0.3), 0.02)
-	mask.rotation_degrees = Vector3(-50, 0, 0)
-	arm_l = _arm(Vector3(-0.6, 1.1, 0), c1, skin, 0.15, 0.46, 0.14)
-	arm_r = _arm(Vector3(0.6, 1.1, 0), c1, skin, 0.15, 0.46, 0.14)
-	for k in 3:
-		_cyl(arm_r, 0.07, 0.07, 0.5, Color(0.8, 0.2, 0.2), Vector3((float(k) - 1.0) * 0.12, -0.5, -0.2), 0.02)
-	_cyl(arm_r, 0.02, 0.02, 0.3, Color(0.95, 0.85, 0.4), Vector3(0, -0.8, -0.2), 0.0)
-	_feet(Color(0.25, 0.2, 0.18), Vector3(0.34, 0.24, 0.5), 0.26)
 
 
 func _build_pogo(c1: Color, c2: Color) -> void:
@@ -1172,28 +1067,6 @@ func _build_vesper(c1: Color, c2: Color) -> void:
 	arm_r = _fhand(Vector3(0.5, 1.5, 0), Color(0.92, 0.85, 0.9), 0.14)
 
 
-func _build_joker(c1: Color, c2: Color) -> void:
-	hover = 0.1
-	_cap(rig, 0.46, 1.2, c1, Vector3(0, 0.95, 0))
-	for i in 3:
-		var dm = _box(rig, Vector3(0.28, 0.28, 0.06), c2 if i % 2 == 0 else Color(0.15, 0.12, 0.2), Vector3(0, 0.6 + 0.3 * float(i), -0.44), 0.0)
-		dm.rotation_degrees = Vector3(0, 0, 45)
-	_head(1.9)
-	_sph(head, 0.42, Color(0.97, 0.93, 0.88), Vector3.ZERO)
-	_glow_eyes(head, 0.08, -0.38, 0.15, Color(0.1, 0.1, 0.2))
-	_box(head, Vector3(0.4, 0.1, 0.05), Color(0.7, 0.1, 0.15), Vector3(0, -0.14, -0.4), 0.0)
-	for sx in [-1.0, 1.0]:
-		var ho = _cyl(head, 0.0, 0.2, 0.8, c1 if sx < 0.0 else c2, Vector3(sx * 0.4, 0.55, 0))
-		ho.rotation_degrees = Vector3(0, 0, -sx * 55.0)
-		_glow(head, _sph(head, 0.1, Color(1.0, 0.85, 0.3), Vector3(sx * 0.78, 0.7, 0)), 0.7)
-	arm_l = _fhand(Vector3(-0.6, 1.4, 0), Color(0.97, 0.93, 0.88))
-	arm_r = _fhand(Vector3(0.6, 1.4, 0), Color(0.97, 0.93, 0.88))
-	var die = _box(arm_r, Vector3(0.28, 0.28, 0.28), Color(1, 1, 1), Vector3(0, -0.95, -0.25), 0.03)
-	die.rotation_degrees = Vector3(20, 30, 0)
-	_sph(die, 0.05, Color(0.1, 0.1, 0.1), Vector3(0, 0.15, 0))
-	_feet(Color(0.2, 0.1, 0.25), Vector3(0.28, 0.2, 0.5), 0.2)
-
-
 func _build_mull(c1: Color, c2: Color) -> void:
 	_sph(rig, 0.62, c1, Vector3(0, 0.85, 0), 0.95)
 	_sph(rig, 0.38, c1.lightened(0.25), Vector3(0, 0.75, -0.38))
@@ -1513,46 +1386,6 @@ func _build_mira(c1: Color, c2: Color) -> void:
 		var an = TAU * float(k) / 3.0
 		_cyl(arm_r, 0.0, 0.05, 0.22, c2, Vector3(cos(an) * 0.24, 0.55, -0.1 + sin(an) * 0.24), 0.01)
 	_feet(Color(0.25, 0.15, 0.4), Vector3(0.3, 0.2, 0.42), 0.2)
-
-
-func _build_dorn(c1: Color, c2: Color) -> void:
-	var cream = Color(1, 0.97, 0.85)
-	_cap(rig, 0.6, 1.9, c1, Vector3(0, 1.05, 0))
-	for k in 3:
-		var bar = _box(rig, Vector3(0.05, 1.5, 0.05), c1.darkened(0.2), Vector3(-0.3 + 0.3 * float(k), 1.05, -0.6), 0.0)
-		bar.rotation_degrees = Vector3(0, (float(k) - 1.0) * -30.0, 0)
-	var angles = [50.0, 90.0, 130.0, 180.0, 230.0, 270.0, 310.0]
-	var idx = 0
-	for a in angles:
-		var rad = deg_to_rad(a)
-		var dir = Vector3(sin(rad), 0, -cos(rad))
-		var y = 0.8 if idx % 2 == 0 else 1.3
-		var spike = _cyl(rig, 0.0, 0.08, 0.4, cream, dir * 0.62 + Vector3(0, y, 0), 0.015)
-		spike.basis = Basis(Quaternion(Vector3.UP, dir))
-		idx += 1
-	for i in 5:
-		var a2 = TAU * float(i) / 5.0
-		_sph(rig, 0.15, c2, Vector3(cos(a2) * 0.22, 2.06, sin(a2) * 0.22), 0.8)
-	_sph(rig, 0.16, c2, Vector3(0, 2.12, 0), 0.8)
-	_glow(rig, _sph(rig, 0.12, Color(1.0, 0.9, 0.3), Vector3(0, 2.2, 0)), 0.7)
-	_cyl(rig, 0.58, 0.62, 0.3, Color(0.7, 0.4, 0.25), Vector3(0, 0.3, 0), 0.03)
-	_cyl(rig, 0.64, 0.64, 0.1, Color(0.85, 0.55, 0.35), Vector3(0, 0.5, 0), 0.025)
-	head = Node3D.new()
-	head.position = Vector3(0, 1.3, -0.52)
-	rig.add_child(head)
-	_eyes(head, 0.1, 0.0, 0.2, 0.17)
-	_brow(head, -0.2, 0.36, -0.04, 0.3, -24.0, Color(0.1, 0.25, 0.1))
-	_brow(head, 0.2, 0.36, -0.04, 0.3, 24.0, Color(0.1, 0.25, 0.1))
-	_smile(head, -0.18, -0.04, 0.3, Color(0.1, 0.25, 0.1), true)
-	_sph(head, 0.08, Color(1.0, 0.55, 0.6), Vector3(-0.34, -0.06, -0.02), 0.6)
-	_sph(head, 0.08, Color(1.0, 0.55, 0.6), Vector3(0.34, -0.06, -0.02), 0.6)
-	arm_l = _arm(Vector3(-0.66, 1.05, 0), c1, c1, 0.22, 0.55, 0.18)
-	arm_r = _arm(Vector3(0.66, 1.05, 0), c1, c1, 0.22, 0.55, 0.18)
-	for a in [arm_l, arm_r]:
-		for k in 3:
-			var sp = _cyl(a, 0.0, 0.05, 0.22, cream, Vector3((float(k) - 1.0) * 0.14, -0.74, -0.14), 0.01)
-			sp.rotation_degrees = Vector3(-70, 0, 0)
-	_feet(Color(0.65, 0.4, 0.25), Vector3(0.38, 0.28, 0.44), 0.28)
 
 
 func _brow(parent: Node3D, x: float, y: float, z: float, w: float, deg: float, col: Color) -> void:
