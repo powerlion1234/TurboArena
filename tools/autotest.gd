@@ -2318,7 +2318,12 @@ func t_new() -> void:
 	ok(kz2["loss"] > 700.0, "kosmo: Asteroid trifft hart (%d)" % int(kz2["loss"]))
 	_fx_clean(a, kz2)
 	# ---- Nagerbande ----
-	ok(Game.TRIOS["nagerbande"]["members"].size() == 3 and Game.order.size() == 40, "Nagerbande: Trio mit 3 Mitgliedern, 40 Brawler gesamt (%d)" % Game.order.size())
+	ok(Game.TRIOS["nagerbande"]["members"].size() == 3 and Game.order.size() == 41, "Nagerbande: Trio mit 3 Mitgliedern, 41 Brawler gesamt (%d)" % Game.order.size())
+	var gm = BrawlerModel.new()
+	add_child(gm)
+	gm.build("garrick")
+	ok(gm.rig != null and gm.rig.get_child_count() >= 1 and gm.mats.size() >= 1, "Garrick: 3D-Modell geladen (Netz und Material vorhanden)")
+	gm.queue_free()
 	var mz = await _fx_shot(a, "mike", Vector3(5.0, 0, 0), 0.5)
 	var cheese_n = 0
 	for dd in a.deploys:

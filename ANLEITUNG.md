@@ -265,3 +265,11 @@ Pip, Tika, Bruno, Gus, Lumi mit Gesicht (Augenbrauen, Mund, Glanzpunkte), mehr K
 
 ## Stufe 22b: Karten als Liste
 - Die Kartenwahl ist eine scrollbare Liste untereinander (Zufällig und alle Welten) neben der Vorschau; die gewählte Karte leuchtet. Die Pfeile entfallen. Nicht getestet (kein Godot hier).
+
+
+## Stufe 23: Garrick (erstes importiertes 3D-Modell)
+- Neuer Brawler **Garrick** (Schwertwächter, Tank). Das Modell kommt aus `models/garrick.glb` (KI-erzeugt aus eigenem Konzept, Normalen nachträglich ergänzt). Es hat kein Skelett: Bewegung entsteht durch Wippen, Wiegen, Vorbeugen, Squash beim Schuss und Treffer-Ruck (`brawler_model.gd`, `_build_garrick`).
+- Neuer Shader `shaders/toon_tex.gdshader` (Toon-Licht mit Textur, Treffer-Blitz) plus die bekannte Outline.
+- Angriff **Schwertwelle**: durchschlagender Sichelbogen (neue Geschossform `crescent`), Taste halten lädt Schaden auf. Super **Schildwall** (Radius 4,5, 4 s, 50 % weniger Schaden für dich und Verbündete). Gadgets: Ausfallschritt, Schildstoß. Star-Powers: Plattenpanzer, Scharfe Klinge.
+- Garrick ist von Anfang an freigeschaltet (auch in bestehenden Spielständen). Alle anderen Brawler bleiben unverändert. Jetzt 41 Brawler.
+- Nicht getestet (kein Godot hier). Beim ersten Start prüfen: Modell sichtbar? Blickrichtung (nach vorn)? Größe? Outline-Dicke? Helligkeit (`bright` im Shader)?

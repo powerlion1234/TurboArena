@@ -198,6 +198,20 @@ func _build_shape(root: Node3D) -> Node3D:
 				f.position = Vector3(sx * s * 0.3, 0, s * 1.4)
 				f.rotation_degrees = Vector3(0, sx * 25.0, 0)
 				holder.add_child(f)
+		"crescent":
+			# Schwertwelle: flacher Sichelbogen aus Stahl mit rotem Kern-Rand
+			for k in 5:
+				var f = float(k) - 2.0
+				var seg = Style.box(Vector3(s * 0.75, s * 0.16, s * 0.55), Color(0.82, 0.86, 0.95) if k != 2 else Color(1.0, 1.0, 1.0), 0.02)
+				seg.position = Vector3(f * s * 0.62, 0.0, f * f * s * 0.28)
+				seg.rotation_degrees = Vector3(0, -f * 17.0, 0)
+				holder.add_child(_glow(seg, 0.25))
+			for k2 in 3:
+				var f2 = float(k2) - 1.0
+				var edge = Style.box(Vector3(s * 0.7, s * 0.1, s * 0.16), Color(0.9, 0.18, 0.22), 0.0)
+				edge.position = Vector3(f2 * s * 0.62, 0.0, f2 * f2 * s * 0.28 - s * 0.36)
+				edge.rotation_degrees = Vector3(0, -f2 * 17.0, 0)
+				holder.add_child(_glow(edge, 0.35))
 		"sickle":
 			var arc = Style.box(Vector3(s * 0.4, s * 0.1, s * 2.0), col, 0.02)
 			arc.rotation_degrees = Vector3(0, 30, 0)

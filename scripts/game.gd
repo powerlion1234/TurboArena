@@ -3,7 +3,7 @@ extends Node
 
 const SAVE_PATH = "user://turbo_arena.cfg"
 
-var order = ["bolt", "rocko", "mira", "flare", "brutus", "vex", "moss", "riko", "nyx", "pip", "tika", "lumi", "kaz", "marlo", "sumi", "pogo", "torque", "morrow", "klink", "velvet", "skiff", "mica", "rumble", "nori", "brine", "astra", "tempus", "echo", "kronos", "frost", "prisma", "geode", "vesper", "mull", "nova", "orbit", "kosmo", "mike", "nuss", "bibo"]
+var order = ["bolt", "rocko", "mira", "flare", "brutus", "vex", "moss", "riko", "nyx", "pip", "tika", "lumi", "kaz", "marlo", "sumi", "pogo", "torque", "morrow", "klink", "velvet", "skiff", "mica", "rumble", "nori", "brine", "astra", "tempus", "echo", "kronos", "frost", "prisma", "geode", "vesper", "mull", "nova", "orbit", "kosmo", "mike", "nuss", "bibo", "garrick"]
 var selected = "bolt"
 var trophies = {}
 var owned = {}
@@ -133,7 +133,7 @@ const ROLE_OF = {
 	"tempus": "Kontrolleur", "echo": "Scharfschütze", "kronos": "Tank", "frost": "Kontrolleur", "prisma": "Unterstützer", "geode": "Tank",
 	"vesper": "Assassine", "mull": "Kontrolleur",
 	"nova": "Schadensverursacher", "orbit": "Unterstützer", "kosmo": "Tank",
-	"mike": "Schadensverursacher", "nuss": "Artillerie", "bibo": "Tank"
+	"mike": "Schadensverursacher", "nuss": "Artillerie", "bibo": "Tank", "garrick": "Tank"
 }
 var tut_seen = {}
 var loadout = {}
@@ -390,6 +390,21 @@ var BRAWLERS = {
 		"stars": [
 			{"key": "ferment", "name": "Gärung", "eff": "leech", "v": 0.1, "desc": "Du heilst dich um 10% des verursachten Schadens."},
 			{"key": "mold", "name": "Schimmelfell", "eff": "dr", "v": 0.08, "desc": "Du nimmst dauerhaft 8% weniger Schaden."}]
+	},
+	"garrick": {
+		"name": "Garrick", "role": "Schwertwächter", "rarity": "Episch", "cost": 0, "min_level": 1, "ai": "tank",
+		"desc": "Schwarzer Wächter mit schwerer Rüstung. Seine Schwertwelle durchschneidet ganze Reihen, sein Schildwall schützt das Team.",
+		"hp": 4800.0, "speed": 5.0, "damage": 960.0, "count": 1, "spread": 0.0,
+		"range": 7.6, "pspeed": 15.5, "psize": 0.5, "pierce": true, "reload": 0.95,
+		"color": Color(0.2, 0.2, 0.27), "accent": Color(0.88, 0.16, 0.22), "proj_color": Color(0.82, 0.86, 0.95),
+		"shape": "crescent", "charge": 0.5, "charge_t": 0.8, "sup": {"type": "shield", "name": "Schildwall", "desc": "Du und Verbündete im Radius 4,5 nehmen 4 s lang 50% weniger Schaden.",
+			"radius": 4.5, "dur": 4.0, "reduce": 0.5},
+		"gadgets": [
+			{"key": "lunge", "name": "Ausfallschritt", "type": "fwddash", "dist": 4.5, "dmg": 700.0, "desc": "Stürmt 4,5 Felder nach vorn und verursacht 700 Schaden."},
+			{"key": "bash", "name": "Schildstoß", "type": "push", "radius": 3.6, "desc": "Stößt alle Gegner im Radius 3,6 weg."}],
+		"stars": [
+			{"key": "plate", "name": "Plattenpanzer", "eff": "dr", "v": 0.1, "desc": "Du nimmst dauerhaft 10% weniger Schaden."},
+			{"key": "edge", "name": "Scharfe Klinge", "eff": "dmg", "v": 0.08, "desc": "Deine Angriffe machen dauerhaft 8% mehr Schaden."}]
 	},
 	"tika": {
 		"name": "Tika", "role": "Nahkampf-Jägerin", "rarity": "Episch", "cost": 900, "min_level": 7, "ai": "assassin",
@@ -885,9 +900,10 @@ func _ready() -> void:
 	Creator.load_all()
 	for id in order:
 		trophies[id] = 0
-	for id in ["bolt", "rocko", "mira", "flare"]:
+	for id in ["bolt", "rocko", "mira", "flare", "garrick"]:
 		owned[id] = true
 	load_data()
+	owned["garrick"] = true
 	Creator.mark_owned()
 	_refresh_quests()
 

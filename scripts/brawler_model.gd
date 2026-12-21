@@ -176,6 +176,8 @@ func build(id: String) -> void:
 			_build_nuss(c1, c2)
 		"bibo":
 			_build_bibo(c1, c2)
+		"garrick":
+			_build_garrick(c1, c2)
 		_:
 			if d.has("look"):
 				_build_custom(c1, c2, d["look"])
@@ -1270,6 +1272,57 @@ func _build_kosmo(c1: Color, c2: Color) -> void:
 	_feet(c1.darkened(0.3), Vector3(0.5, 0.26, 0.6), 0.4)
 
 
+# Garrick: importiertes 3D-Modell (models/garrick.glb), ohne Skelett. Bewegung kommt vom rig
+# (Wippen, Neigen, Schwung, Treffer), Outline und Toon-Licht wie bei den anderen Figuren.
+static var _garrick_mesh = null
+
+
+func _build_garrick(_c1: Color, _c2: Color) -> void:
+	if _garrick_mesh == null:
+		var ps = load("res://models/garrick.glb")
+		if ps != null:
+			var inst = ps.instantiate()
+			_garrick_mesh = _find_mesh(inst)
+			if _garrick_mesh != null:
+				_garrick_mesh = _garrick_mesh.mesh
+			inst.queue_free()
+	if _garrick_mesh == null:
+		# Notlösung, falls das Modell nicht geladen werden kann
+		_cap(rig, 0.45, 1.6, Color(0.15, 0.15, 0.2), Vector3(0, 1.0, 0))
+		return
+	var mi = MeshInstance3D.new()
+	mi.mesh = _garrick_mesh
+	var m = ShaderMaterial.new()
+	m.shader = load("res://shaders/toon_tex.gdshader")
+	var tex = null
+	var sm = _garrick_mesh.surface_get_material(0)
+	if sm is BaseMaterial3D:
+		tex = sm.albedo_texture
+	m.set_shader_parameter("tex", tex)
+	var o = ShaderMaterial.new()
+	o.shader = load("res://shaders/outline.gdshader")
+	o.set_shader_parameter("thickness", 0.017)
+	m.next_pass = o
+	mi.material_override = m
+	mats.append(m)
+	var sc = 2.35
+	mi.scale = Vector3(sc, sc, sc)
+	mi.rotation.y = PI
+	mi.position = Vector3(0, 0.5 * sc - 0.02, 0)
+	rig.add_child(mi)
+	foot_by = 0.12
+
+
+func _find_mesh(n: Node):
+	if n is MeshInstance3D:
+		return n
+	for c in n.get_children():
+		var r = _find_mesh(c)
+		if r != null:
+			return r
+	return null
+
+
 func _shadow():
 	var sh = Style.blob_shadow(0.8, 0.28)
 	sh.position = Vector3(0, 0.03, 0)
@@ -1579,6 +1632,10 @@ func _extra_anim(delta: float, sf: float) -> void:
 			arm_r.rotation.x = -1.2
 	else:
 		tilt = lerpf(tilt, 0.0, clampf(14.0 * delta, 0.0, 1.0))
+	if bid == "garrick" and not dead:
+		# Modell ohne Gelenke: Schritt-Wiegen und Vorbeugen ersetzen Arme und Beine
+		lean += 0.07 * clampf(sf, 0.0, 1.0)
+		rig.rotation.y += sin(t) * 0.14 * clampf(sf, 0.0, 1.0)
 	rig.rotation.x = lean + tilt + (0.16 if sad_pose else 0.0)
 
 
