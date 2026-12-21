@@ -1272,33 +1272,39 @@ func _build_kosmo(c1: Color, c2: Color) -> void:
 	_feet(c1.darkened(0.3), Vector3(0.5, 0.26, 0.6), 0.4)
 
 
-# Garrick: importiertes 3D-Modell (models/garrick.glb), ohne Skelett. Bewegung kommt vom rig
-# (Wippen, Neigen, Schwung, Treffer), Outline und Toon-Licht wie bei den anderen Figuren.
-static var _garrick_mesh = null
+# Garrick: importiertes 3D-Modell (models/garrick.glb) mit eigenem Skelett (11 Knochen).
+# Die Standard-Animation schreibt in unsichtbare Platzhalter (arm_l, arm_r, foot_l, foot_r, head);
+# _apply_garrick_pose uebertraegt sie jeden Frame auf die Knochen.
+static var _garrick_scene = null
+static var _garrick_tex = null
+var g_skel = null
+var g_bones = {}
 
 
 func _build_garrick(_c1: Color, _c2: Color) -> void:
-	if _garrick_mesh == null:
-		var ps = load("res://models/garrick.glb")
-		if ps != null:
-			var inst = ps.instantiate()
-			_garrick_mesh = _find_mesh(inst)
-			if _garrick_mesh != null:
-				_garrick_mesh = _garrick_mesh.mesh
-			inst.queue_free()
-	if _garrick_mesh == null:
+	if _garrick_scene == null:
+		_garrick_scene = load("res://models/garrick.glb")
+	var inst = null
+	if _garrick_scene != null:
+		inst = _garrick_scene.instantiate()
+	var mi = null
+	if inst != null:
+		mi = _find_mesh(inst)
+		g_skel = _find_skel(inst)
+	if inst == null or mi == null or g_skel == null:
 		# Notlösung, falls das Modell nicht geladen werden kann
 		_cap(rig, 0.45, 1.6, Color(0.15, 0.15, 0.2), Vector3(0, 1.0, 0))
+		if inst != null:
+			inst.queue_free()
+		g_skel = null
 		return
-	var mi = MeshInstance3D.new()
-	mi.mesh = _garrick_mesh
+	if _garrick_tex == null:
+		var sm = mi.mesh.surface_get_material(0)
+		if sm is BaseMaterial3D:
+			_garrick_tex = sm.albedo_texture
 	var m = ShaderMaterial.new()
 	m.shader = load("res://shaders/toon_tex.gdshader")
-	var tex = null
-	var sm = _garrick_mesh.surface_get_material(0)
-	if sm is BaseMaterial3D:
-		tex = sm.albedo_texture
-	m.set_shader_parameter("tex", tex)
+	m.set_shader_parameter("tex", _garrick_tex)
 	var o = ShaderMaterial.new()
 	o.shader = load("res://shaders/outline.gdshader")
 	o.set_shader_parameter("thickness", 0.017)
@@ -1306,11 +1312,59 @@ func _build_garrick(_c1: Color, _c2: Color) -> void:
 	mi.material_override = m
 	mats.append(m)
 	var sc = 2.35
-	mi.scale = Vector3(sc, sc, sc)
-	mi.rotation.y = PI
-	mi.position = Vector3(0, 0.5 * sc - 0.02, 0)
-	rig.add_child(mi)
+	inst.scale = Vector3(sc, sc, sc)
+	inst.rotation.y = PI
+	inst.position = Vector3(0, 0.5 * sc - 0.02, 0)
+	rig.add_child(inst)
+	for bn in ["hips", "chest", "head", "sh_p", "el_p", "sh_n", "el_n", "th_p", "kn_p", "th_n", "kn_n"]:
+		g_bones[bn] = g_skel.find_bone(bn)
+	# Platzhalter fuer die gemeinsame Animation (modell-links = +x im Modell)
 	foot_by = 0.12
+	arm_l = Node3D.new()
+	arm_r = Node3D.new()
+	foot_l = Node3D.new()
+	foot_r = Node3D.new()
+	head = Node3D.new()
+	for n in [arm_l, arm_r, foot_l, foot_r, head]:
+		add_child(n)
+	foot_l.position.y = foot_by
+	foot_r.position.y = foot_by
+
+
+func _find_skel(n: Node):
+	if n is Skeleton3D:
+		return n
+	for c in n.get_children():
+		var r = _find_skel(c)
+		if r != null:
+			return r
+	return null
+
+
+func _gbone(name: String, rot: Vector3) -> void:
+	var i = int(g_bones.get(name, -1))
+	if i < 0:
+		return
+	# Das Modell ist um 180 Grad gedreht: X und Z kehren sich um
+	var q = Quaternion.from_euler(Vector3(-rot.x, rot.y, -rot.z))
+	g_skel.set_bone_pose_rotation(i, q)
+
+
+func _apply_garrick_pose() -> void:
+	if g_skel == null:
+		return
+	_gbone("sh_p", Vector3(arm_l.rotation.x, arm_l.rotation.y, arm_l.rotation.z))
+	_gbone("sh_n", Vector3(arm_r.rotation.x, arm_r.rotation.y, arm_r.rotation.z))
+	# Ellbogen beugt sich, wenn der Arm nach vorn oder oben geht
+	_gbone("el_p", Vector3(maxf(0.0, arm_l.rotation.x) * 0.35, 0, 0))
+	_gbone("el_n", Vector3(maxf(0.0, arm_r.rotation.x) * 0.35, 0, 0))
+	var k = 2.5
+	_gbone("th_p", Vector3(-foot_l.position.z * k, 0, 0))
+	_gbone("th_n", Vector3(-foot_r.position.z * k, 0, 0))
+	_gbone("kn_p", Vector3(-(foot_l.position.y - foot_by) * 6.0, 0, 0))
+	_gbone("kn_n", Vector3(-(foot_r.position.y - foot_by) * 6.0, 0, 0))
+	_gbone("head", Vector3(head.rotation.x, head.rotation.y, head.rotation.z))
+	_gbone("chest", Vector3(0, sin(t * 0.5) * 0.04 * clampf(speed_factor, 0.0, 1.0), 0))
 
 
 func _find_mesh(n: Node):
@@ -1556,6 +1610,8 @@ func _process(delta: float) -> void:
 		for m in mats:
 			m.set_shader_parameter("flash", flash)
 	_last_flash = flash
+	if bid == "garrick":
+		_apply_garrick_pose()
 
 
 func _extra_anim(delta: float, sf: float) -> void:
@@ -1632,10 +1688,6 @@ func _extra_anim(delta: float, sf: float) -> void:
 			arm_r.rotation.x = -1.2
 	else:
 		tilt = lerpf(tilt, 0.0, clampf(14.0 * delta, 0.0, 1.0))
-	if bid == "garrick" and not dead:
-		# Modell ohne Gelenke: Schritt-Wiegen und Vorbeugen ersetzen Arme und Beine
-		lean += 0.07 * clampf(sf, 0.0, 1.0)
-		rig.rotation.y += sin(t) * 0.14 * clampf(sf, 0.0, 1.0)
 	rig.rotation.x = lean + tilt + (0.16 if sad_pose else 0.0)
 
 

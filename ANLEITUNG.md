@@ -268,7 +268,7 @@ Pip, Tika, Bruno, Gus, Lumi mit Gesicht (Augenbrauen, Mund, Glanzpunkte), mehr K
 
 
 ## Stufe 23: Garrick (erstes importiertes 3D-Modell)
-- Neuer Brawler **Garrick** (Schwertwächter, Tank). Das Modell kommt aus `models/garrick.glb` (KI-erzeugt aus eigenem Konzept, Normalen nachträglich ergänzt). Es hat kein Skelett: Bewegung entsteht durch Wippen, Wiegen, Vorbeugen, Squash beim Schuss und Treffer-Ruck (`brawler_model.gd`, `_build_garrick`).
+- Neuer Brawler **Garrick** (Schwertwächter, Tank). Das Modell kommt aus `models/garrick.glb` (KI-erzeugt aus eigenem Konzept, Normalen nachträglich ergänzt). Es bekam ein selbst erzeugtes Skelett (11 Knochen: hips, chest, head, je Seite Schulter/Ellbogen/Oberschenkel/Knie), die Gewichte sind aus der Form berechnet (nicht von Hand gepinselt). Die vorhandene Animation (Laufen, Schlag, Super, Treffer, Sieg) schreibt in unsichtbare Platzhalter und `_apply_garrick_pose` in `brawler_model.gd` setzt daraus die Knochen. Grenzen: bei sehr großen Armbewegungen kann sich die Haut an den Schultern leicht strecken.
 - Neuer Shader `shaders/toon_tex.gdshader` (Toon-Licht mit Textur, Treffer-Blitz) plus die bekannte Outline.
 - Angriff **Schwertwelle**: durchschlagender Sichelbogen (neue Geschossform `crescent`), Taste halten lädt Schaden auf. Super **Schildwall** (Radius 4,5, 4 s, 50 % weniger Schaden für dich und Verbündete). Gadgets: Ausfallschritt, Schildstoß. Star-Powers: Plattenpanzer, Scharfe Klinge.
 - Garrick ist von Anfang an freigeschaltet (auch in bestehenden Spielständen). Alle anderen Brawler bleiben unverändert. Jetzt 41 Brawler.
